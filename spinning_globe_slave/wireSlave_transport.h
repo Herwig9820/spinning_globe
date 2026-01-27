@@ -65,8 +65,8 @@ Polling does not advance protocol state
 ===============================================================================
 */
 
-#ifndef _WIRE_SLAVE_INTERFACE_h
-#define _WIRE_SLAVE_INTERFACE_h
+#ifndef _WIRE_SLAVE_TRANSPORT_h
+#define _WIRE_SLAVE_TRANSPORT_h
 
 #include <arduino.h>
 
@@ -144,6 +144,7 @@ private:
     void handleRequest();
 
     static WireSlave* instance;   // global pointer to our our object
+
 
 public:
     WireSlave();
