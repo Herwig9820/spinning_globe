@@ -348,7 +348,7 @@
         "group": "3efc13ea56e33523",
         "name": "spacer",
         "tooltip": "",
-        "order": 6,
+        "order": 7,
         "width": 1,
         "height": 1,
         "className": ""
@@ -392,7 +392,18 @@
         "group": "ea63517411fb6671",
         "name": "spacer",
         "tooltip": "",
-        "order": 9,
+        "order": 7,
+        "width": 1,
+        "height": 1,
+        "className": ""
+    },
+    {
+        "id": "4373a044cc474b5f",
+        "type": "ui-spacer",
+        "group": "ea63517411fb6671",
+        "name": "spacer",
+        "tooltip": "",
+        "order": 10,
         "width": 1,
         "height": 1,
         "className": ""
@@ -685,8 +696,7 @@
             "f734a45356543fa8",
             "9e6094c163ce1dd8",
             "64af60a3b70c6b0a",
-            "ee09ea4a6790976c",
-            "b1d88ecf5e3a2d51"
+            "ee09ea4a6790976c"
         ],
         "x": 355,
         "y": 580,
@@ -702,8 +712,7 @@
             "41ec14ff9e9ef867",
             "188c2e97c8f52f01",
             "2eb48e41e0b6ad68",
-            "d555f1bb02b8fa5d",
-            "b29007cd47107990"
+            "d555f1bb02b8fa5d"
         ],
         "x": 355,
         "y": 500,
@@ -780,7 +789,7 @@
         "type": "ui-text",
         "z": "cb6dceeb25cbc3d8",
         "group": "3efc13ea56e33523",
-        "order": 4,
+        "order": 5,
         "width": 4,
         "height": 1,
         "name": "Last rotation period",
@@ -852,7 +861,7 @@
         "type": "ui-text",
         "z": "cb6dceeb25cbc3d8",
         "group": "ea63517411fb6671",
-        "order": 8,
+        "order": 9,
         "width": 5,
         "height": 1,
         "name": "Greenwich lag",
@@ -876,7 +885,7 @@
         "type": "ui-text",
         "z": "cb6dceeb25cbc3d8",
         "group": "3efc13ea56e33523",
-        "order": 5,
+        "order": 6,
         "width": 4,
         "height": 1,
         "name": "Rotation sync error",
@@ -1102,7 +1111,7 @@
         "name": "Led effect",
         "label": "Select a LED effect",
         "tooltip": "",
-        "order": 8,
+        "order": 9,
         "width": 4,
         "height": "1",
         "passthru": false,
@@ -1181,7 +1190,7 @@
         "name": "LED effect speed",
         "label": "Select a LED effect speed",
         "tooltip": "",
-        "order": 9,
+        "order": 10,
         "width": 4,
         "height": "1",
         "passthru": false,
@@ -1279,7 +1288,7 @@
         "name": "rotation speed select",
         "label": "Select a rotation period",
         "tooltip": "",
-        "order": 3,
+        "order": 4,
         "width": 4,
         "height": "1",
         "passthru": false,
@@ -1430,7 +1439,7 @@
         "tooltip": "",
         "delay": "0",
         "passthru": false,
-        "sendOnDelay": false,
+        "sendOnDelay": true,
         "sendOnBlur": true,
         "sendOnEnter": true,
         "className": "",
@@ -1623,7 +1632,7 @@
         "tooltip": "",
         "delay": "0",
         "passthru": false,
-        "sendOnDelay": false,
+        "sendOnDelay": true,
         "sendOnBlur": true,
         "sendOnEnter": true,
         "className": "",
@@ -1678,7 +1687,7 @@
         "tooltip": "",
         "delay": "0",
         "passthru": false,
-        "sendOnDelay": false,
+        "sendOnDelay": true,
         "sendOnBlur": true,
         "sendOnEnter": true,
         "className": "",
@@ -1860,7 +1869,7 @@
         "group": "59b84ef62cd6fe8a",
         "name": "Coil phase adjust",
         "label": "Set coil phase adjustment",
-        "order": 10,
+        "order": 11,
         "width": "4",
         "height": "1",
         "topic": "topic",
@@ -1869,9 +1878,9 @@
         "max": "178",
         "step": "2",
         "tooltip": "Select values from -180 to 178 degrees (2-degree steps)",
-        "delay": "0",
+        "delay": "2000",
         "passthru": false,
-        "sendOnDelay": false,
+        "sendOnDelay": true,
         "sendOnBlur": true,
         "sendOnEnter": true,
         "className": "",
@@ -1896,7 +1905,7 @@
         "page": "",
         "ui": "",
         "name": "Coil phase label",
-        "order": 11,
+        "order": 10,
         "width": "4",
         "height": "1",
         "head": "",
@@ -1920,7 +1929,7 @@
         "page": "",
         "ui": "",
         "name": "LEDS. label",
-        "order": 7,
+        "order": 8,
         "width": "4",
         "height": "1",
         "head": "",
@@ -2128,7 +2137,6 @@
         "y": 680,
         "wires": [
             [
-                "f711af9439627d83",
                 "f1e7792e63d88958"
             ]
         ]
@@ -2188,7 +2196,7 @@
         "type": "function",
         "z": "0bc71bd3ce48e106",
         "name": "restore value",
-        "func": "let v = flow.get(\"coilPhaseAdjust_value\");\nmsg.payload = (v === undefined) ? \"\" : v;\nreturn {payload: msg.payload};\n",
+        "func": "let coilPhase = flow.get(\"coilPhaseAdjust_value\");\ncoilPhase = (coilPhase === undefined) ? \"\" : coilPhase;\nif (coilPhase >= 90) { coilPhase = coilPhase - 180; }\nreturn {payload: coilPhase*2};",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -2199,8 +2207,7 @@
         "y": 760,
         "wires": [
             [
-                "b1d227912346df30",
-                "91b1a4522341313d"
+                "b1d227912346df30"
             ]
         ]
     },
@@ -2209,7 +2216,7 @@
         "type": "function",
         "z": "0bc71bd3ce48e106",
         "name": "store coil phase adjust",
-        "func": "let coilPhaseOut = msg.payload;\ncoilPhaseOut = Math.round(coilPhaseOut /2);\ncoilPhaseOut = Math.max(-90, Math.min(89, coilPhaseOut));  // Clamp \n\nlet snappedValue = coilPhaseOut * 2;    // -90 to +89 degrees\ncoilPhaseOut += 90;                     // 0 to 179 degrees\n\nflow.set(\"setCoilPhaseAdjust\", coilPhaseOut);\nflow.set(\"coilPhaseAdjust_value\", snappedValue);\n\nreturn {payload: coilPhaseOut};\n",
+        "func": "let coilPhaseOut = msg.payload;                             // valid values: -180 to 178 degrees\n\ncoilPhaseOut = Math.round(coilPhaseOut /2);                 \ncoilPhaseOut = Math.max(-90, Math.min(89, coilPhaseOut));   // Clamp to -90 to 89 \nif(coilPhaseOut < 0) {coilPhaseOut += 180;}                 // -90 to -1 => 90 to 179 \n\nlet snappedValue = coilPhaseOut;                        // Clamped to -180 to 178 degrees           \n\nflow.set(\"setCoilPhaseAdjust\", coilPhaseOut);\nflow.set(\"coilPhaseAdjust_value\", snappedValue);\n\nreturn {payload: coilPhaseOut};\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -2220,8 +2227,7 @@
         "y": 680,
         "wires": [
             [
-                "44d38c3d1e679073",
-                "a45d25ac6b88d16b"
+                "44d38c3d1e679073"
             ]
         ]
     },
@@ -2241,49 +2247,16 @@
         "y": 680,
         "wires": [
             [
-                "5ff55bd7853382c6",
-                "a45d25ac6b88d16b"
+                "5ff55bd7853382c6"
             ]
         ]
-    },
-    {
-        "id": "f711af9439627d83",
-        "type": "debug",
-        "z": "0bc71bd3ce48e106",
-        "name": "debug 1",
-        "active": true,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "false",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 280,
-        "y": 600,
-        "wires": []
-    },
-    {
-        "id": "de44553abe4642e5",
-        "type": "debug",
-        "z": "0bc71bd3ce48e106",
-        "name": "debug 2",
-        "active": true,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "false",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 500,
-        "y": 600,
-        "wires": []
     },
     {
         "id": "f1e7792e63d88958",
         "type": "function",
         "z": "0bc71bd3ce48e106",
         "name": "scale value",
-        "func": "let coilPhaseMessage = {payload: msg.payLoad * 2};\n\nif(coilPhaseMessage.payload >= 180) {coilPhaseMessage.payload = coilPhaseMessage.payload -360;}\n\nreturn coilPhaseMessage.payload;\n",
+        "func": "let coilPhaseMessage = Number(msg.payload);\nif(coilPhaseMessage >= 90) {coilPhaseMessage = coilPhaseMessage -180;}\ncoilPhaseMessage *=2;\nreturn {payload: coilPhaseMessage};\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -2294,42 +2267,33 @@
         "y": 680,
         "wires": [
             [
-                "b1d227912346df30",
-                "de44553abe4642e5"
+                "b1d227912346df30"
             ]
         ]
     },
     {
-        "id": "91b1a4522341313d",
-        "type": "debug",
+        "id": "a97827625c4001d1",
+        "type": "ui-template",
         "z": "0bc71bd3ce48e106",
-        "name": "debug 3",
-        "active": true,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "false",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 540,
-        "y": 780,
-        "wires": []
-    },
-    {
-        "id": "a45d25ac6b88d16b",
-        "type": "debug",
-        "z": "0bc71bd3ce48e106",
-        "name": "debug 4",
-        "active": true,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "false",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 1120,
-        "y": 780,
-        "wires": []
+        "group": "3efc13ea56e33523",
+        "page": "",
+        "ui": "",
+        "name": "Globe rotation speed label",
+        "order": 3,
+        "width": "4",
+        "height": "1",
+        "head": "",
+        "format": "<template>\n    <div style=\"font-size: 20px; margin-top: 8px; color: white\">\n        Rotation \n    </div>\n</template>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 170,
+        "y": 860,
+        "wires": [
+            []
+        ]
     },
     {
         "id": "9ce2a848ad04d06b",
@@ -2441,7 +2405,7 @@
         "type": "ui-text",
         "z": "f59cc94fad2f5bd1",
         "group": "ea63517411fb6671",
-        "order": 7,
+        "order": 8,
         "width": 5,
         "height": 1,
         "name": "Globe position error",
@@ -2533,7 +2497,7 @@
         "wires": []
     },
     {
-        "id": "23169688fd5db2a8",
+        "id": "370744f12cf687ac",
         "type": "global-config",
         "env": [],
         "modules": {
