@@ -12,4 +12,5 @@ To restore on a new Pi:
 3. Install services per installed_packages.txt
 4. Apply Mosquitto config from mosquitto/local.conf
 5. Restore Node-RED flows from nodered/flows_pi.json
+6. Install zigbee2mqtt
 6. (Optional) Re-run all the gotchas to remind yourself which broke last time

@@ -42,9 +42,16 @@ advanced:
     - 158
     - 118
 frontend:
-  enabled: false
+  enabled: true
   port: 8080
+  auth_token: '8J&PDJR!#99Ys*DazW$PHyx!n6^R^$NE'
 homeassistant:
-  enabled: false
+  enabled: true
 availability:
   enabled: true
+  active:
+    timeout: 2
+devices:
+  '0xb43a31fffee0be87':
+    friendly_name: Niko power outlet 1
+    retain: true

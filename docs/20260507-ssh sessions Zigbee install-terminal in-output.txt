@@ -1,3 +1,6 @@
+this is a copy of the Terminal ssh window for the Zigbee installation on the raspberry Pi 5. HTA 7/5/2026
+---------------------------------------------------------------------------------------------------------
+
 herwig@PI-HTA:~ $ lsusb
 Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
 Bus 002 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub

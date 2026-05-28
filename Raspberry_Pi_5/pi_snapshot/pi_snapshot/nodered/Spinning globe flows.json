@@ -810,6 +810,56 @@
         "className": ""
     },
     {
+        "id": "0289b6697d7b5866",
+        "type": "ui-page",
+        "name": "Zigbee tests",
+        "ui": "77df2131ac60a5ea",
+        "path": "/Zigbee",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "833b4fa7e6bade67",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "order": 2,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "c563d2214fe67263",
+        "type": "ui-group",
+        "name": "Zigbee lamp",
+        "page": "0289b6697d7b5866",
+        "width": 6,
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
         "id": "252b08b175e9521e",
         "type": "function",
         "z": "846c39736bfcf985",
@@ -2017,6 +2067,162 @@
         "libs": [],
         "x": 480,
         "y": 860,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "18d73340d9fa14ca",
+        "type": "ui-button",
+        "z": "cb6dceeb25cbc3d8",
+        "group": "c563d2214fe67263",
+        "name": "Zigbee lamp tests",
+        "label": "Toggle Niko power outlet kitchen",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 170,
+        "y": 1140,
+        "wires": [
+            [
+                "a92188ee1c03894e"
+            ]
+        ]
+    },
+    {
+        "id": "17dc2961d874cd02",
+        "type": "mqtt out",
+        "z": "cb6dceeb25cbc3d8",
+        "name": "",
+        "topic": "zigbee2mqtt/Niko power outlet 1/set",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "fdd710dae9bf6772",
+        "x": 680,
+        "y": 1140,
+        "wires": []
+    },
+    {
+        "id": "a92188ee1c03894e",
+        "type": "change",
+        "z": "cb6dceeb25cbc3d8",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "{\"state\":\"TOGGLE\"}",
+                "tot": "str"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 380,
+        "y": 1140,
+        "wires": [
+            [
+                "17dc2961d874cd02"
+            ]
+        ]
+    },
+    {
+        "id": "8f0acf39bdc85d2c",
+        "type": "mqtt in",
+        "z": "cb6dceeb25cbc3d8",
+        "name": "",
+        "topic": "zigbee2mqtt/Niko power outlet 1",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "fdd710dae9bf6772",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 210,
+        "y": 1220,
+        "wires": [
+            [
+                "f2badbc2f73c35b3"
+            ]
+        ]
+    },
+    {
+        "id": "f2badbc2f73c35b3",
+        "type": "change",
+        "z": "cb6dceeb25cbc3d8",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "msg.payload.state",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 480,
+        "y": 1220,
+        "wires": [
+            [
+                "164946240300f14b"
+            ]
+        ]
+    },
+    {
+        "id": "164946240300f14b",
+        "type": "ui-template",
+        "z": "cb6dceeb25cbc3d8",
+        "group": "c563d2214fe67263",
+        "page": "",
+        "ui": "",
+        "name": "",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "head": "",
+        "format": "<div :style=\"{\n  width: '40px',\n  height: '40px',\n  borderRadius: '50%',\n  backgroundColor: msg.payload === 'ON' ? '#4caf50' : '#555',\n  boxShadow: msg.payload === 'ON' ? '0 0 18px #4caf50' : 'none',\n  transition: 'all 0.25s ease',\n  margin: '8px auto'\n}\"></div>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 700,
+        "y": 1220,
         "wires": [
             []
         ]
