@@ -1,0 +1,15 @@
+{
+    "lastSeen": 1781522643416,
+    "flash": true,
+    "statusFlash": true,
+    "lastStatus": {
+        "text": "rotation locked to clock",
+        "style": "color:#40ff40",
+        "code": "4"
+    },
+    "ringActive": false,
+    "alarmActive": false,
+    "floatingSinceState": "floating",
+    "floatingSinceTime": 1781256317216,
+    "offlineStrikes": 0
+}

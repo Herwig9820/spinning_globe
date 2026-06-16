@@ -1,0 +1,8 @@
+Snapshot created: Mon 15 Jun 13:24:21 CEST 2026
+Hostname: PI-HTA
+NUT config source: /etc/nut
+NUT package version: 2.8.1-5
+UPS name: eaton3s
+UPS model: Eaton 3S 700 
+UPS status: OL
+Services: driver=active server=active monitor=active

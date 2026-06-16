@@ -382,6 +382,114 @@ else
 fi
 
 # ============================================================
+# 7. NUT / UPS (Eaton 3S700F Gen2)
+# ============================================================
+section "7. NUT / UPS (Eaton 3S)"
+
+UPS="eaton3s"
+
+if ! command -v upsc >/dev/null 2>&1; then
+    skip "NUT not installed (upsc not found) — skipping UPS checks"
+else
+    # --- The three layers: active AND enabled (boot-persistent) ---
+    check_service "nut-driver@${UPS}"
+    check_service nut-server
+    check_service nut-monitor
+
+    # --- Live data path: driver -> upsd -> upsc (read-only, unauthenticated) ---
+    # Fetch the whole variable set once, parse fields from it.
+    ups_dump=$(upsc "$UPS" 2>/dev/null)
+    upsval() { echo "$ups_dump" | awk -F': ' -v k="$1" '$1==k {print $2; exit}'; }
+
+    if [ -z "$ups_dump" ]; then
+        fail "Cannot read any data from $UPS" "upsd unreachable or driver down — try: upsc $UPS"
+    else
+        status=$(upsval ups.status)
+        if echo "$status" | grep -qw LB; then
+            warn "UPS reports LOW BATTERY (ups.status = $status)" "at/over shutdown threshold — verify mains"
+        elif echo "$status" | grep -qw OB; then
+            warn "UPS is ON BATTERY (ups.status = $status)" "mains is out right now"
+        elif echo "$status" | grep -qw OL; then
+            pass "UPS on line power (ups.status = $status)"
+        else
+            warn "UPS status unrecognized" "ups.status = ${status:-<empty>}"
+        fi
+
+        # Battery charge (informational)
+        charge=$(upsval battery.charge)
+        if [ -n "$charge" ]; then
+            if [ "$charge" -ge 50 ] 2>/dev/null; then
+                pass "Battery charge ${charge}%"
+            else
+                warn "Battery charge only ${charge}%" "recharging after an outage, or a degrading battery if it stays here"
+            fi
+        fi
+
+        # --- Shutdown policy intact (config-drift guard) ---
+        # Without ignorelb, the 50% override is silently ignored and the
+        # UPS's 20% hardware limit governs instead — so check all three.
+        ilb=$(upsval driver.flag.ignorelb)
+        clow=$(upsval battery.charge.low)
+        rlow=$(upsval battery.runtime.low)
+        if [ "$ilb" = "enabled" ] && [ "$clow" = "50" ] && [ "$rlow" = "-1" ]; then
+            pass "Shutdown policy intact (ignorelb on, charge.low=50, runtime.low=-1)"
+        else
+            warn "Shutdown policy drift" \
+                 "ignorelb=$ilb charge.low=$clow runtime.low=$rlow (expected enabled / 50 / -1)"
+        fi
+    fi
+
+    # --- upsmon process pair (privileged parent + polling child) ---
+    upsmon_n=$(pgrep -x upsmon | wc -l)
+    if [ "$upsmon_n" -ge 2 ]; then
+        pass "upsmon running as a pair (parent + polling child)"
+    elif [ "$upsmon_n" -eq 1 ]; then
+        warn "Only one upsmon process running" "polling child may have died — check: journalctl -u nut-monitor -b"
+    else
+        fail "upsmon not running"
+    fi
+
+    # --- upsmon authenticated to upsd (server-side proof) ---
+    # check_service can't catch a bad password: upsmon stays "active" and just
+    # retries. The server's login record is what actually proves auth works.
+    nutsrv_log=$(journalctl -u nut-server -b --no-pager 2>/dev/null)
+    if [ -z "$nutsrv_log" ]; then
+        skip "Cannot read nut-server journal to confirm upsmon login"
+    elif echo "$nutsrv_log" | grep -q 'logged into UPS'; then
+        pass "upsmon authenticated to upsd (login recorded this boot)"
+    else
+        warn "No upsmon login recorded by upsd this boot" \
+             "possible auth drift — check: journalctl -u nut-monitor -b | tail"
+    fi
+
+    # --- Killpower hand-off hook present ---
+    hook=/usr/lib/systemd/system-shutdown/nutshutdown
+    if [ -x "$hook" ]; then
+        pass "Killpower hook present and executable"
+    elif [ -e "$hook" ]; then
+        warn "Killpower hook present but NOT executable" "$hook"
+    else
+        fail "Killpower hook MISSING" "UPS won't be told to cut power at shutdown — expected $hook"
+    fi
+
+    # --- Stale killpower flag (NUT clears it on boot; presence is abnormal) ---
+    if [ -e /etc/killpower ]; then
+        warn "Stale /etc/killpower flag present" \
+             "NUT clears it on boot, so this is abnormal; if running normally, remove: sudo rm /etc/killpower"
+    else
+        pass "No stale /etc/killpower flag"
+    fi
+
+    # --- Persistent journal (so power-event logs survive the reboot) ---
+    if [ -d /var/log/journal ] && [ -n "$(ls -A /var/log/journal 2>/dev/null)" ]; then
+        pass "Journald is persistent (power-event logs survive reboot)"
+    else
+        warn "Journald is volatile (RAM only)" \
+             "previous-boot logs lost on reboot — enable persistence (see NUT cheatsheet §10)"
+    fi
+fi
+
+# ============================================================
 # Summary
 # ============================================================
 echo ""

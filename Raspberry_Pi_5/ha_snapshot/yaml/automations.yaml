@@ -1,0 +1,137 @@
+- id: '1778864891777'
+  alias: coming home
+  description: ''
+  triggers:
+  - trigger: zone
+    entity_id: person.herwig_taveirne
+    zone: zone.home
+    event: enter
+  conditions: []
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    target:
+      entity_id: switch.niko_power_outlet_1
+    data: {}
+  - action: notify.mobile_app_a36_herwig
+    metadata: {}
+    data:
+      message: '{{ trigger.to_state.attributes.friendly_name }} coming home'
+  mode: single
+- id: '1778923491501'
+  alias: Leaving home
+  description: ''
+  triggers:
+  - trigger: zone
+    entity_id: person.herwig_taveirne
+    zone: zone.home
+    event: leave
+  conditions: []
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    data: {}
+    target:
+      device_id: 1cb405aa9918602f3f11ef6207f4b969
+  - action: notify.mobile_app_a36_herwig
+    data:
+      message: Leaving home
+  mode: single
+- id: '1778925666521'
+  alias: Turn Niko power outlet on
+  description: ''
+  triggers:
+  - trigger: webhook
+    allowed_methods:
+    - POST
+    - PUT
+    local_only: false
+    webhook_id: niko_on
+  conditions: []
+  actions:
+  - action: switch.turn_on
+    metadata: {}
+    target:
+      entity_id: switch.niko_power_outlet_1
+    data: {}
+  mode: single
+- id: '1778925754850'
+  alias: turn Niko power outlet off
+  description: ''
+  triggers:
+  - trigger: webhook
+    allowed_methods:
+    - POST
+    - PUT
+    local_only: false
+    webhook_id: niko_off
+  conditions: []
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    target:
+      entity_id: switch.niko_power_outlet_1
+    data: {}
+  mode: single
+- id: '1779184133030'
+  alias: phone location reporting going stale
+  description: ''
+  triggers:
+  - trigger: template
+    value_template: '{{ (now() - states.device_tracker.local_a36_herwig.last_reported)
+      > timedelta(minutes=60) }}'
+  conditions:
+  - condition: state
+    entity_id: input_boolean.location_reporting_stale
+    state:
+    - 'off'
+  actions:
+  - action: input_boolean.turn_on
+    target:
+      entity_id: input_boolean.location_reporting_stale
+    data: {}
+  - action: notify.mobile_app_a36_herwig
+    data:
+      message: ⚠️ Phone location reporting has gone stale (no update in 60+ min).
+        Likely needs Tailscale server re-add in HA Companion.)
+      title: 'HA: location reporting stale'
+  mode: single
+- id: '1779185127907'
+  alias: Phone location reporting recovered
+  description: ''
+  triggers:
+  - alias: When a template changes from true to false
+    trigger: template
+    value_template: '{{ (now() - states.device_tracker.local_a36_herwig.last_reported)
+      < timedelta(minutes=15) }}'
+  conditions:
+  - condition: state
+    entity_id: input_boolean.location_reporting_stale
+    state:
+    - 'on'
+  actions:
+  - action: input_boolean.turn_off
+    target:
+      entity_id:
+      - input_boolean.location_reporting_stale
+    data: {}
+  - action: notify.mobile_app_a36_herwig
+    data:
+      title: 'HA: location reporting recovered'
+      message: ✅ Phone location reporting has resumed.
+  mode: single
+- id: '1780576451141'
+  alias: spinning globe overall state change
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - sensor.globe_overall_status
+  conditions: []
+  actions:
+  - action: notify.mobile_app_a36_herwig
+    metadata: {}
+    data:
+      message: 'New status: {{ trigger.to_state.state }}'
+      title: Spinning globe status changed
+  mode: single

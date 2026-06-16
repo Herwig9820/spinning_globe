@@ -60,7 +60,7 @@ void setup()
     // do not define before setup() runs
     pWiFiConnection = new WiFiConnection(knownLocations, knownLocationsCount);
     pWiFiConnection->begin();
-    pMqttMessages = new MQTTmessages(sharedContext);
+    pMqttMessages = new MQTTmessages(sharedContext, *pWiFiConnection);
 
     pinMode(LED_BUILTIN, OUTPUT);
 

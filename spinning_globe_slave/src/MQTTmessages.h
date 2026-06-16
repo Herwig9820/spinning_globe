@@ -131,7 +131,7 @@ private:
 
 public:
 
-    MQTTmessages(SharedContext& sharedContext);
+    MQTTmessages(SharedContext& sharedContext, WiFiConnection& WiFiConnection);
     ConnectionState loop(bool WiFiConnected);
 
     // get flag and clear

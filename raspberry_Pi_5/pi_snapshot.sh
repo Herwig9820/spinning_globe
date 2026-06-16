@@ -119,7 +119,7 @@ echo "Capturing Tailscale status..."
 # systemd services we care about
 # ============================================================
 echo "Capturing service status..."
-SERVICES="tailscaled mosquitto nodered zigbee2mqtt"
+SERVICES="tailscaled mosquitto nodered zigbee2mqtt nut-server nut-monitor nut-driver@eaton3s"
 {
     for svc in $SERVICES; do
         echo "=== $svc ==="

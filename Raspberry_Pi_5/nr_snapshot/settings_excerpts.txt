@@ -1,0 +1,10 @@
+=== Relevant non-secret settings.js excerpts ===
+(Full settings.js NOT exported — contains secrets)
+
+    flowFile: "Spinning globe flows.json",
+    credentialSecret: <REDACTED>
+    flowFilePretty: true,
+    adminAuth: {
+    uiPort: process.env.PORT || 1880,
+    uiHost: "0.0.0.0",
+     contextStorage: {

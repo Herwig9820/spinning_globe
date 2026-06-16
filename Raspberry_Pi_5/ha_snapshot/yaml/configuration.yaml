@@ -1,0 +1,25 @@
+
+# Loads default set of integrations. Do not remove.
+default_config:
+
+# Load frontend themes from the themes folder
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# MQTT sensor: added HTA 4/6/2026
+mqtt:
+  sensor:
+    - name: "Globe Overall Status"
+      state_topic: "globe/overall_status"
+      unique_id: globe_overall_status
+
+# template binary sensor: added HTA 4/6/2026
+template:
+  - binary_sensor:
+      - name: "A36 on home WiFi"
+        state: >
+          {{ states('sensor.a36_herwig_wi_fi_connection') == 'homeNet1' }}

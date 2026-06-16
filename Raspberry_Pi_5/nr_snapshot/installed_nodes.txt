@@ -1,0 +1,6 @@
+=== Installed Node-RED nodes ===
+  "dependencies": {
+    "@flowfuse/node-red-dashboard": "~1.30.2",
+    "node-red-dashboard": "~3.6.6"
+  }
+}

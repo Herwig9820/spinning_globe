@@ -41,10 +41,10 @@ MQTTmessages* MQTTmessages::_instance = nullptr;
 // ============================================================================
 // MQTT messages: constructor
 // ============================================================================
-MQTTmessages::MQTTmessages(SharedContext& sharedContext) :
+MQTTmessages::MQTTmessages(SharedContext& sharedContext, WiFiConnection& WiFiConnection) :
 
 #if MQTT_BROKER_HIVEMQ 
-    _MQTTclient(_tlsSocket), _sharedContext(sharedContext) {
+    _MQTTclient(_tlsSocket), _sharedContext(sharedContext), _pWiFiConnection(pWiFiConnection) {
 
     _instance = this;
 
@@ -53,7 +53,7 @@ MQTTmessages::MQTTmessages(SharedContext& sharedContext) :
     _MQTTclient.setCallback(mqttCallback);
     _MQTTclient.setKeepAlive(60);                       // seconds; HiveMQ free tier disconnects after this idle time
 #else
-    _MQTTclient(_socket), _sharedContext(sharedContext) {
+    _MQTTclient(_socket), _sharedContext(sharedContext), _pWiFiConnection(&WiFiConnection) {
 
     _instance = this;
 
@@ -304,7 +304,7 @@ MQTTmessages::ConnectionState MQTTmessages::maintainMQTT(bool WiFiConnected) {
         // --------------------------------------
         case MQTT_notConnected:
         {
-    // time for a next MQTT connection attempt ?
+            // time for a next MQTT connection attempt ?
             if (now - _lastMqttMaintenanceTime > MQTT_UP_CHECK_INTERVAL) {
             #if MQTT_BROKER_HIVEMQ
                 _tlsSocket.stop();  // force-close any lingering socket before new attempt                
@@ -349,45 +349,6 @@ MQTTmessages::ConnectionState MQTTmessages::maintainMQTT(bool WiFiConnected) {
                 // remember time of this MQTT connection attempt; this is also the time of the last debug print (if enabled)
                 _lastMqttWaitReportedAt = _lastMqttMaintenanceTime = now;
             }
-
-
-
-
-
-
-
-
-            /*  ////
-                    // time for a next MQTT connection attempt ?
-            if (now - _lastMqttMaintenanceTime > MQTT_UP_CHECK_INTERVAL) {
-            #if MQTT_BROKER_HIVEMQ
-                _tlsSocket.stop();  // force-close any lingering socket before new attempt
-            #else
-                _socket.stop();
-            #endif
-
-                char clientId[48];
-                snprintf(clientId, sizeof(clientId), "spinning-globe-esp32-%s", WiFi.macAddress().c_str());
-                if (!_MQTTclient.connect(clientId, MQTT_USER, MQTT_PASS, TOPIC_STATUS, 0, true, "99", true))       // last will: status "99" means 'offline'
-
-                if (DEBUG){
-                    DEBUG_PRINTLNF("MQTT connect failed, state=%d", _MQTTclient.state());
-                }
-
-                _mqttState = MQTT_waitForConnecton;
-
-                if (DEBUG) {
-                    char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
-                        snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
-                    }
-                    char s[80]; snprintf(s, sizeof(s), "-- %s : Trying to connect to MQTT...", timeBuf);
-                    DEBUG_PRINTLN(s);
-                }
-
-                // remember time of this MQTT connection attempt; this is also the time of the last debug print (if enabled)
-                _lastMqttWaitReportedAt = _lastMqttMaintenanceTime = now;
-            }
-            */
         }
         break;
 

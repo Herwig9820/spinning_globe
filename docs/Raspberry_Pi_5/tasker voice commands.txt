@@ -1,4 +1,5 @@
-smartphone: Samsung A36. Trying to set up a link between Google Assistant voice commands and Tasker (which needs to send a webhook to Home Assistant server). I don't succeed. Tasker is correctly set up (profile + task). Can you - very carefully - examine what could be the problem ?
+smartphone: Samsung A36. Trying to set up a link between Google Assistant voice commands and Tasker (which needs to send a webhook to Home Assistant server). I don't succeed. 
+Tasker is correctly set up (profile + task). Can you - very carefully - examine what could be the problem ?
 
 Yes. This kind of setup is unfortunately one of those “everything individually works, but the chain breaks in one hidden place” problems.
 

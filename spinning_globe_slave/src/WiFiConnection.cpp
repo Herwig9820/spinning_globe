@@ -84,6 +84,7 @@ WiFiConnection::ConnectionState WiFiConnection::maintainWiFi() {
                 uint8_t result = wifiMulti.run(0);
                 if (result == WL_CONNECTED) {
                     onWiFiConnected(now);
+                    WiFi.setSleep(false);
                     _wifiState = WiFi_connected;
                 }
                 else {
@@ -104,6 +105,7 @@ WiFiConnection::ConnectionState WiFiConnection::maintainWiFi() {
             if (now - _lastWiFiMaintenanceTime > WIFI_UP_CHECK_INTERVAL) {
                 if (WiFi.status() == WL_CONNECTED) {                                    // WiFi is now connected ?
                     onWiFiConnected(now);
+                    WiFi.setSleep(false);
                     _wifiState = WiFi_connected;
                 }
 
@@ -157,7 +159,7 @@ void WiFiConnection::onWiFiConnected(unsigned long now) {
     // last Sunday of March, at 2:00 AM clocks go forward to 3:00 AM; last Sunday of October, at 3:00 AM clocks go back to 2:00 AM
     configTzTime("CET-1CEST,M3.5.0/2,M10.5.0/3", "pool.ntp.org");
     
-    // The 'ping esp32' exec node in node-red uses the 'NANO_ESP32_MQTT_BRIDGE' value + .local to ping the nano esp32,
+    // The 'ping esp32' exec node in node-red uses the 'NANO_ESP32_MQTT_BRIDGE' value + .local to ping the nano esp32 (mDNS),
     // allowing the nano esp32 not to have a fixed IP¨address (static IP or static DHCP lease not mandatory).
     bool mDNSsuccess = MDNS.begin(NANO_ESP32_MQTT_BRIDGE);
 

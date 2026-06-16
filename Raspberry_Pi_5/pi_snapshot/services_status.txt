@@ -14,3 +14,15 @@ is-active:  active
 is-enabled: enabled
 is-active:  active
 
+=== nut-server ===
+is-enabled: enabled
+is-active:  active
+
+=== nut-monitor ===
+is-enabled: enabled
+is-active:  active
+
+=== nut-driver@eaton3s ===
+is-enabled: enabled
+is-active:  active
+

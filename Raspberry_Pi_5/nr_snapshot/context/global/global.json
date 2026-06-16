@@ -1,0 +1,7 @@
+{
+    "esp32Online": true,
+    "ringActive": false,
+    "alarmActive": false,
+    "localNetwork": true,
+    "failCount": 0
+}
