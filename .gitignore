@@ -6,6 +6,12 @@
 /__vm/
 
 # toegevoegd - Herwig
+secrets.h
+/__vm
+*.vcxproj
+*.filters
+*.sln
+.development
 raspberry_pi_5/**/passwd
 raspberry_pi_5/**/settings.js
 raspberry_pi_5/**/flows_cred.json
@@ -345,3 +351,4 @@ ASALocalRun/
 
 # BeatPulse healthcheck temp database
 healthchecksdb
+Raspberry_Pi_5/ha_snapshot/storage/
