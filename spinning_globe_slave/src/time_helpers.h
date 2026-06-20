@@ -37,7 +37,9 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include <Arduino.h>
 
 namespace timeHelpers {
-    static bool _ntpSynced{ false };
+    inline constexpr char TZ_BELGIUM[] = "CET-1CEST,M3.5.0/2,M10.5.0/3";
+
+    inline bool _ntpSynced{ false };
 
     inline bool ntpSynced() {
         if (!_ntpSynced) { _ntpSynced = (sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED); } 
@@ -53,7 +55,7 @@ namespace timeHelpers {
     }
 
     inline bool getLocalTimeStruct(tm* pTimeInfo) {
-        if (ntpSynced()) return false;
+        if (!ntpSynced()) return false;
         getLocalTime(pTimeInfo);
         return true;
     }

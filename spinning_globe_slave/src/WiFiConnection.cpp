@@ -89,6 +89,7 @@ WiFiConnection::ConnectionState WiFiConnection::maintainWiFi() {
                 }
                 else {
                     _wifiState = WiFi_waitForConnecton;
+                    _WiFiWaitStartedAt = now;
                 }
                 // remember time of this WiFi connection attempt; this is also the time of the last debug print (if enabled)
                 _lastWiFiWaitReportedAt = _lastWiFiMaintenanceTime = now;
@@ -109,6 +110,10 @@ WiFiConnection::ConnectionState WiFiConnection::maintainWiFi() {
                     _wifiState = WiFi_connected;
                 }
 
+                else if (now - _WiFiWaitStartedAt > WIFI_CONNECT_TIMEOUT) {   
+                    _wifiState = WiFi_notConnected;                                     // re-scan via wifiMulti
+                }
+                
                 else {                                                                  // WiFi is not yet connected
                     // regularly report status ('still trying...' etc.)
                     if (DEBUG) {
@@ -157,10 +162,11 @@ void WiFiConnection::onWiFiConnected(unsigned long now) {
     // CET: Central European Time; -1: 1 hour east of ETC (UTC+1); CEST: Central European Summer Time (Automatic daylight saving)
     // CEST = CET+1 = UTC+2
     // last Sunday of March, at 2:00 AM clocks go forward to 3:00 AM; last Sunday of October, at 3:00 AM clocks go back to 2:00 AM
-    configTzTime("CET-1CEST,M3.5.0/2,M10.5.0/3", "pool.ntp.org");
+    configTzTime(timeHelpers::TZ_BELGIUM, "pool.ntp.org");
     
     // The 'ping esp32' exec node in node-red uses the 'NANO_ESP32_MQTT_BRIDGE' value + .local to ping the nano esp32 (mDNS),
     // allowing the nano esp32 not to have a fixed IP¨address (static IP or static DHCP lease not mandatory).
+    MDNS.end();
     bool mDNSsuccess = MDNS.begin(NANO_ESP32_MQTT_BRIDGE);
 
     if (DEBUG) {
@@ -175,4 +181,33 @@ void WiFiConnection::onWiFiConnected(unsigned long now) {
             (mDNSsuccess ? "mDNS responder started: hostname is " : "mDNS responder failed"),
             mDNSsuccess ? NANO_ESP32_MQTT_BRIDGE : "");
     }
+}
+
+
+// WiFiConnection.cpp
+void WiFiConnection::forceReconnect() {
+    // Real teardown. Plain WiFi.disconnect() (no args) leaves the radio powered and
+    // lets the core's auto-reconnect silently re-associate to the same (possibly dead)
+    // AP, so a half-open state never clears and status() keeps lying "WL_CONNECTED".
+    // Passing 'true' powers the radio down; the next wifiMulti.run() rebuilds the link
+    // from scratch. Stored credentials are kept (eraseap defaults to false).
+    if (DEBUG) {
+        uint32_t now = millis();
+        char timeBuf[32];
+        if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
+            snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
+        }
+        DEBUG_PRINTLNF("-- %s : WiFi forceReconnect (radio teardown); status was %d, rssi %d",
+            timeBuf, WiFi.status(), WiFi.RSSI());
+    }
+
+    WiFi.disconnect(true);          // true = power down radio; credentials retained
+    ////WiFi.mode(WIFI_STA);            // ready the interface for the next wifiMulti.run()
+
+    // Hand control back to the normal connect path. Backdating the timestamp makes the
+    // gate in WiFi_notConnected fire on the *next* maintainWiFi() tick instead of
+    // waiting a full WIFI_UP_CHECK_INTERVAL. (Unsigned modular arithmetic makes this
+    // correct even right after boot.)
+    _wifiState = WiFi_notConnected;
+    _lastWiFiWaitReportedAt = _lastWiFiMaintenanceTime = millis() - WIFI_UP_CHECK_INTERVAL - 1;
 }

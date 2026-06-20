@@ -84,20 +84,50 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
     static constexpr uint32_t MQTT_UP_CHECK_INTERVAL = 2000;
     static constexpr uint32_t MQTT_REPORT_INTERVAL = 4000;
     static constexpr uint32_t MQTT_PUBLISH_TIMEOUT = 5UL * 60 * 1000; // 5 min
-    static constexpr uint8_t MQTT_MAX_FAIL_COUNT = 6;               // before also disconnecting WiFi and starting all over
-    static constexpr uint8_t MAX_WIFI_RECYCLES_BEFORE_REBOOT = 5;
+
+    // --- progress supervisor ---
+    static constexpr uint32_t STABLE_DWELL_MS = 30UL * 1000;      // connection must hold this long to "count" as healthy
+    static constexpr uint32_t RECYCLE_AFTER_MS = 60UL * 1000;      // unhealthy this long -> real WiFi teardown
+    static constexpr uint32_t REBOOT_AFTER_MS = 5UL * 60 * 1000;  // unhealthy this long -> last-resort restart
+    static constexpr uint32_t RECYCLE_COOLDOWN_MS = 45UL * 1000;      // min spacing between teardowns
+
+    uint32_t _connectedSinceMs{ 0 };          // 0 = not currently connected; else start of current streak
+    uint32_t _lastStableMs{ millis() };       // last time link was *stably* healthy = escalation baseline
+    uint32_t _lastRecycleMs{ 0 };
+
+    bool _MQTTnewMessageFlag{ false };
 
 public:
     enum ConnectionState {
-        MQTT_notConnected,                                       // MQTT not yet connected
-        MQTT_waitForConnecton,                                   // waiting for MQTT to connect
-        MQTT_connected                                           // MQTT connected
+        MQTT_notConnected,                              // MQTT not yet connected
+        MQTT_waitForConnecton,                          // waiting for MQTT to connect
+        MQTT_connected                                  // MQTT connected
     };
 
 private:
-    bool _MQTTnewMessageFlag{ false };
-    uint8_t _mqttFailCount{ 0 };
-    uint8_t _wifiRecycleCount{ 0 };
+    struct DiagRecord {
+        uint32_t bootCount;                             // live boot counter (NVS "boots" key) at capture time — stamped in writeDiagRecord()
+        uint32_t unhealthyForMs;                        // supervisor's own metric: millis() - _lastStableMs at the escalation instant
+        uint32_t epoch;                                 // wall-clock at capture, UTC seconds since 1970 (0 = clock not synced when captured)
+        int      mqttClientState;                       // _MQTTclient.state()  — PubSubClient status code (legend below)
+        uint8_t  wifiStatus;                            // WiFi.status() cast    — wl_status_t (3 = WL_CONNECTED, 6 = WL_DISCONNECTED, ...)
+        int8_t   rssi;                                  // WiFi.RSSI() cast      — signal strength in dBm (e.g. -78); ~0 when not associated
+        uint8_t  cause;                                 // set by the caller: 1 = WiFi recycle, 2 = supervisor reboot
+    };
+
+    /*
+    _MQTTclient.state(): values   
+    -4  connection timeout(no response / kept - alive lapsed)
+    -3  connection lost(socket dropped under us)
+    -2  connect failed(TCP connect to broker failed)
+    -1  disconnected(we called disconnect, or never connected)
+    0  connected
+    1  bad protocol(broker rejected MQTT version)
+    2  bad client id
+    3  server unavailable(broker reachable but refusing)
+    4  bad credentials
+    5  not authorized
+*/
 
     ConnectionState _mqttState{ MQTT_notConnected };
 
@@ -106,7 +136,9 @@ private:
 
     SharedContext& _sharedContext;
 
-    WiFiConnection* _pWiFiConnection;
+    WiFiConnection* _pWiFiConnection{nullptr};
+
+    void writeDiagRecord(uint8_t cause, uint32_t unhealthyForMs);
 
 #if MQTT_BROKER_HIVEMQ 
     WiFiClientSecure _tlsSocket;
@@ -129,6 +161,8 @@ private:
     // --- Real handler ---
     void pushIncomingMQTTmsg(char* topic, byte* payload, unsigned int length);
 
+    void superviseConnectivity();             // declare with the other private methods
+
 public:
 
     MQTTmessages(SharedContext& sharedContext, WiFiConnection& WiFiConnection);
@@ -144,6 +178,9 @@ public:
     void holdRequestForWireMaster(MsgType m_msgtype, Action m_action = M_ACTION_NONE);
     void holdRequestForWireMaster(Action m_action);
 
+    void setWiFiConnection(WiFiConnection* p) { _pWiFiConnection = p; }
+
+    static void reportBootDiagnostics();
 };
 
 #endif

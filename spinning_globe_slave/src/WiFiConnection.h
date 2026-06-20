@@ -51,7 +51,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
 /*
 // Note that next 4 definitions will only be used if using a static IP address.
-// If using DHCP instead (with or without a static lease), outcomment line 
+// If using DHCP instead (with or without a static lease), outcomment line
 // "WiFi.config(clientAddress, gatewayAddress, subnetMask, DNSaddress)"  in WiFiConnection.cpp ////
 const IPAddress clientAddress(192, 168, 0, 95);     // STATIC client IP (LAN)
 const IPAddress gatewayAddress(192, 168, 0, 1);
@@ -59,34 +59,39 @@ const IPAddress subnetMask(255, 255, 255, 0);
 const IPAddress DNSaddress(195, 130, 130, 5);
 */
 
+// The 'ping esp32' exec node in node-red uses the 'NANO_ESP32_MQTT_BRIDGE' value + .local to ping the nano esp32 (mDNS),
+// allowing the nano esp32 not to have a fixed IP¨address (static IP or static DHCP lease not mandatory).
 static constexpr char NANO_ESP32_MQTT_BRIDGE[] = "spinning_globe_mqtt_bridge";
 
 
 class WiFiConnection {
 
     static constexpr uint32_t WIFI_UP_CHECK_INTERVAL = 3000;
+    static constexpr uint32_t WIFI_CONNECT_TIMEOUT = 15000;
     static constexpr uint32_t WIFI_REPORT_INTERVAL = 4000;
 
 public:
     enum ConnectionState {
-        WiFi_notConnected,                                       // WiFi not yet connected
-        WiFi_waitForConnecton,                                   // waiting for WiFi to connect
-        WiFi_connected,                                          // WiFi connected
+        WiFi_notConnected,                                          // WiFi not yet connected
+        WiFi_waitForConnecton,                                      // waiting for WiFi to connect
+        WiFi_connected,                                             // WiFi connected
     };
 
 private:
     const LocationConfig* _networks;
     size_t _count;    WiFiMulti wifiMulti;
-    ConnectionState _wifiState{WiFi_notConnected};
+    ConnectionState _wifiState{ WiFi_notConnected };
 
-    uint32_t _lastWiFiMaintenanceTime{millis()};
-    uint32_t _lastWiFiWaitReportedAt{ _lastWiFiMaintenanceTime };
-    
+    uint32_t _lastWiFiMaintenanceTime{ 0 };                         // last WiFi maintenance time (ms)
+    uint32_t _WiFiWaitStartedAt{ 0 };                               // wait for WiFi status WiFiConnected started at (ms)
+    uint32_t _lastWiFiWaitReportedAt{ 0 };                          // last time WiFi status was reported
+
 public:
     WiFiConnection(const LocationConfig* networks, size_t count);
-    void onWiFiConnected(unsigned long now);
     void begin();
     ConnectionState maintainWiFi();
+    void onWiFiConnected(unsigned long now);
+    void forceReconnect();
 };
 
 #endif

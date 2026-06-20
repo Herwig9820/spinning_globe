@@ -57,10 +57,15 @@ void setup()
     delay(5000);
     printWelcome();
 
+    setenv("TZ", timeHelpers::TZ_BELGIUM, 1);        
+    tzset();
+    MQTTmessages::reportBootDiagnostics();   // says why we last reset
+
     // do not define before setup() runs
     pWiFiConnection = new WiFiConnection(knownLocations, knownLocationsCount);
     pWiFiConnection->begin();
     pMqttMessages = new MQTTmessages(sharedContext, *pWiFiConnection);
+    pMqttMessages->setWiFiConnection(pWiFiConnection);   
 
     pinMode(LED_BUILTIN, OUTPUT);
 
@@ -85,7 +90,8 @@ void loop()
 
     // that's all there is (here): this nano esp32 acts as a bridge between MQTT and the spinning globe classic nano
     if (pWiFiConnection) { wifiConnectionState = pWiFiConnection->maintainWiFi(); }
-    if (pMqttMessages) { mqttConnectionState = pMqttMessages->loop(wifiConnectionState == WiFiConnection::WiFi_connected); }
+    bool wifiUp = (wifiConnectionState == WiFiConnection::WiFi_connected);
+    if (pMqttMessages) { mqttConnectionState = pMqttMessages->loop(wifiUp); }
     wireSlaveMessages.loop();
 
     // use on-board leds to indicate wire and WiFi/MQTT state

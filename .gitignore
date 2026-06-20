@@ -12,6 +12,7 @@ secrets.h
 *.filters
 *.sln
 .development
+
 raspberry_pi_5/**/passwd
 raspberry_pi_5/**/settings.js
 raspberry_pi_5/**/flows_cred.json
