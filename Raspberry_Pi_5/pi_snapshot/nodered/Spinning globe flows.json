@@ -1455,7 +1455,7 @@
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
         "name": "offline watchdog",
-        "func": "const THRESHOLD = 5000;    // ms of silence per strike\nconst STRIKES_NEEDED = 2;  // consecutive strikes before declaring offline\n\nlet age = Date.now() - (flow.get(\"lastSeen\") || 0);\nlet strikes = flow.get(\"offlineStrikes\") || 0;\n\nif (age > THRESHOLD) {\n    strikes++;\n    flow.set(\"offlineStrikes\", strikes);\n    if (strikes >= STRIKES_NEEDED) {\n        msg.topic = \"__offline__\";\n        msg.payload = \"\";\n        return msg;\n    }\n    return null;\n}\n\nflow.set(\"offlineStrikes\", 0);\nreturn null;",
+        "func": "const THRESHOLD = 8000;    // ms of silence per strike\nconst STRIKES_NEEDED = 3;  // consecutive strikes before declaring offline\n\nlet age = Date.now() - (flow.get(\"lastSeen\") || 0);\nlet strikes = flow.get(\"offlineStrikes\") || 0;\n\nif (age > THRESHOLD) {\n    strikes++;\n    flow.set(\"offlineStrikes\", strikes);\n    if (strikes >= STRIKES_NEEDED) {\n        msg.topic = \"__offline__\";\n        msg.payload = \"\";\n        return msg;\n    }\n    return null;\n}\n\nflow.set(\"offlineStrikes\", 0);\nreturn null;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,

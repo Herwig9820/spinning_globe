@@ -1,9 +1,9 @@
 === Docker container status ===
-CONTAINER ID   IMAGE                                          COMMAND   CREATED       STATUS        PORTS     NAMES
-fb1e60b5eb01   ghcr.io/home-assistant/home-assistant:stable   "/init"   4 weeks ago   Up 21 hours             homeassistant
+CONTAINER ID   IMAGE                                          COMMAND   CREATED        STATUS        PORTS     NAMES
+cbb36c8c993c   ghcr.io/home-assistant/home-assistant:stable   "/init"   16 hours ago   Up 16 hours             homeassistant
 
 === HA container inspect (state only) ===
-{running true false false false false 2208 0  2026-06-14T14:08:38.39833212Z 2026-06-14T14:08:11.807359548Z <nil>}
+{running true false false false false 1143277 0  2026-07-27T18:26:23.826613741Z 0001-01-01T00:00:00Z <nil>}
 
 === HA image ===
 ghcr.io/home-assistant/home-assistant:stable

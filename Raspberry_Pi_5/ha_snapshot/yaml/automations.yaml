@@ -6,17 +6,27 @@
     entity_id: person.herwig_taveirne
     zone: zone.home
     event: enter
-  conditions: []
+  conditions:
+  - condition: or
+    conditions:
+    - condition: sun
+      before: sunrise
+      before_offset:
+        hours: 1
+        minutes: 0
+        seconds: 0
+    - condition: sun
+      after: sunset
+      after_offset:
+        hours: -1
+        minutes: 0
+        seconds: 0
   actions:
   - action: switch.turn_on
     metadata: {}
     target:
-      entity_id: switch.niko_power_outlet_1
+      device_id: c1fe80911f55b9967e75ba625bb68737
     data: {}
-  - action: notify.mobile_app_a36_herwig
-    metadata: {}
-    data:
-      message: '{{ trigger.to_state.attributes.friendly_name }} coming home'
   mode: single
 - id: '1778923491501'
   alias: Leaving home
@@ -26,20 +36,31 @@
     entity_id: person.herwig_taveirne
     zone: zone.home
     event: leave
-  conditions: []
+  conditions:
+  - condition: or
+    conditions:
+    - condition: sun
+      before: sunrise
+      before_offset:
+        hours: 1
+        minutes: 0
+        seconds: 0
+    - condition: sun
+      after: sunset
+      after_offset:
+        hours: -1
+        minutes: 0
+        seconds: 0
   actions:
   - action: switch.turn_off
     metadata: {}
     data: {}
     target:
-      device_id: 1cb405aa9918602f3f11ef6207f4b969
-  - action: notify.mobile_app_a36_herwig
-    data:
-      message: Leaving home
+      device_id: c1fe80911f55b9967e75ba625bb68737
   mode: single
 - id: '1778925666521'
-  alias: Turn Niko power outlet on
-  description: ''
+  alias: Turn Niko power outlet on (webhook)
+  description: 'Tasker smartphone app: ''switch on'' task'
   triggers:
   - trigger: webhook
     allowed_methods:
@@ -56,7 +77,7 @@
     data: {}
   mode: single
 - id: '1778925754850'
-  alias: turn Niko power outlet off
+  alias: turn Niko power outlet off (webhook)
   description: ''
   triggers:
   - trigger: webhook
@@ -134,4 +155,23 @@
     data:
       message: 'New status: {{ trigger.to_state.state }}'
       title: Spinning globe status changed
+  mode: single
+- id: '1784969255173'
+  alias: Niko driveway LED colour follows relay
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id: switch.0x1cc089fffe2c620a
+  - trigger: homeassistant
+    event: start
+  conditions: []
+  actions:
+  - action: select.select_option
+    target:
+      entity_id: select.0x1cc089fffe2c620a_led_color
+    data:
+      option: '{{ ''ON'' if is_state(''switch.0x1cc089fffe2c620a'', ''on'') else ''Blue''
+        }}
+
+        '
   mode: single

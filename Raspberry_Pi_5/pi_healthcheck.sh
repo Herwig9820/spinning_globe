@@ -119,7 +119,9 @@ if command -v vcgencmd >/dev/null 2>&1; then
 
     temp=$(vcgencmd measure_temp 2>/dev/null | sed "s/temp=//;s/'C//")
     temp_int=${temp%.*}
-    if [ "${temp_int:-0}" -lt 70 ]; then
+    if [ -z "$temp_int" ]; then
+        warn "Could not read CPU temperature" "vcgencmd measure_temp returned nothing"
+    elif [ "$temp_int" -lt 70 ]; then
         pass "CPU temperature OK (${temp}°C)"
     elif [ "${temp_int:-0}" -lt 80 ]; then
         warn "CPU temperature elevated" "${temp}°C  →  check fan / airflow"
@@ -181,7 +183,7 @@ check_service mosquitto
 check_port 1883 "Mosquitto"
 
 # Three expected MQTT users
-if [ -r /etc/mosquitto/passwd ] || sudo -n true 2>/dev/null; then
+if [ -r /etc/mosquitto/passwd ] || sudo -n cat /etc/mosquitto/passwd >/dev/null 2>&1; then
     if users=$(sudo -n cat /etc/mosquitto/passwd 2>/dev/null | cut -d: -f1 | sort | tr '\n' ' '); then
         for expected in herwig spinning_globe zigbee2mqtt homeassistant; do
             if echo " $users " | grep -q " $expected "; then
@@ -191,8 +193,8 @@ if [ -r /etc/mosquitto/passwd ] || sudo -n true 2>/dev/null; then
             fi
         done
     else
-        skip "Cannot read /etc/mosquitto/passwd (sudo needs password)" \
-             "run interactively or grant NOPASSWD for this script to enable"
+        skip "Cannot read /etc/mosquitto/passwd" \
+             "grant: herwig ALL=(root) NOPASSWD: /bin/cat /etc/mosquitto/passwd"
     fi
 else
     skip "Cannot read /etc/mosquitto/passwd (need sudo)"
@@ -356,14 +358,22 @@ if command -v docker >/dev/null 2>&1; then
 fi
 
 # HA API responding (deeper than just HTTP — confirms backend is functional)
-if api_response=$(curl -sf --max-time 5 http://localhost:8123/api/ 2>/dev/null); then
-    if echo "$api_response" | grep -q '"message"'; then
+# NOTE: no -f here. /api/ returns HTTP 401 without a token, which is a *healthy*
+# response: it proves the API is listening and rejecting unauthenticated calls.
+# With -f, curl would treat that 401 as an error and discard the body, so this
+# check warned permanently on a perfectly working system.
+# Accepts either response as proof the API is alive:
+#   "401: Unauthorized"        — no token supplied (this is the normal case)
+#   {"message":"API running."} — a token was supplied and accepted
+if api_response=$(curl -s --max-time 5 http://localhost:8123/api/ 2>/dev/null) \
+   && [ -n "$api_response" ]; then
+    if echo "$api_response" | grep -qiE '401|"message"'; then
         pass "Home Assistant API responding on port 8123"
     else
         warn "Home Assistant HTTP up but API response unexpected" "got: $api_response"
     fi
 else
-    warn "Home Assistant API not responding on port 8123" "may still be starting up — retry in 60s"
+    warn "Home Assistant API not responding on port 8123" "no response from /api/ within 5s"
 fi
 
 # docker-compose.yml present

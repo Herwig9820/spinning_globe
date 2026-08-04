@@ -44,7 +44,7 @@ advanced:
 frontend:
   enabled: true
   port: 8080
-  auth_token: '8J&PDJR!#99Ys*DazW$PHyx!n6^R^$NE'
+  auth_token: 8J&PDJR!#99Ys*DazW$PHyx!n6^R^$NE
 homeassistant:
   enabled: true
 availability:
@@ -55,3 +55,6 @@ devices:
   '0xb43a31fffee0be87':
     friendly_name: Niko power outlet 1
     retain: true
+  '0x1cc089fffe2c620a':
+    friendly_name: Niko driveway light
+    description: driveway light front door
