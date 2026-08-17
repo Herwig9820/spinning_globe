@@ -38,11 +38,13 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
 #include <PubSubClient.h>
 #include "bridge_context.h"
-#include "WiFiConnection.h"
+#include "../secrets.h"
+
+class Diagnostics;              // forward declaration
 
 class MQTTmessages {
 
-// Certificate is only used if broker is hiveMQ
+    // Certificate is only used if broker is hiveMQ
 #if MQTT_BROKER_HIVEMQ 
     const char* const ROOT_CA = R"EOF(
 -----BEGIN CERTIFICATE-----
@@ -82,18 +84,7 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
     static constexpr size_t MQTT_CLIENT_BUF_SIZE = 256;////was 256, nu testing met 2048         // passed to _MQTTclient.setBufferSize();
 
     static constexpr uint32_t MQTT_UP_CHECK_INTERVAL = 2000;
-    static constexpr uint32_t MQTT_REPORT_INTERVAL = 4000;
     static constexpr uint32_t MQTT_PUBLISH_TIMEOUT = 5UL * 60 * 1000; // 5 min
-
-    // --- progress supervisor ---
-    static constexpr uint32_t STABLE_DWELL_MS = 30UL * 1000;      // connection must hold this long to "count" as healthy
-    static constexpr uint32_t RECYCLE_AFTER_MS = 60UL * 1000;      // unhealthy this long -> real WiFi teardown
-    static constexpr uint32_t REBOOT_AFTER_MS = 5UL * 60 * 1000;  // unhealthy this long -> last-resort restart
-    static constexpr uint32_t RECYCLE_COOLDOWN_MS = 45UL * 1000;      // min spacing between teardowns
-
-    uint32_t _connectedSinceMs{ 0 };          // 0 = not currently connected; else start of current streak
-    uint32_t _lastStableMs{ millis() };       // last time link was *stably* healthy = escalation baseline
-    uint32_t _lastRecycleMs{ 0 };
 
     bool _MQTTnewMessageFlag{ false };
 
@@ -104,41 +95,32 @@ public:
         MQTT_connected                                  // MQTT connected
     };
 
-private:
-    struct DiagRecord {
-        uint32_t bootCount;                             // live boot counter (NVS "boots" key) at capture time — stamped in writeDiagRecord()
-        uint32_t unhealthyForMs;                        // supervisor's own metric: millis() - _lastStableMs at the escalation instant
-        uint32_t epoch;                                 // wall-clock at capture, UTC seconds since 1970 (0 = clock not synced when captured)
-        int      mqttClientState;                       // _MQTTclient.state()  — PubSubClient status code (legend below)
-        uint8_t  wifiStatus;                            // WiFi.status() cast    — wl_status_t (3 = WL_CONNECTED, 6 = WL_DISCONNECTED, ...)
-        int8_t   rssi;                                  // WiFi.RSSI() cast      — signal strength in dBm (e.g. -78); ~0 when not associated
-        uint8_t  cause;                                 // set by the caller: 1 = WiFi recycle, 2 = supervisor reboot
-    };
+    // PubSubClient library status codes (see PubSub.h)
+    static const char* MQTTstatusStr(uint8_t a) {
+        switch (a) {
+        case MQTT_CONNECTION_TIMEOUT: return "-4 connection timeout";   // error < 0: local or transport
+        case MQTT_CONNECTION_LOST: return "-3 connection lost";
+        case MQTT_CONNECT_FAILED: return "-2 connect failed";
+        case MQTT_DISCONNECTED: return "-1 disconnected";
+        case MQTT_CONNECTED: return "0 connected";
+        case MQTT_CONNECT_BAD_PROTOCOL: return "1 bad protocol ";       // error > 0: broker rejected
+        case MQTT_CONNECT_BAD_CLIENT_ID: return "2 bad client ID";
+        case MQTT_CONNECT_UNAVAILABLE: return "3 server unavailable";
+        case MQTT_CONNECT_BAD_CREDENTIALS: return "4 bad credentials";
+        case MQTT_CONNECT_UNAUTHORIZED: return "5 not authorized";
+        default: return "other";
+        }
+    }
 
-    /*
-    _MQTTclient.state(): values   
-    -4  connection timeout(no response / kept - alive lapsed)
-    -3  connection lost(socket dropped under us)
-    -2  connect failed(TCP connect to broker failed)
-    -1  disconnected(we called disconnect, or never connected)
-    0  connected
-    1  bad protocol(broker rejected MQTT version)
-    2  bad client id
-    3  server unavailable(broker reachable but refusing)
-    4  bad credentials
-    5  not authorized
-*/
+
+private:
+    Diagnostics* _pDiagnostics = nullptr;
 
     ConnectionState _mqttState{ MQTT_notConnected };
 
     uint32_t _lastMqttMaintenanceTime{ millis() };
-    uint32_t _lastMqttWaitReportedAt{ _lastMqttMaintenanceTime };
 
     SharedContext& _sharedContext;
-
-    WiFiConnection* _pWiFiConnection{nullptr};
-
-    void writeDiagRecord(uint8_t cause, uint32_t unhealthyForMs);
 
 #if MQTT_BROKER_HIVEMQ 
     WiFiClientSecure _tlsSocket;
@@ -161,12 +143,14 @@ private:
     // --- Real handler ---
     void pushIncomingMQTTmsg(char* topic, byte* payload, unsigned int length);
 
-    void superviseConnectivity();             // declare with the other private methods
-
 public:
 
-    MQTTmessages(SharedContext& sharedContext, WiFiConnection& WiFiConnection);
+    MQTTmessages(SharedContext& sharedContext, Diagnostics *pdiagnostics);
     ConnectionState loop(bool WiFiConnected);
+
+    bool isConnected() const { return _mqttState == MQTT_connected; }
+    int  clientState() { return _MQTTclient.state(); }   // not const: PubSubClient::state() isn't
+    void forceDisconnect();
 
     // get flag and clear
     bool inline newMQTTmessage() { bool flag = _MQTTnewMessageFlag; _MQTTnewMessageFlag = false; return flag; }
@@ -177,10 +161,6 @@ public:
     bool convertMQTTtoCoilPhaseAdjust(MQTTmsgToWire* pMsgToWire);
     void holdRequestForWireMaster(MsgType m_msgtype, Action m_action = M_ACTION_NONE);
     void holdRequestForWireMaster(Action m_action);
-
-    void setWiFiConnection(WiFiConnection* p) { _pWiFiConnection = p; }
-
-    static void reportBootDiagnostics();
 };
 
 #endif

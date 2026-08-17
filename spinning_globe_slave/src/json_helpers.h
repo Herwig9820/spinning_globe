@@ -34,6 +34,8 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #define FG_JSON_HELPERS_h
 
 #pragma once
+#include <stdarg.h>
+#include <stdio.h>
 #include <ctype.h>              
 #include <string.h>
 #include <stdlib.h>
@@ -58,6 +60,7 @@ namespace JsonAssemble {
         // Append "key":
         int written = snprintf(buffer + len, bufferSize - len, "\"%s\":", key);
         if (written < 0) return;
+        if ((size_t)written >= bufferSize - len) { return; }   // truncated: stop
         len += written;
 
         // Append formatted value
@@ -100,7 +103,7 @@ namespace JsonParse {
     // Helper: find "key":
     // --------------------------------------------------------------------
     inline const char* findKey(const char* json, const char* key) {
-        static char pattern[64];
+        char pattern[64];
         snprintf(pattern, sizeof(pattern), "\"%s\":", key);
         return strstr(json, pattern);
     }

@@ -228,7 +228,7 @@ bool WireSlaveMessages::loop() {
 void WireSlaveMessages::convertGlobeStatusToMQTT(I2C_m_status* p) {
     MQTTmsgFromWire msg{};
     // JSON
-    snprintf(msg.topic, sizeof(msg.topic), TOPIC_STATUS);
+    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_STATUS);
     JsonAssemble::startJson(msg.payload, sizeof(msg.payload));
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_STATUS, "\"%u\"", p->status);
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_FLAGS, "\"%u\"", p->stateFlags);
@@ -240,7 +240,7 @@ void WireSlaveMessages::convertGlobeStatusToMQTT(I2C_m_status* p) {
 void WireSlaveMessages::convertGlobeGreenwichCueToMQTT(I2C_m_greenwich* p) {
     MQTTmsgFromWire msg{};
     // JSON
-    snprintf(msg.topic, sizeof(msg.topic), TOPIC_GREENWICH);
+    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_GREENWICH);
     JsonAssemble::startJson(msg.payload, sizeof(msg.payload));
     if ((p->status == rotUnlocked) || (p->status == rotLocked)) {
         JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_ACT_TIME, "\"%.2f s\"", p->actualRotationTime / 1000.);
@@ -271,7 +271,7 @@ void WireSlaveMessages::convertTelemetryToMQTT(I2C_m_telemetry* p) {
 
     MQTTmsgFromWire msg{};
     // JSON
-    snprintf(msg.topic, sizeof(msg.topic), TOPIC_TELEMETRY);
+    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_TELEMETRY);
     JsonAssemble::startJson(msg.payload, sizeof(msg.payload));
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_HEATSINK_TEMP, "\"%.1f deg.C\"", tempC);
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_MAGNET_DUTY_CYCLE, "\"%.1f%%\"", magnetDutyCycle);
@@ -287,7 +287,7 @@ void WireSlaveMessages::convertTelemetryToMQTT(I2C_m_telemetry* p) {
 void WireSlaveMessages::convertTelemetryExtraToMQTT(I2C_m_telemetry_extra* p) {
     MQTTmsgFromWire msg{};
     // JSON
-    snprintf(msg.topic, sizeof(msg.topic), TOPIC_TELEMETRY_EXTRA);
+    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_TELEMETRY_EXTRA);
     JsonAssemble::startJson(msg.payload, sizeof(msg.payload));
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_SECONDS_FLOATING, "\"%lu\"", (uint32_t)(p->secondsFloating));
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_EVENTS_MISSED, "\"%lu\"", p->eventsMissed);
@@ -301,7 +301,7 @@ void WireSlaveMessages::convertTelemetryExtraToMQTT(I2C_m_telemetry_extra* p) {
 void WireSlaveMessages::convertGlobeSettingsToMQTT(I2C_m_globeSettings* pGlobeIn) {
     MQTTmsgFromWire msg{};
     // JSON
-    snprintf(msg.topic, sizeof(msg.topic), TOPIC_GLOBE_SETTINGS);
+    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_GLOBE_SETTINGS);
     JsonAssemble::startJson(msg.payload, sizeof(msg.payload));
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_SET_ROT_TIME, "\"%1u\"", pGlobeIn->rotationPeriodIndex);     // rotation speed
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_SET_LED_EFFECT, "\"%1u\"", pGlobeIn->ledEffect);             // led effect
@@ -314,7 +314,7 @@ void WireSlaveMessages::convertGlobeSettingsToMQTT(I2C_m_globeSettings* pGlobeIn
 void WireSlaveMessages::convertPIDsettingsToMQTT(I2C_m_PIDsettings* pPIDIn) {
     MQTTmsgFromWire msg{};
     // JSON
-    snprintf(msg.topic, sizeof(msg.topic), TOPIC_PID_SETTINGS);
+    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_PID_SETTINGS);
     JsonAssemble::startJson(msg.payload, sizeof(msg.payload));
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_SET_GAIN_ADJUST, "%1d", pPIDIn->gainAdjustSteps);                // gain adjustment
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_SET_DIFF_TIME_ADJUST, "%1d", pPIDIn->difTimeCstAdjustSteps);     // diff. time constant adjustment
@@ -326,7 +326,7 @@ void WireSlaveMessages::convertPIDsettingsToMQTT(I2C_m_PIDsettings* pPIDIn) {
 
 void WireSlaveMessages::convertVertPosSetpointToMQTT(I2C_m_vertPosSetpoint* pVertPosIn) {
     MQTTmsgFromWire msg{};
-    snprintf(msg.topic, sizeof(msg.topic), TOPIC_VERT_POS_SETPOINT);
+    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_VERT_POS_SETPOINT);
     snprintf(msg.payload, sizeof(msg.payload), "%1d", pVertPosIn->vertPosIndex);
     msg.retain = true;
     _sharedContext.queueToMQTT.push(msg);
@@ -334,11 +334,12 @@ void WireSlaveMessages::convertVertPosSetpointToMQTT(I2C_m_vertPosSetpoint* pVer
 
 void WireSlaveMessages::convertCoilPhaseAdjustmentToMQTT(I2C_m_coilPhaseAdjust* pCoilPhaseIn) {
     MQTTmsgFromWire msg{};
-    snprintf(msg.topic, sizeof(msg.topic), TOPIC_COIL_PHASE_ADJUST);
+    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_COIL_PHASE_ADJUST);
     snprintf(msg.payload, sizeof(msg.payload), "%1d", pCoilPhaseIn->coilPhaseAdjust);
     msg.retain = true;
     _sharedContext.queueToMQTT.push(msg);
 };
+
 
 void WireSlaveMessages::prepareWirecommStatsForMQTT() {
     // pragmatic calculation of wire comm. quality: for every valid message received, a message is sent (lockstep)
@@ -352,7 +353,7 @@ void WireSlaveMessages::prepareWirecommStatsForMQTT() {
     pingCount = 0; // reset
     float txQuality = wireSlave.calculateTxQualityInPeriod();       // public slave transport method
     MQTTmsgFromWire msg{};
-    snprintf(msg.topic, sizeof(msg.topic), TOPIC_WIRE_COMM_QUALITY);
+    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_WIRE_COMM_QUALITY);
     snprintf(msg.payload, sizeof(msg.payload), "%u", (uint16_t)(rxQuality * txQuality * 100.));        // 0 to 100
     msg.retain = true;
     _sharedContext.queueToMQTT.push(msg);

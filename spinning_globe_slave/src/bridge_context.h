@@ -63,6 +63,7 @@ constexpr const char* TOPIC_VERT_POS_SETPOINT = "globe/vertPosSetpoint";
 constexpr const char* TOPIC_COIL_PHASE_ADJUST = "globe/coilPhaseAdjust";
 
 constexpr const char* TOPIC_WIRE_COMM_QUALITY = "globe/wireCommQuality";
+constexpr const char* TOPIC_WIRE_BOOT_REPORT = "globe/bootReport";
 
 // ---------- subscribed to ----------
 
@@ -80,13 +81,28 @@ constexpr const char* TOPIC_VERT_POS_SETPOINT_REQUEST = "globe/vertPosSetpoint/r
 constexpr const char* TOPIC_COIL_PHASE_ADJUST_REQUEST = "globe/coilPhaseAdjust/request";
 
 // node-red requests a ring / alarm start or stop
-constexpr const char* TOPIC_RING_REQUEST = "globe/ring/request";                            // node-red (or other dashboard) request for 'visual ring' action (ring or alarm)
+constexpr const char* TOPIC_RING_REQUEST = "globe/ring/request";        // node-red (or other dashboard) request for 'visual ring' action (ring or alarm)
 
 
 // ========== MQTT payloads: JSON payload field keys ==========
 
+// ----------  boot report ----------
+constexpr const char* PL_KEY_HAS_RECORD = "hasBootrecord";
+constexpr const char* PL_KEY_BOOT_NUM = "bootNumber";                   // always: this reboot number (incremented on each reboot)       
+constexpr const char* PL_KEY_LAST_RESET_REASON = "lastResetReason";     // always: last reset reason (esp32 reset reason code)
+
+constexpr const char* PL_KEY_DETAILS_THIS_BOOT = "detailsThisBoot";     // this LAST REBOOT was launched by the connectivity supervisor (esp/restart())
+                                                                        // note that supervisor also creates a boot record when recycling WiFi and MQTT 
+constexpr const char* PL_KEY_CAUSE = "cause";                           // supervisor action: recycle WiFi/MQTT or reboot ?                           
+constexpr const char* PL_KEY_WHEN = "when";                             // when was boot record created ?
+constexpr const char* PL_KEY_UNHEALTHY_TIME = "unhealthyTime";          // time connection was not healthy (seconds)
+constexpr const char* PL_KEY_MQTT_STATE = "MQTTclientState";            // MQTT client state
+constexpr const char* PL_KEY_WIFI_STATE = "WiFiState";                  // WiFi state
+constexpr const char* PL_KEY_RSSI = "rssi";                             // WiFi signal strength (dBm)
+constexpr const char* PL_KEY_AT_BOOT_NUM = "atBootNumber";              // record was written during boot number (resulting in recycle or reboot) 
+
 // ---------- settings ----------
-constexpr const char* PAYLOAD_SECRET_TOKEN = "token";                                       // proves 'local network' for sensitive settings
+constexpr const char* PAYLOAD_SECRET_TOKEN = "token";                   // proves 'local network' for sensitive settings
 
 constexpr const char* PL_KEY_SET_ROT_TIME = "setRotTime";
 constexpr const char* PL_KEY_SET_LED_EFFECT = "setLedEffect";
@@ -98,8 +114,8 @@ constexpr const char* PL_KEY_SET_VERT_POS_SETPOINT = "setVertPosSetpoint";
 constexpr const char* PL_KEY_SET_COIL_PHASE_ADJUST = "setCoilPhaseAdjust";
 
 // ---------- actual values, measurements ----------
-constexpr const char* PL_KEY_STATUS = "s";                                                  // globe (error) status (frequent messages: keep length short)
-constexpr const char* PL_KEY_FLAGS = "f";                                                   // globe state flags  (frequent messages: keep length short)
+constexpr const char* PL_KEY_STATUS = "s";                              // globe (error) status (frequent messages: keep length short)
+constexpr const char* PL_KEY_FLAGS = "f";                               // globe state flags  (frequent messages: keep length short)
 constexpr const char* PL_KEY_ACT_TIME = "actRotTime";
 constexpr const char* PL_KEY_GLOBE_SLIP_MS = "globeSlip_ms";
 constexpr const char* PL_KEY_GLOBE_SLIP_DEGREES = "globeSlip_degrees";

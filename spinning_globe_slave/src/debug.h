@@ -112,7 +112,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 // printf-style formatted printing
 #define DEBUG_PRINTF(fmt, ...) \
       do { \
-          char _buf[128]; \
+          char _buf[255]; \
           snprintf(_buf, sizeof(_buf), fmt, ##__VA_ARGS__); \
           Serial.print(_buf); \
       } while(0)
@@ -120,7 +120,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
   // printf-style formatted printing with newline
 #define DEBUG_PRINTLNF(fmt, ...) \
       do { \
-          char _buf[128]; \
+          char _buf[255]; \
           snprintf(_buf, sizeof(_buf), fmt, ##__VA_ARGS__); \
           Serial.println(_buf); \
       } while(0)

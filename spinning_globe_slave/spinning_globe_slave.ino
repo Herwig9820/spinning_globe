@@ -30,6 +30,8 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 */
 
 
+#include "src/connectivitySupervisor.h"
+#include "src/diagnostics.h"
 #include <esp_task_wdt.h>
 #include "src/wireSlave_messages.h"
 #include "secrets.h"
@@ -46,7 +48,11 @@ WireSlaveMessages wireSlaveMessages(sharedContext);
 WiFiConnection* pWiFiConnection = nullptr;
 MQTTmessages* pMqttMessages = nullptr;
 
+Diagnostics*            pDiagnostics = nullptr;
+ConnectivitySupervisor* pSupervisor  = nullptr;
+
 void setCommLeds(WiFiConnection::ConnectionState, MQTTmessages::ConnectionState);
+void printWelcome();
 
 // ============================================================================
 // SETUP
@@ -59,13 +65,14 @@ void setup()
 
     setenv("TZ", timeHelpers::TZ_BELGIUM, 1);        
     tzset();
-    MQTTmessages::reportBootDiagnostics();   // says why we last reset
+    pDiagnostics = new Diagnostics();
+    pDiagnostics->reportBoot();
 
     // do not define before setup() runs
     pWiFiConnection = new WiFiConnection(knownLocations, knownLocationsCount);
     pWiFiConnection->begin();
-    pMqttMessages = new MQTTmessages(sharedContext, *pWiFiConnection);
-    pMqttMessages->setWiFiConnection(pWiFiConnection);   
+    pMqttMessages = new MQTTmessages(sharedContext, pDiagnostics);    // no WiFiConnection arg anymore
+    pSupervisor = new ConnectivitySupervisor(*pMqttMessages, *pWiFiConnection, *pDiagnostics);
 
     pinMode(LED_BUILTIN, OUTPUT);
 
@@ -84,17 +91,17 @@ void setup()
 // ============================================================================
 void loop()
 {
-    // maintain both the wire slave and MQTT connections and send messages back and forth
-    WiFiConnection::ConnectionState wifiConnectionState{ WiFiConnection::WiFi_notConnected };
-    MQTTmessages::ConnectionState mqttConnectionState{ MQTTmessages::MQTT_notConnected };
+    // this nano esp32 acts as a bridge between MQTT and the spinning globe classic nano
 
-    // that's all there is (here): this nano esp32 acts as a bridge between MQTT and the spinning globe classic nano
-    if (pWiFiConnection) { wifiConnectionState = pWiFiConnection->maintainWiFi(); }
+    // maintain WiFi and MQTT; capture the live states for the status LED
+    WiFiConnection::ConnectionState wifiConnectionState = pWiFiConnection->maintainWiFi();
     bool wifiUp = (wifiConnectionState == WiFiConnection::WiFi_connected);
-    if (pMqttMessages) { mqttConnectionState = pMqttMessages->loop(wifiUp); }
+    MQTTmessages::ConnectionState mqttConnectionState = pMqttMessages->loop(wifiUp);
+
+    pSupervisor->supervise();          // unconditional, every iteration
     wireSlaveMessages.loop();
 
-    // use on-board leds to indicate wire and WiFi/MQTT state
+    // on-board leds indicate wire and WiFi/MQTT state
     setCommLeds(wifiConnectionState, mqttConnectionState);
 
     esp_task_wdt_reset();           // reset the watchdog
@@ -104,14 +111,12 @@ void loop()
         char ntpTimeBuf[32];
         if (!timeIsPrinted) {
             if (timeHelpers::getLocalTimeString(ntpTimeBuf, sizeof(ntpTimeBuf))) {
-                char s[80]; snprintf(s, sizeof(s), "-- at %13.3fs : time is now set to %s", millis() / 1000., ntpTimeBuf);//// niet altijd geprint ???
                 timeIsPrinted = true;
-                DEBUG_PRINTLN(s);
+                DEBUG_PRINTLNF("-- at %13.3fs : time is now set to %s", millis() / 1000., ntpTimeBuf);
             }
         }
     }
 }
-
 
 // ============================================================================
 // Use D13 led to indicate wire transmissions are active
@@ -218,7 +223,7 @@ void printWelcome() {
     // string literals On AVR targets (classic nano,...): 
     // if char string used once: use 'F("...")'. Otherwise define strName "..." with PROGMEM and use '(__FlashStringHelper*)strName' 
 
-    for (int i = 0; i < 45; i++) { Serial.print('*'); }; Serial.println();
+    for (int i = 0; i < 46; i++) { Serial.print('*'); }; Serial.println();
 
     Serial.print("Spinning Globe Wire Slave/MQTT bridge - v "); Serial.print(SPINNING_GLOBE_BRIDGE_VERSION); Serial.println();
 
@@ -232,5 +237,5 @@ void printWelcome() {
 
     Serial.print("Build date and time:    "); Serial.print(__DATE__); Serial.print(F("  ")); Serial.print(__TIME__); Serial.println();
 
-    for (int i = 0; i < 45; i++) { Serial.print('*'); } Serial.println("\r\n");
+    for (int i = 0; i < 46; i++) { Serial.print('*'); } Serial.println("\r\n");
 }

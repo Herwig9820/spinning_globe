@@ -69,6 +69,7 @@ class WireSlaveMessages {
     void convertVertPosSetpointToMQTT(I2C_m_vertPosSetpoint* p);
     void convertCoilPhaseAdjustmentToMQTT(I2C_m_coilPhaseAdjust* p);
 
+    void prepareBootReportForMQTT();
     void prepareWirecommStatsForMQTT();
 
     void replyAndFlagSlaveDataAvailable(uint8_t msgSequence);

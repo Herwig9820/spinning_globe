@@ -34,6 +34,9 @@
     <ClCompile Include="src\wireSlave_transport.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\connectivitySupervisor.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="__vm\.spinning_globe_slave.vsarduino.h">
@@ -68,6 +71,12 @@
     </ClInclude>
     <ClInclude Include="src\shared\wire_protocol.h">
       <Filter>shared</Filter>
+    </ClInclude>
+    <ClInclude Include="src\connectivitySupervisor.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\diagnostics.h">
+      <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

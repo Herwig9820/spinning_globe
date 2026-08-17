@@ -64,22 +64,25 @@ Full working structure (comments optional — lines starting with `#` are ignore
 
 ```
 Host pi
-    HostName 100.66.121.78        # Tailscale — works anywhere
+    HostName 100.66.121.78            # Tailscale — works anywhere
     User herwig
     IdentityFile C:\Users\herwi\.ssh\id_ed25519
+    LocalForward 5901 127.0.0.1:5900  # for TigerVNC secure connection
 
 Host pi-lan1
-    HostName 192.168.0.120        # Home 1 (Merelbeke) — wlan0 static
+    HostName 192.168.0.120            # Home 1 (Merelbeke): SSID homeNet1 — static IP via nmcli
     User herwig
     IdentityFile C:\Users\herwi\.ssh\id_ed25519
+    LocalForward 5901 127.0.0.1:5900  # for TigerVNC secure connection
 
 Host pi-lan2
-    HostName 192.168.1.120        # Home 2 (Vaison) — static DHCP lease by MAC
+    HostName 192.168.1.120            # Home 2 (Vaison): SSID homeNet2 — static DHCP lease
     User herwig
     IdentityFile C:\Users\herwi\.ssh\id_ed25519
+    LocalForward 5901 127.0.0.1:5900  # for TigerVNC secure connection
 
-Host pi-eth
-    HostName 192.168.0.119        # Home 1 — eth0 static, for bulk SCP transfers
+Host pi-eth                           # carries NO VNC tunnel — see PI-HTA_VNC_cheatsheet.md 
+    HostName 192.168.0.119            # Home 1 (Merelbeke): ethernet (wired) — static IP via nmcli
     User herwig
     IdentityFile C:\Users\herwi\.ssh\id_ed25519
 ```
@@ -206,6 +209,8 @@ PS> Resolve-DnsName pi-hta           →  192.168.0.119   (eth0)
 | `ssh pi-lan2` | SSH config alias | `192.168.1.120` — home 2 | ✅ Always |
 
 > 💡 **Why the aliases matter more than they look.** They're not merely shorter to type — they are the *only* names that pin a specific interface. Every DNS-based name either goes to Tailscale or lands on an unpredictable one of the two LAN interfaces.
+
+> 💡 **Note: pi-eth carries no VNC tunnel by design (as defined in .ssh\config) — see PI-HTA_VNC_cheatsheet.md**
 
 ---
 

@@ -32,6 +32,14 @@
         "env": []
     },
     {
+        "id": "949c41206ab9e1fc",
+        "type": "tab",
+        "label": "Zigbee",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
         "id": "5cc301b4a942c748",
         "type": "group",
         "z": "846c39736bfcf985",
@@ -53,7 +61,7 @@
         ],
         "x": 94,
         "y": 339,
-        "w": 1472,
+        "w": 1232,
         "h": 82
     },
     {
@@ -82,7 +90,7 @@
         ],
         "x": 94,
         "y": 91.5,
-        "w": 1472,
+        "w": 1232,
         "h": 209.5
     },
     {
@@ -261,36 +269,8 @@
         ],
         "x": 134,
         "y": 79,
-        "w": 772,
+        "w": 752,
         "h": 282
-    },
-    {
-        "id": "a7ee4cb68f2e4d60",
-        "type": "group",
-        "z": "cb6dceeb25cbc3d8",
-        "style": {
-            "stroke": "#999999",
-            "stroke-opacity": "1",
-            "fill": "none",
-            "fill-opacity": "1",
-            "label": true,
-            "label-position": "nw",
-            "color": "#a4a4a4"
-        },
-        "nodes": [
-            "2fc14c8f33a3d92f",
-            "28bb5f2eee1bfc4c",
-            "92f2b431dea0d00a",
-            "eceee4dab884bcf3",
-            "f6ef630dd70b9b64",
-            "d19640ddc41fdfd1",
-            "8ae564b1eb0d12d1",
-            "27636b43045cc917"
-        ],
-        "x": 64,
-        "y": 879,
-        "w": 842,
-        "h": 142
     },
     {
         "id": "abbde6a16fcb2420",
@@ -308,12 +288,13 @@
         "nodes": [
             "393432b98c19f8b7",
             "4986da3dd45ad0c4",
-            "1e3760ba1ac0abf9"
+            "1e3760ba1ac0abf9",
+            "d6da9556cebba58d"
         ],
         "x": 54,
-        "y": 759,
+        "y": 679,
         "w": 852,
-        "h": 82
+        "h": 142
     },
     {
         "id": "409fa404e34e95cb",
@@ -329,15 +310,14 @@
             "color": "#a4a4a4"
         },
         "nodes": [
-            "1805bd067b9557bb",
             "f52ebc4807e1e94f",
-            "b730fab50352a975",
-            "db1f5a51cbafca72"
+            "db1f5a51cbafca72",
+            "ef297d48ccc0f373"
         ],
         "x": 54,
-        "y": 599,
+        "y": 559,
         "w": 852,
-        "h": 122
+        "h": 82
     },
     {
         "id": "f84e11031bcc38a1",
@@ -363,30 +343,135 @@
             "4342a3a9ddd9975c",
             "64cd02335992bfc8",
             "700e938f28c867b0",
-            "7b970ceb58b2f665",
             "49ced551f05e4611",
             "8c55077195a9567a",
             "b4ce438f0e3d85fe",
             "16c1a9b8444ed0ea",
-            "ead04a2bfb070c67",
             "3225757a39b5a311",
             "55b5fb1f226f0b42",
             "dbb0e900c0e659db",
             "987f3a3e707f9550",
-            "04c9ad0a88c6e701"
+            "04c9ad0a88c6e701",
+            "60c3a78823a22fa2",
+            "1805bd067b9557bb",
+            "c77720fb512516c4"
         ],
         "x": 54,
-        "y": 19,
+        "y": 59,
         "w": 852,
-        "h": 549.5
+        "h": 462
     },
     {
-        "id": "5d6f8746db55b172",
-        "type": "ui_tab",
-        "name": "Home",
-        "icon": "dashboard",
-        "disabled": false,
-        "hidden": false
+        "id": "a7ee4cb68f2e4d60",
+        "type": "group",
+        "z": "cb6dceeb25cbc3d8",
+        "style": {
+            "stroke": "#999999",
+            "stroke-opacity": "1",
+            "fill": "none",
+            "fill-opacity": "1",
+            "label": true,
+            "label-position": "nw",
+            "color": "#a4a4a4"
+        },
+        "nodes": [
+            "2fc14c8f33a3d92f",
+            "28bb5f2eee1bfc4c",
+            "92f2b431dea0d00a",
+            "eceee4dab884bcf3",
+            "f6ef630dd70b9b64",
+            "d19640ddc41fdfd1",
+            "8ae564b1eb0d12d1",
+            "27636b43045cc917"
+        ],
+        "x": 59,
+        "y": 859,
+        "w": 847,
+        "h": 142
+    },
+    {
+        "id": "0c027005ac2d7844",
+        "type": "group",
+        "z": "f59cc94fad2f5bd1",
+        "style": {
+            "stroke": "#999999",
+            "stroke-opacity": "1",
+            "fill": "none",
+            "fill-opacity": "1",
+            "label": true,
+            "label-position": "nw",
+            "color": "#a4a4a4"
+        },
+        "nodes": [
+            "e193c70d412f8e50",
+            "8058abb25677b79b",
+            "58ed680aa77c5d4f",
+            "4f276314a1d9efc7",
+            "c866431b3b900e1a",
+            "e2750b432cde6e1f"
+        ],
+        "x": 134,
+        "y": 399,
+        "w": 752,
+        "h": 202
+    },
+    {
+        "id": "b03e8b149e8aebd9",
+        "type": "group",
+        "z": "949c41206ab9e1fc",
+        "style": {
+            "stroke": "#999999",
+            "stroke-opacity": "1",
+            "fill": "none",
+            "fill-opacity": "1",
+            "label": true,
+            "label-position": "nw",
+            "color": "#a4a4a4"
+        },
+        "nodes": [
+            "18d73340d9fa14ca",
+            "17dc2961d874cd02",
+            "a92188ee1c03894e",
+            "8f0acf39bdc85d2c",
+            "f2badbc2f73c35b3",
+            "164946240300f14b"
+        ],
+        "x": 54,
+        "y": 59,
+        "w": 792,
+        "h": 162
+    },
+    {
+        "id": "fdd710dae9bf6772",
+        "type": "mqtt-broker",
+        "name": "HiveMQ",
+        "broker": "e303fcc2b2f344838220e08b26e702b3.s1.eu.hivemq.cloud",
+        "port": "8883",
+        "tls": "",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
     },
     {
         "id": "8489d6de51f3d095",
@@ -486,56 +571,12 @@
         }
     },
     {
-        "id": "fdd710dae9bf6772",
-        "type": "mqtt-broker",
-        "name": "",
-        "broker": "e303fcc2b2f344838220e08b26e702b3.s1.eu.hivemq.cloud",
-        "port": "8883",
-        "tls": "",
-        "clientid": "",
-        "autoConnect": true,
-        "usetls": true,
-        "protocolVersion": 4,
-        "keepalive": 60,
-        "cleansession": true,
-        "autoUnsubscribe": true,
-        "birthTopic": "",
-        "birthQos": "0",
-        "birthRetain": "false",
-        "birthPayload": "",
-        "birthMsg": {},
-        "closeTopic": "",
-        "closeQos": "0",
-        "closeRetain": "false",
-        "closePayload": "",
-        "closeMsg": {},
-        "willTopic": "",
-        "willQos": "0",
-        "willRetain": "false",
-        "willPayload": "",
-        "willMsg": {},
-        "userProps": "",
-        "sessionExpiry": ""
-    },
-    {
-        "id": "77df2131ac60a5ea",
-        "type": "ui-base",
-        "name": "Spinning floating globe",
-        "path": "/dashboard",
-        "appIcon": "",
-        "includeClientData": true,
-        "acceptsClientConfig": [
-            "ui-notification",
-            "ui-control"
-        ],
-        "showPathInSidebar": false,
-        "headerContent": "dashboard",
-        "navigationStyle": "default",
-        "titleBarStyle": "default",
-        "showReconnectNotification": true,
-        "notificationDisplayTime": 1,
-        "showDisconnectNotification": true,
-        "allowInstall": false
+        "id": "5d6f8746db55b172",
+        "type": "ui_tab",
+        "name": "Home",
+        "icon": "dashboard",
+        "disabled": false,
+        "hidden": false
     },
     {
         "id": "833b4fa7e6bade67",
@@ -614,6 +655,26 @@
         }
     },
     {
+        "id": "77df2131ac60a5ea",
+        "type": "ui-base",
+        "name": "Spinning floating globe",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "dashboard",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false
+    },
+    {
         "id": "efc6475877a45e67",
         "type": "ui-page",
         "name": "Globe status",
@@ -646,8 +707,8 @@
         ],
         "order": 1,
         "className": "",
-        "visible": "true",
-        "disabled": "false"
+        "visible": true,
+        "disabled": false
     },
     {
         "id": "3efc13ea56e33523",
@@ -685,6 +746,20 @@
         "width": "4",
         "height": 1,
         "order": 3,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "6248321fba17eec3",
+        "type": "ui-group",
+        "name": "Globe wire interface",
+        "page": "efc6475877a45e67",
+        "width": "4",
+        "height": 1,
+        "order": 4,
         "showTitle": true,
         "className": "",
         "visible": "true",
@@ -736,13 +811,82 @@
         "className": ""
     },
     {
-        "id": "6248321fba17eec3",
-        "type": "ui-group",
-        "name": "Actions",
-        "page": "efc6475877a45e67",
-        "width": "4",
-        "height": 1,
+        "id": "ea0efcb71aad5c73",
+        "type": "ui-spacer",
+        "group": "6248321fba17eec3",
+        "name": "spacer",
+        "tooltip": "",
+        "order": 1,
+        "width": "0",
+        "height": "0",
+        "className": ""
+    },
+    {
+        "id": "eec201f40d49d7d4",
+        "type": "ui-spacer",
+        "group": "6248321fba17eec3",
+        "name": "spacer",
+        "tooltip": "",
         "order": 4,
+        "width": "0",
+        "height": "0",
+        "className": ""
+    },
+    {
+        "id": "1ef60df12c9bc1fc",
+        "type": "ui-spacer",
+        "group": "6248321fba17eec3",
+        "name": "spacer",
+        "tooltip": "",
+        "order": 5,
+        "width": "0",
+        "height": "0",
+        "className": ""
+    },
+    {
+        "id": "0289b6697d7b5866",
+        "type": "ui-page",
+        "name": "Zigbee tests",
+        "ui": "77df2131ac60a5ea",
+        "path": "/Zigbee",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "833b4fa7e6bade67",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "order": 2,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "c563d2214fe67263",
+        "type": "ui-group",
+        "name": "Zigbee lamp",
+        "page": "0289b6697d7b5866",
+        "width": 6,
+        "height": 1,
+        "order": 1,
         "showTitle": true,
         "className": "",
         "visible": "true",
@@ -762,7 +906,7 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 700,
+        "x": 560,
         "y": 380,
         "wires": [
             [
@@ -778,34 +922,9 @@
         "name": "",
         "statusCode": "",
         "headers": {},
-        "x": 910,
+        "x": 690,
         "y": 380,
         "wires": []
-    },
-    {
-        "id": "f11f80fa7440ce89",
-        "type": "ui-template",
-        "z": "846c39736bfcf985",
-        "g": "5cc301b4a942c748",
-        "group": "59b84ef62cd6fe8a",
-        "page": "",
-        "ui": "",
-        "name": "IP Access guard banner",
-        "order": 10,
-        "width": "0",
-        "height": "0",
-        "head": "",
-        "format": "<template>\n  <div v-if=\"blocked\" style=\"\n      background:#7f0000;\n      color:white;\n      padding:12px;\n      border-radius:6px;\n      font-size:13px;\">\n    ⛔ Remote access ({{ clientIp }}): controls are disabled\n  </div>\n  <div v-else style=\"\n      background:#1a3a1a;\n      color:#40ff40;\n      padding:8px;\n      border-radius:6px;\n      font-size:13px;\">\n    ✅ Local access ({{ clientIp }}): controls are enabled \n  </div>\n</template>\n\n<script>\n  export default {\n  data() {\n    return {\n      clientIp: 'checking...',\n      blocked: false\n    }\n  },\nmounted() {\nfetch('/checkip')\n.then(r => r.json())\n.then(data => {\nthis.clientIp = data.ip;\nthis.blocked = !(\ndata.ip === '127.0.0.1' ||\ndata.ip.startsWith('192.168.')\n);\n})\n.catch(() => {\nthis.clientIp = 'unknown';\nthis.blocked = true;\n});\n}\n}\n</script>",
-        "storeOutMessages": true,
-        "passthru": true,
-        "resendOnRefresh": true,
-        "templateScope": "local",
-        "className": "",
-        "x": 230,
-        "y": 380,
-        "wires": [
-            []
-        ]
     },
     {
         "id": "89ab5d78f5fc1acf",
@@ -827,8 +946,8 @@
         "once": true,
         "onceDelay": "2",
         "topic": "",
-        "payload": "",
-        "payloadType": "date",
+        "payload": "heartbeat",
+        "payloadType": "str",
         "x": 210,
         "y": 140,
         "wires": [
@@ -843,7 +962,7 @@
         "type": "exec",
         "z": "846c39736bfcf985",
         "g": "7314ee4ec2843587",
-        "command": "ping -n 1 -w 500 192.168.0.95",
+        "command": "ping -n 1 -w 1000 spinning_globe_mqtt_bridge.local",
         "addpay": "",
         "append": "",
         "useSpawn": "false",
@@ -867,7 +986,7 @@
         "z": "846c39736bfcf985",
         "g": "7314ee4ec2843587",
         "name": "check ping result",
-        "func": "let success = msg.payload.includes('TTL=');\nlet localNetwork = global.get('localNetwork') || false;\nlet failCount = global.get('failCount') || 0;\n\nif (!localNetwork) {\n    // Logic A: not granted — one success is enough to grant\n    if (success) {\n        global.set('localNetwork', true);\n        global.set('failCount', 0);\n    }\n} else {\n    // Logic B: granted — require 3 consecutive failures to revoke\n    if (!success) {\n        failCount++;\n        if (failCount >= 3) {\n            global.set('localNetwork', false);\n            global.set('failCount', 0);\n        } else {\n            global.set('failCount', failCount);\n        }\n    } else {\n        global.set('failCount', 0); // reset on success\n    }\n}\n\nmsg.payload = 'Local network: ' + global.get('localNetwork') + ' (failCount: ' + failCount + ')';\nreturn msg;",
+        "func": "// node.warn({rc: msg.rc, payload_first_chars: (msg.payload||\"\").substring(0, 50)});\nlet success = msg.rc && msg.rc.code === 0;\nlet localNetwork = global.get('localNetwork') || false;\nlet failCount = global.get('failCount') || 0;\n\nif (!localNetwork) {\n    // Logic A: not granted — one success is enough to grant\n    if (success) {\n        global.set('localNetwork', true);\n        global.set('failCount', 0);\n    }\n} else {\n    // Logic B: granted — require 3 consecutive failures to revoke\n    if (!success) {\n        failCount++;\n        if (failCount >= 3) {\n            global.set('localNetwork', false);\n            global.set('failCount', 0);\n        } else {\n            global.set('failCount', failCount);\n        }\n    } else {\n        global.set('failCount', 0); // reset on success\n    }\n}\n\nmsg.payload = 'Local network: ' + global.get('localNetwork') + ' (failCount: ' + failCount + ')';\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -878,22 +997,6 @@
         "y": 140,
         "wires": [
             []
-        ]
-    },
-    {
-        "id": "cb729674c400cba6",
-        "type": "ui-control",
-        "z": "846c39736bfcf985",
-        "g": "98f14f48b625ab73",
-        "name": "reconnect",
-        "ui": "77df2131ac60a5ea",
-        "events": "connect",
-        "x": 200,
-        "y": 500,
-        "wires": [
-            [
-                "22fbdb2340531b80"
-            ]
         ]
     },
     {
@@ -961,36 +1064,6 @@
         "wires": []
     },
     {
-        "id": "5892b4d0e0f548bb",
-        "type": "ui-control",
-        "z": "846c39736bfcf985",
-        "g": "7314ee4ec2843587",
-        "name": "",
-        "ui": "77df2131ac60a5ea",
-        "events": "change",
-        "x": 520,
-        "y": 260,
-        "wires": [
-            []
-        ]
-    },
-    {
-        "id": "5af782f10a10c1dc",
-        "type": "ui-control",
-        "z": "846c39736bfcf985",
-        "g": "7314ee4ec2843587",
-        "name": "",
-        "ui": "77df2131ac60a5ea",
-        "events": "all",
-        "x": 180,
-        "y": 260,
-        "wires": [
-            [
-                "e75d515615169946"
-            ]
-        ]
-    },
-    {
         "id": "e75d515615169946",
         "type": "function",
         "z": "846c39736bfcf985",
@@ -1022,7 +1095,7 @@
         "upload": false,
         "skipBodyParsing": false,
         "swaggerDoc": "",
-        "x": 480,
+        "x": 420,
         "y": 380,
         "wires": [
             [
@@ -1037,8 +1110,8 @@
         "g": "7314ee4ec2843587",
         "name": "node-red SERVER pings nano ESP32",
         "info": "**Setting Arduino nano esp32 IP address**\n- Open exec node 'ping ESP32'\n- set nano esp32 IP address\n\nNote: node 'check ping result' output is purely \nfor debugging purposes\n\nNote: the ping does not specifically look for the nano esp32: if ANY device occupies this\nIP address, the ping will be successful.But because the nano esp32 has a static IP address,\nassigned deliberately, this is not a real concern and this ping check is fairly robust.\n",
-        "x": 1390,
-        "y": 160,
+        "x": 1150,
+        "y": 180,
         "wires": []
     },
     {
@@ -1048,7 +1121,7 @@
         "g": "5cc301b4a942c748",
         "name": "fetch own (browser) IP to display in access guard banner: runs client side",
         "info": "Extract own (browser) ip address to display in access guard banner",
-        "x": 1280,
+        "x": 1040,
         "y": 380,
         "wires": []
     },
@@ -1059,18 +1132,8 @@
         "g": "7314ee4ec2843587",
         "name": "fetch socket IP (runs server side)",
         "info": "The socket IP is the client IP as seen by the server (this check runs at the server side).\nNormally (no proxy, ...) it will be identical to the client IP (as in the client-side IP check).\n\nThe result of this check is then 'AND'-ed with the result of the 'ping ESP32' check.\n\nControls are enabled or disabled based on the result.",
-        "x": 1410,
+        "x": 1170,
         "y": 260,
-        "wires": []
-    },
-    {
-        "id": "d064d0d903b90979",
-        "type": "comment",
-        "z": "846c39736bfcf985",
-        "name": "Enter local nano esp32 IP address (192.168....) in exec node 'ping ESP32' below",
-        "info": "",
-        "x": 640,
-        "y": 60,
         "wires": []
     },
     {
@@ -1093,29 +1156,85 @@
         "wires": []
     },
     {
-        "id": "ec3389e411beae7a",
-        "type": "ui-text",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "f84e11031bcc38a1",
-        "group": "3efc13ea56e33523",
-        "order": 1,
-        "width": 4,
-        "height": 0,
-        "name": "Overall status",
-        "label": "Overall status: ",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "Arial,Arial,Helvetica,sans-serif",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
-        "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 800,
-        "y": 400,
+        "id": "9e3bfe99db201413",
+        "type": "comment",
+        "z": "846c39736bfcf985",
+        "name": "last edit 18/4/2026",
+        "info": "16/4/2026: spinning globe dashboard final version",
+        "x": 110,
+        "y": 40,
         "wires": []
+    },
+    {
+        "id": "f11f80fa7440ce89",
+        "type": "ui-template",
+        "z": "846c39736bfcf985",
+        "g": "5cc301b4a942c748",
+        "group": "59b84ef62cd6fe8a",
+        "page": "",
+        "ui": "",
+        "name": "IP Access guard banner",
+        "order": 10,
+        "width": "0",
+        "height": "0",
+        "head": "",
+        "format": "<template>\n  <div v-if=\"blocked\" style=\"\n      background:#7f0000;\n      color:white;\n      padding:12px;\n      border-radius:6px;\n      font-size:13px;\">\n    ⛔ Remote access ({{ clientIp }}): controls disabled\n  </div>\n  <div v-else style=\"\n      background:#1a3a1a;\n      color:#40ff40;\n      padding:8px;\n      border-radius:6px;\n      font-size:13px;\">\n    ✅ Local access ({{ clientIp }}): controls are enabled \n  </div>\n</template>\n\n<script>\n  export default {\n  data() {\n    return {\n      clientIp: 'checking...',\n      blocked: false\n    }\n  },\nmounted() {\nfetch('/checkip')\n.then(r => r.json())\n.then(data => {\nthis.clientIp = data.ip;\nthis.blocked = !(\ndata.ip === '127.0.0.1' ||\ndata.ip.startsWith('192.168.')\n);\n})\n.catch(() => {\nthis.clientIp = 'unknown';\nthis.blocked = true;\n});\n}\n}\n</script>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 230,
+        "y": 380,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "cb729674c400cba6",
+        "type": "ui-control",
+        "z": "846c39736bfcf985",
+        "g": "98f14f48b625ab73",
+        "name": "reconnect",
+        "ui": "77df2131ac60a5ea",
+        "events": "connect",
+        "x": 200,
+        "y": 500,
+        "wires": [
+            [
+                "22fbdb2340531b80"
+            ]
+        ]
+    },
+    {
+        "id": "5892b4d0e0f548bb",
+        "type": "ui-control",
+        "z": "846c39736bfcf985",
+        "g": "7314ee4ec2843587",
+        "name": "",
+        "ui": "77df2131ac60a5ea",
+        "events": "change",
+        "x": 520,
+        "y": 260,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "5af782f10a10c1dc",
+        "type": "ui-control",
+        "z": "846c39736bfcf985",
+        "g": "7314ee4ec2843587",
+        "name": "",
+        "ui": "77df2131ac60a5ea",
+        "events": "all",
+        "x": 180,
+        "y": 260,
+        "wires": [
+            [
+                "e75d515615169946"
+            ]
+        ]
     },
     {
         "id": "3b447212f2fc19a1",
@@ -1123,21 +1242,24 @@
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
         "name": "overall status",
-        "func": "// OFFLINE case\nif (msg.topic === \"__offline__\" || msg.topic === \"offline\") {\n    let offline = {\n        text: \"OFFLINE\",\n        style: \"color:red\",\n        code: \"0\"\n    };\n    flow.set(\"lastStatus\", offline);\n    flow.set(\"floatingSinceState\", \"none\");\n    flow.set(\"floatingSinceTime\", null);\n    flow.set(\"esp32Online\", false);\n\n    msg.payload = `<div style=\"${offline.style}\">${offline.text}</div>`;\n    let msg2 = { payload: \"\" };\n    return [msg, msg2];\n}\n\n// FLASH case\nif (msg.topic === \"flashTrigger\") {\n    let st = flow.get(\"lastStatus\");\n    if (!st) return [null, null];\n\n    if (msg.payload === \"__flash__\") {\n        // dot ON\n        msg.payload = `<div><span style=\"color:lime;\">●</span> <span style=\"${st.style}\">${st.text}</span></div>`;\n    } else {\n        // dot OFF\n        msg.payload = `<div style=\"${st.style}\">${st.text}</div>`;\n    }\n    return [msg, null];\n}\n\n// Ignore everything except real status messages\nif (msg.topic !== \"globe/status\") {\n    return [null, null];\n}\n\n// NORMAL STATUS case\nlet code = (\"\" + msg.payload).trim();\n\nlet statusMap = {\n    \"0\": { text: \"wait for globe position sync\", style: \"color:yellow;\" },\n    \"1\": { text: \"free running\", style: \"color:yellow;\" },\n    \"2\": { text: \"measuring rotation speed\", style: \"color:yellow\" },\n    \"3\": { text: \"rotation not locked to clock\", style: \"color:yellow\" },\n    \"4\": { text: \"rotation locked to clock\", style: \"color:#40ff40\" },\n    \"5\": { text: \"rotation is OFF\", style: \"color:#40ff40;\" },\n    \"6\": { text: \"globe is not floating\", style: \"color:yellow;font-weight:bold;\" },\n    \"17\": { text: \"Error: dropped globe\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"18\": { text: \"Error: sticky globe\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"19\": { text: \"Error: overload\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"20\": { text: \"Error: temp too high\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"99\": { text: \"OFFLINE\", style: \"color:red;\" }                // last will\n};\n\nlet mapped = statusMap[code];\n\n// safety only (should never occur)\nif (!mapped) {\n    mapped = { text: \"OFFLINE\", style: \"color:red\", code: \"0\" };\n}\n\nmapped.code = code;\nflow.set(\"lastStatus\", mapped);\n\nif (code === \"99\") {\n    flow.set(\"esp32Online\", false);\n} else {\n    flow.set(\"esp32Online\", true);\n}\n\nmsg.payload = `<div style=\"${mapped.style || \"\"}\">${mapped.text}</div>`;\nreturn [msg, null];",
-        "outputs": 2,
+        "func": "let msg3_overallStatusText = { payload: \"\" };        // pure text, no formatting\n\n// OFFLINE case\nif (msg.topic === \"__offline__\" || msg.topic === \"offline\") {\n    let offline = {\n        text: \"Spinning globe offline [Node-red timeout]\",\n        style: \"color:red\",\n        code: \"0\"\n    };\n    flow.set(\"lastStatus\", offline);\n    flow.set(\"floatingSinceState\", \"none\");\n    flow.set(\"floatingSinceTime\", null);\n    global.set(\"esp32Online\", false);\n\n    msg.payload = `<div style=\"${offline.style}\">${offline.text}</div>`;\n    let msg2 = { payload: \"\" };\n    msg3_overallStatusText.payload = offline.text;\n    return [msg, msg2, msg3_overallStatusText];\n}\n\n// FLASH case\nif (msg.topic === \"flashTrigger\") {\n    let st = flow.get(\"lastStatus\");\n    if (!st) return [null, null, null];\n\n    if (msg.payload === \"__flash__\") {\n        // dot ON\n        msg.payload = `<div><span style=\"color:lime;\">●</span> <span style=\"${st.style}\">${st.text}</span></div>`;\n    } else {\n        // dot OFF\n        msg.payload = `<div style=\"${st.style}\">${st.text}</div>`;\n    }\n    msg3_overallStatusText.payload = st.text;\n    return [msg, null, msg3_overallStatusText];\n}\n\n// Ignore everything except real status messages\nif (msg.topic !== \"globe/status\") {\n    return [null, null, null];\n}\n\n// NORMAL STATUS case\nlet code = (\"\" + msg.payload).trim();\n\nlet statusMap = {\n    \"0\": { text: \"wait for globe position sync\", style: \"color:yellow;\" },\n    \"1\": { text: \"free running\", style: \"color:yellow;\" },\n    \"2\": { text: \"measuring rotation speed\", style: \"color:yellow\" },\n    \"3\": { text: \"rotation not locked to clock\", style: \"color:yellow\" },\n    \"4\": { text: \"rotation locked to clock\", style: \"color:#40ff40\" },\n    \"5\": { text: \"rotation is OFF\", style: \"color:#40ff40;\" },\n    \"6\": { text: \"globe is not floating\", style: \"color:yellow;font-weight:bold;\" },\n    \"17\": { text: \"Error: dropped globe\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"18\": { text: \"Error: sticky globe\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"19\": { text: \"Error: overload\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"20\": { text: \"Error: temp too high\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    // 99: Broker-detected ungraceful disconnect of the ESP32: last will (after 1.5 keepalive = 1.5 x 60 s)\n    \"99\": { text: \"Spinning globe offline [last will]\", style: \"color:red;\" }      \n};\n\nlet mapped = statusMap[code];\n\n// safety only (should never occur)\nif (!mapped) {\n    mapped = { text: \"Error: unknown status code\", style: \"color:red\", code: \"0\" };\n}\n\nmapped.code = code;\nflow.set(\"lastStatus\", mapped);\n\nif (code === \"99\") {\n    global.set(\"esp32Online\", false);\n} else {\n    global.set(\"esp32Online\", true);\n}\n\nmsg.payload = `<div style=\"${mapped.style || \"\"}\">${mapped.text}</div>`;\n\nmsg3_overallStatusText.payload = mapped.text;\nreturn [msg, null, msg3_overallStatusText];",
+        "outputs": 3,
         "timeout": "10",
         "noerr": 0,
         "initialize": "",
         "finalize": "",
         "libs": [],
         "x": 610,
-        "y": 400,
+        "y": 320,
         "wires": [
             [
                 "ec3389e411beae7a"
             ],
             [
                 "16c1a9b8444ed0ea"
+            ],
+            [
+                "c77720fb512516c4"
             ]
         ]
     },
@@ -1148,7 +1270,7 @@
         "g": "f84e11031bcc38a1",
         "name": "globe status",
         "topic": "globe/status",
-        "qos": "0",
+        "qos": "1",
         "datatype": "auto-detect",
         "broker": "fdd710dae9bf6772",
         "nl": false,
@@ -1156,37 +1278,12 @@
         "rh": 0,
         "inputs": 0,
         "x": 150,
-        "y": 300,
+        "y": 220,
         "wires": [
             [
                 "987f3a3e707f9550"
             ]
         ]
-    },
-    {
-        "id": "8a74de1597e41593",
-        "type": "ui-text",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "f84e11031bcc38a1",
-        "group": "3efc13ea56e33523",
-        "order": 5,
-        "width": 4,
-        "height": 1,
-        "name": "Last rotation period",
-        "label": "Period of last rotation",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
-        "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 790,
-        "y": 480,
-        "wires": []
     },
     {
         "id": "7bc4a5837b56f9cd",
@@ -1195,7 +1292,7 @@
         "g": "f84e11031bcc38a1",
         "name": "globe greenwich",
         "topic": "globe/greenwich",
-        "qos": "0",
+        "qos": "1",
         "datatype": "auto-detect",
         "broker": "fdd710dae9bf6772",
         "nl": false,
@@ -1203,7 +1300,7 @@
         "rh": 0,
         "inputs": 0,
         "x": 160,
-        "y": 520,
+        "y": 440,
         "wires": [
             [
                 "700e938f28c867b0",
@@ -1217,7 +1314,7 @@
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
         "name": "Fan out values",
-        "func": "let data = msg.payload;\n\nlet actRotTimeMsg = { payload: data.actRotTime} ;\nlet rotSyncErrorMsg = { payload: data.rotSyncError};\nlet greenwichLagMsg = { payload: data.greenwichLag};\n\n// Return all three\nreturn [actRotTimeMsg, rotSyncErrorMsg, greenwichLagMsg];\n\n",
+        "func": "let data = msg.payload;\n\nlet actRotTimeMsg = { payload: data.actRotTime} ;\nlet rotSyncErrorMsg = { payload: data.globeSlip_ms};\nlet greenwichLagMsg = { payload: data.globeSlip_degrees};\n\nreturn [actRotTimeMsg, rotSyncErrorMsg, greenwichLagMsg];\n\n",
         "outputs": 3,
         "timeout": "",
         "noerr": 0,
@@ -1225,7 +1322,7 @@
         "finalize": "",
         "libs": [],
         "x": 380,
-        "y": 520,
+        "y": 440,
         "wires": [
             [
                 "8a74de1597e41593"
@@ -1237,56 +1334,6 @@
                 "1805bd067b9557bb"
             ]
         ]
-    },
-    {
-        "id": "1805bd067b9557bb",
-        "type": "ui-text",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "409fa404e34e95cb",
-        "group": "ea63517411fb6671",
-        "order": 10,
-        "width": 5,
-        "height": 1,
-        "name": "Greenwich lag",
-        "label": "Greenwich lag",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
-        "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 800,
-        "y": 640,
-        "wires": []
-    },
-    {
-        "id": "880ab17b635f08c0",
-        "type": "ui-text",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "f84e11031bcc38a1",
-        "group": "3efc13ea56e33523",
-        "order": 6,
-        "width": 4,
-        "height": 1,
-        "name": "Rotation sync error",
-        "label": "Rotation sync error",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
-        "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 790,
-        "y": 520,
-        "wires": []
     },
     {
         "id": "4342a3a9ddd9975c",
@@ -1303,7 +1350,7 @@
         "rh": 0,
         "inputs": 0,
         "x": 170,
-        "y": 240,
+        "y": 100,
         "wires": [
             [
                 "64cd02335992bfc8"
@@ -1316,7 +1363,7 @@
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
         "name": "last esp32 update",
-        "func": "if (msg.topic === \"globe/heartbeat/set\") {\n    return null;\n}\n\nflow.set(\"lastSeen\", Date.now());\nflow.set(\"flash\", true);\nreturn null;",
+        "func": "// heartbeat is not a globe data message — ignore it, don't count it as \"seen\"\nif (msg.topic === \"globe/heartbeat/set\") {\n    return null;\n}\n\nlet now = Date.now();\nlet prev = flow.get(\"lastSeen\") || now;   // || now avoids a false huge gap on first run\nlet gap = now - prev;\nif (gap > 2500) node.warn(`globe msg gap=${gap}ms`);\n\nflow.set(\"lastSeen\", now);\nflow.set(\"flash\", true);\nreturn null;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -1324,64 +1371,9 @@
         "finalize": "",
         "libs": [],
         "x": 370,
-        "y": 240,
+        "y": 100,
         "wires": [
             []
-        ]
-    },
-    {
-        "id": "f52ebc4807e1e94f",
-        "type": "ui-text",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "409fa404e34e95cb",
-        "group": "ea63517411fb6671",
-        "order": 1,
-        "width": 0,
-        "height": 0,
-        "name": "updated now",
-        "label": "Last globe message",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
-        "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 810,
-        "y": 680,
-        "wires": []
-    },
-    {
-        "id": "b730fab50352a975",
-        "type": "inject",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "409fa404e34e95cb",
-        "name": "secondCue",
-        "props": [
-            {
-                "p": "payload"
-            },
-            {
-                "p": "topic",
-                "vt": "str"
-            }
-        ],
-        "repeat": "1",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 0.1,
-        "topic": "",
-        "payload": "",
-        "payloadType": "date",
-        "x": 170,
-        "y": 680,
-        "wires": [
-            [
-                "db1f5a51cbafca72"
-            ]
         ]
     },
     {
@@ -1398,7 +1390,7 @@
         "finalize": "",
         "libs": [],
         "x": 480,
-        "y": 680,
+        "y": 600,
         "wires": [
             [
                 "f52ebc4807e1e94f"
@@ -1419,7 +1411,7 @@
         "finalize": "",
         "libs": [],
         "x": 380,
-        "y": 460,
+        "y": 380,
         "wires": [
             [
                 "3b447212f2fc19a1"
@@ -1427,30 +1419,11 @@
         ]
     },
     {
-        "id": "7b970ceb58b2f665",
-        "type": "function",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "f84e11031bcc38a1",
-        "name": "mark last seen",
-        "func": "flow.set(\"lastSeen\", Date.now());\nreturn msg;\n",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 600,
-        "y": 300,
-        "wires": [
-            []
-        ]
-    },
-    {
         "id": "49ced551f05e4611",
         "type": "inject",
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
-        "name": "",
+        "name": "second cue",
         "props": [
             {
                 "p": "payload"
@@ -1460,7 +1433,7 @@
                 "vt": "str"
             }
         ],
-        "repeat": "5",
+        "repeat": "1",
         "crontab": "",
         "once": false,
         "onceDelay": 0.1,
@@ -1468,7 +1441,7 @@
         "payload": "",
         "payloadType": "date",
         "x": 170,
-        "y": 400,
+        "y": 320,
         "wires": [
             [
                 "8c55077195a9567a",
@@ -1481,80 +1454,21 @@
         "type": "function",
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
-        "name": "check offline",
-        "func": "let last = flow.get(\"lastSeen\") || 0;\nlet now = Date.now();\n\n// 10 seconds without heartbeat = offline\nif (now - last > 10000) {\n    msg.topic = \"__offline__\";\n    msg.payload = \"\";\n    return msg;\n}\n\nreturn null;\n",
+        "name": "offline watchdog",
+        "func": "const THRESHOLD = 8000;    // ms of silence per strike\nconst STRIKES_NEEDED = 3;  // consecutive strikes before declaring offline\n\nlet age = Date.now() - (flow.get(\"lastSeen\") || 0);\nlet strikes = flow.get(\"offlineStrikes\") || 0;\n\nif (age > THRESHOLD) {\n    strikes++;\n    flow.set(\"offlineStrikes\", strikes);\n    if (strikes >= STRIKES_NEEDED) {\n        msg.topic = \"__offline__\";\n        msg.payload = \"\";\n        return msg;\n    }\n    return null;\n}\n\nflow.set(\"offlineStrikes\", 0);\nreturn null;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 390,
-        "y": 400,
+        "x": 400,
+        "y": 320,
         "wires": [
             [
                 "3b447212f2fc19a1"
             ]
         ]
-    },
-    {
-        "id": "2fc14c8f33a3d92f",
-        "type": "ui-button",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "a7ee4cb68f2e4d60",
-        "group": "6248321fba17eec3",
-        "name": "ring ring",
-        "label": "Ring ring",
-        "order": 1,
-        "width": "0",
-        "height": "0",
-        "emulateClick": false,
-        "tooltip": "",
-        "color": "",
-        "bgcolor": "",
-        "className": "",
-        "icon": "",
-        "iconPosition": "left",
-        "payload": "start ring",
-        "payloadType": "str",
-        "topic": "topic",
-        "topicType": "msg",
-        "buttonColor": "",
-        "textColor": "",
-        "iconColor": "",
-        "enableClick": true,
-        "enablePointerdown": false,
-        "pointerdownPayload": "",
-        "pointerdownPayloadType": "str",
-        "enablePointerup": false,
-        "pointerupPayload": "",
-        "pointerupPayloadType": "str",
-        "x": 460,
-        "y": 920,
-        "wires": [
-            [
-                "27636b43045cc917"
-            ]
-        ]
-    },
-    {
-        "id": "28bb5f2eee1bfc4c",
-        "type": "mqtt out",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "a7ee4cb68f2e4d60",
-        "name": "ring",
-        "topic": "globe/ring/request",
-        "qos": "1",
-        "retain": "false",
-        "respTopic": "",
-        "contentType": "",
-        "userProps": "",
-        "correl": "",
-        "expiry": "",
-        "broker": "fdd710dae9bf6772",
-        "x": 830,
-        "y": 940,
-        "wires": []
     },
     {
         "id": "393432b98c19f8b7",
@@ -1564,7 +1478,7 @@
         "name": "send out requests",
         "topic": "",
         "qos": "1",
-        "retain": "false",
+        "retain": "true",
         "respTopic": "",
         "contentType": "",
         "userProps": "",
@@ -1572,7 +1486,7 @@
         "expiry": "",
         "broker": "fdd710dae9bf6772",
         "x": 790,
-        "y": 800,
+        "y": 720,
         "wires": []
     },
     {
@@ -1598,10 +1512,11 @@
         "payload": "",
         "payloadType": "str",
         "x": 230,
-        "y": 800,
+        "y": 720,
         "wires": [
             [
-                "1e3760ba1ac0abf9"
+                "1e3760ba1ac0abf9",
+                "d6da9556cebba58d"
             ]
         ]
     },
@@ -1619,7 +1534,7 @@
         "finalize": "",
         "libs": [],
         "x": 540,
-        "y": 800,
+        "y": 720,
         "wires": [
             [
                 "393432b98c19f8b7"
@@ -1644,53 +1559,6 @@
         "wires": [
             [
                 "16c1a9b8444ed0ea"
-            ]
-        ]
-    },
-    {
-        "id": "16c1a9b8444ed0ea",
-        "type": "ui-text",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "f84e11031bcc38a1",
-        "group": "3efc13ea56e33523",
-        "order": 2,
-        "width": "4",
-        "height": "1",
-        "name": "floating since",
-        "label": "",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
-        "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 810,
-        "y": 160,
-        "wires": []
-    },
-    {
-        "id": "ead04a2bfb070c67",
-        "type": "mqtt in",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "f84e11031bcc38a1",
-        "name": "telemetryExtra",
-        "topic": "globe/telemetryExtra",
-        "qos": "0",
-        "datatype": "auto-detect",
-        "broker": "fdd710dae9bf6772",
-        "nl": false,
-        "rap": true,
-        "rh": 0,
-        "inputs": 0,
-        "x": 150,
-        "y": 160,
-        "wires": [
-            [
-                "3225757a39b5a311"
             ]
         ]
     },
@@ -1720,29 +1588,260 @@
         ]
     },
     {
-        "id": "55b5fb1f226f0b42",
-        "type": "ui-text",
+        "id": "dbb0e900c0e659db",
+        "type": "link out",
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
-        "group": "ea63517411fb6671",
-        "order": 5,
-        "width": "4",
-        "height": "1",
-        "name": "Globe vents missed (max pending)",
-        "label": "Globe events missed (max pending)",
-        "format": "{{msg.payload}}",
-        "layout": "row-spread",
-        "style": false,
-        "font": "",
-        "fontSize": 16,
-        "color": "#717171",
-        "wrapText": false,
-        "className": "",
-        "value": "payload",
-        "valueType": "msg",
-        "x": 740,
-        "y": 60,
+        "name": "second cue",
+        "mode": "link",
+        "links": [
+            "d19640ddc41fdfd1",
+            "e2750b432cde6e1f",
+            "ef297d48ccc0f373"
+        ],
+        "x": 205,
+        "y": 380,
         "wires": []
+    },
+    {
+        "id": "987f3a3e707f9550",
+        "type": "function",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "f84e11031bcc38a1",
+        "name": "status split",
+        "func": "let obj = msg.payload;\n\nif (typeof obj !== \"object\" || obj === null) {\n    return [msg, null];\n}\n\nlet msg1 = { topic: msg.topic, payload: \"\" + obj.s };\nlet msg2 = { payload: obj.f };\nreturn [msg1, msg2];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 370,
+        "y": 220,
+        "wires": [
+            [
+                "b4ce438f0e3d85fe",
+                "3b447212f2fc19a1"
+            ],
+            [
+                "04c9ad0a88c6e701"
+            ]
+        ]
+    },
+    {
+        "id": "04c9ad0a88c6e701",
+        "type": "link out",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "f84e11031bcc38a1",
+        "name": "link out 1",
+        "mode": "link",
+        "links": [
+            "8ae564b1eb0d12d1"
+        ],
+        "x": 375,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "28bb5f2eee1bfc4c",
+        "type": "mqtt out",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "a7ee4cb68f2e4d60",
+        "name": "ring",
+        "topic": "globe/ring/request",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "fdd710dae9bf6772",
+        "x": 830,
+        "y": 920,
+        "wires": []
+    },
+    {
+        "id": "eceee4dab884bcf3",
+        "type": "function",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "a7ee4cb68f2e4d60",
+        "name": "button state logic",
+        "func": "let obj = msg.payload || 0;\nlet ringing = (obj & 0x01) !== 0;\nlet alarmActive = ((obj & 0x02) !== 0) && !ringing;\n\nflow.set(\"ringActive\", ringing);\nflow.set(\"alarmActive\", alarmActive);\n\nlet ringMsg, alarmMsg;\n\nif (ringing) {\n    ringMsg = { ui_update: { label: \"stop ring\", buttonColor: \"#c62828\", textColor: \"#ffffff\" } };\n    alarmMsg = { ui_update: { label: \"alarm\", buttonColor: \"#9e9e9e\", textColor: \"#616161\" } };\n} else if (alarmActive) {\n    ringMsg = { ui_update: { label: \"Ring ring\", buttonColor: \"#9e9e9e\", textColor: \"#616161\" } };\n    alarmMsg = { ui_update: { label: \"reset alarm\", buttonColor: \"#c62828\", textColor: \"#ffffff\" } };\n} else {\n    ringMsg = { ui_update: { label: \"Ring ring\", buttonColor: \"\", textColor: \"\" } };\n    alarmMsg = { ui_update: { label: \"alarm\", buttonColor: \"\", textColor: \"\" } };\n}\n\nreturn [ringMsg, alarmMsg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 230,
+        "y": 960,
+        "wires": [
+            [
+                "2fc14c8f33a3d92f"
+            ],
+            [
+                "92f2b431dea0d00a"
+            ]
+        ]
+    },
+    {
+        "id": "f6ef630dd70b9b64",
+        "type": "function",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "a7ee4cb68f2e4d60",
+        "name": "reset buttons",
+        "func": "if (!global.get(\"esp32Online\")) {\n    flow.set(\"ringActive\", false);\n    flow.set(\"alarmActive\", false);\n\n    let ringMsg = { ui_update: { label: \"Ring ring\", buttonColor: \"#9e9e9e\", textColor: \"#616161\" } };\n    let alarmMsg = { ui_update: { label: \"alarm\", buttonColor: \"#9e9e9e\", textColor: \"#616161\" } };\n    return [ringMsg, alarmMsg];\n}\n\nreturn [null, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 230,
+        "y": 900,
+        "wires": [
+            [
+                "2fc14c8f33a3d92f"
+            ],
+            [
+                "92f2b431dea0d00a"
+            ]
+        ]
+    },
+    {
+        "id": "d19640ddc41fdfd1",
+        "type": "link in",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "a7ee4cb68f2e4d60",
+        "name": "check offline 1",
+        "links": [
+            "dbb0e900c0e659db"
+        ],
+        "x": 100,
+        "y": 900,
+        "wires": [
+            [
+                "f6ef630dd70b9b64"
+            ]
+        ]
+    },
+    {
+        "id": "8ae564b1eb0d12d1",
+        "type": "link in",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "a7ee4cb68f2e4d60",
+        "name": "check esp state",
+        "links": [
+            "04c9ad0a88c6e701"
+        ],
+        "x": 100,
+        "y": 960,
+        "wires": [
+            [
+                "eceee4dab884bcf3"
+            ]
+        ]
+    },
+    {
+        "id": "27636b43045cc917",
+        "type": "function",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "a7ee4cb68f2e4d60",
+        "name": "resolve button action",
+        "func": "let ringActive = flow.get(\"ringActive\");\nlet alarmActive = flow.get(\"alarmActive\");\n\nif (msg.payload === \"start ring\") {\n    if (ringActive) {\n        msg.payload = \"stop ring\";\n    }\n} else if (msg.payload === \"start alarm\") {\n    if (alarmActive) {\n        msg.payload = \"stop ring\";\n    }\n}\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 660,
+        "y": 920,
+        "wires": [
+            [
+                "28bb5f2eee1bfc4c"
+            ]
+        ]
+    },
+    {
+        "id": "60c3a78823a22fa2",
+        "type": "mqtt in",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "f84e11031bcc38a1",
+        "name": "telemetry extra",
+        "topic": "globe/telemetryExtra",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "fdd710dae9bf6772",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 160,
+        "y": 160,
+        "wires": [
+            [
+                "3225757a39b5a311"
+            ]
+        ]
+    },
+    {
+        "id": "ef297d48ccc0f373",
+        "type": "link in",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "409fa404e34e95cb",
+        "name": "link in 10",
+        "links": [
+            "dbb0e900c0e659db"
+        ],
+        "x": 95,
+        "y": 600,
+        "wires": [
+            [
+                "db1f5a51cbafca72"
+            ]
+        ]
+    },
+    {
+        "id": "2fc14c8f33a3d92f",
+        "type": "ui-button",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "a7ee4cb68f2e4d60",
+        "group": "6248321fba17eec3",
+        "name": "ring ring",
+        "label": "Ring ring",
+        "order": 7,
+        "width": "0",
+        "height": "0",
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "start ring",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 460,
+        "y": 900,
+        "wires": [
+            [
+                "27636b43045cc917"
+            ]
+        ]
     },
     {
         "id": "92f2b431dea0d00a",
@@ -1752,7 +1851,7 @@
         "group": "6248321fba17eec3",
         "name": "alarm",
         "label": "alarm",
-        "order": 2,
+        "order": 8,
         "width": "0",
         "height": "0",
         "emulateClick": false,
@@ -1776,8 +1875,8 @@
         "enablePointerup": false,
         "pointerupPayload": "",
         "pointerupPayloadType": "str",
-        "x": 470,
-        "y": 980,
+        "x": 450,
+        "y": 960,
         "wires": [
             [
                 "27636b43045cc917"
@@ -1785,223 +1884,217 @@
         ]
     },
     {
-        "id": "eceee4dab884bcf3",
-        "type": "function",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "a7ee4cb68f2e4d60",
-        "name": "button state logic",
-        "func": "let obj = msg.payload || 0;\nlet ringing = (obj & 0x01) !== 0;\nlet alarmActive = ((obj & 0x02) !== 0) && !ringing;\n\nflow.set(\"ringActive\", ringing);\nflow.set(\"alarmActive\", alarmActive);\n\nlet ringMsg, alarmMsg;\n\nif (ringing) {\n    ringMsg = { ui_update: { label: \"stop ring\", buttonColor: \"#c62828\", textColor: \"#ffffff\" } };\n    alarmMsg = { ui_update: { label: \"alarm\", buttonColor: \"#9e9e9e\", textColor: \"#616161\" } };\n} else if (alarmActive) {\n    ringMsg = { ui_update: { label: \"Ring ring\", buttonColor: \"#9e9e9e\", textColor: \"#616161\" } };\n    alarmMsg = { ui_update: { label: \"reset alarm\", buttonColor: \"#c62828\", textColor: \"#ffffff\" } };\n} else {\n    ringMsg = { ui_update: { label: \"Ring ring\", buttonColor: \"\", textColor: \"\" } };\n    alarmMsg = { ui_update: { label: \"alarm\", buttonColor: \"\", textColor: \"\" } };\n}\n\nreturn [ringMsg, alarmMsg];",
-        "outputs": 2,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 230,
-        "y": 980,
-        "wires": [
-            [
-                "2fc14c8f33a3d92f"
-            ],
-            [
-                "92f2b431dea0d00a"
-            ]
-        ]
-    },
-    {
-        "id": "f6ef630dd70b9b64",
-        "type": "function",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "a7ee4cb68f2e4d60",
-        "name": "reset buttons",
-        "func": "if (!flow.get(\"esp32Online\")) {\n    flow.set(\"ringActive\", false);\n    flow.set(\"alarmActive\", false);\n\n    let ringMsg = { ui_update: { label: \"Ring ring\", buttonColor: \"#9e9e9e\", textColor: \"#616161\" } };\n    let alarmMsg = { ui_update: { label: \"alarm\", buttonColor: \"#9e9e9e\", textColor: \"#616161\" } };\n    return [ringMsg, alarmMsg];\n}\n\nreturn [null, null];",
-        "outputs": 2,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 250,
-        "y": 920,
-        "wires": [
-            [
-                "2fc14c8f33a3d92f"
-            ],
-            [
-                "92f2b431dea0d00a"
-            ]
-        ]
-    },
-    {
-        "id": "dbb0e900c0e659db",
-        "type": "link out",
+        "id": "ec3389e411beae7a",
+        "type": "ui-text",
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
-        "name": "check offline out",
-        "mode": "link",
-        "links": [
-            "d19640ddc41fdfd1"
-        ],
-        "x": 205,
-        "y": 460,
-        "wires": []
-    },
-    {
-        "id": "d19640ddc41fdfd1",
-        "type": "link in",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "a7ee4cb68f2e4d60",
-        "name": "check offline 1",
-        "links": [
-            "dbb0e900c0e659db"
-        ],
-        "x": 105,
-        "y": 920,
-        "wires": [
-            [
-                "f6ef630dd70b9b64"
-            ]
-        ]
-    },
-    {
-        "id": "987f3a3e707f9550",
-        "type": "function",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "f84e11031bcc38a1",
-        "name": "status split",
-        "func": "let obj = msg.payload;\n\nif (typeof obj !== \"object\" || obj === null) {\n    return [msg, null];\n}\n\nlet msg1 = { topic: msg.topic, payload: \"\" + obj.s };\nlet msg2 = { payload: obj.f };\nreturn [msg1, msg2];",
-        "outputs": 2,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 370,
+        "group": "3efc13ea56e33523",
+        "order": 1,
+        "width": 4,
+        "height": 0,
+        "name": "Overall status",
+        "label": "Overall status: ",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "Arial,Arial,Helvetica,sans-serif",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 800,
         "y": 300,
-        "wires": [
-            [
-                "b4ce438f0e3d85fe",
-                "3b447212f2fc19a1",
-                "7b970ceb58b2f665"
-            ],
-            [
-                "04c9ad0a88c6e701"
-            ]
-        ]
-    },
-    {
-        "id": "04c9ad0a88c6e701",
-        "type": "link out",
-        "z": "cb6dceeb25cbc3d8",
-        "g": "f84e11031bcc38a1",
-        "name": "link out 1",
-        "mode": "link",
-        "links": [
-            "8ae564b1eb0d12d1"
-        ],
-        "x": 375,
-        "y": 360,
         "wires": []
     },
     {
-        "id": "8ae564b1eb0d12d1",
-        "type": "link in",
+        "id": "8a74de1597e41593",
+        "type": "ui-text",
         "z": "cb6dceeb25cbc3d8",
-        "g": "a7ee4cb68f2e4d60",
-        "name": "check esp state",
-        "links": [
-            "04c9ad0a88c6e701"
-        ],
-        "x": 105,
-        "y": 980,
-        "wires": [
-            [
-                "eceee4dab884bcf3"
-            ]
-        ]
+        "g": "f84e11031bcc38a1",
+        "group": "3efc13ea56e33523",
+        "order": 5,
+        "width": 4,
+        "height": 1,
+        "name": "Last rotation period",
+        "label": "Period of last rotation",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 790,
+        "y": 400,
+        "wires": []
     },
     {
-        "id": "27636b43045cc917",
+        "id": "880ab17b635f08c0",
+        "type": "ui-text",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "f84e11031bcc38a1",
+        "group": "3efc13ea56e33523",
+        "order": 6,
+        "width": 4,
+        "height": 1,
+        "name": "Sync error / globe slip (sec)",
+        "label": "Sync error (globe slip: + )",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 760,
+        "y": 440,
+        "wires": []
+    },
+    {
+        "id": "f52ebc4807e1e94f",
+        "type": "ui-text",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "409fa404e34e95cb",
+        "group": "ea63517411fb6671",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "name": "updated now",
+        "label": "Last globe message",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 810,
+        "y": 600,
+        "wires": []
+    },
+    {
+        "id": "16c1a9b8444ed0ea",
+        "type": "ui-text",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "f84e11031bcc38a1",
+        "group": "3efc13ea56e33523",
+        "order": 2,
+        "width": "4",
+        "height": "1",
+        "name": "floating since",
+        "label": "",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 810,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "55b5fb1f226f0b42",
+        "type": "ui-text",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "f84e11031bcc38a1",
+        "group": "ea63517411fb6671",
+        "order": 5,
+        "width": "4",
+        "height": "1",
+        "name": "Globe events missed (max pending)",
+        "label": "Globe events missed (max pending)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 730,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "1805bd067b9557bb",
+        "type": "ui-text",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "f84e11031bcc38a1",
+        "group": "ea63517411fb6671",
+        "order": 10,
+        "width": 5,
+        "height": 1,
+        "name": "Sync error / globe slip (degrees)",
+        "label": "Sync error (globe slip: + )",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 750,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "d6da9556cebba58d",
         "type": "function",
         "z": "cb6dceeb25cbc3d8",
-        "g": "a7ee4cb68f2e4d60",
-        "name": "resolve button action",
-        "func": "let ringActive = flow.get(\"ringActive\");\nlet alarmActive = flow.get(\"alarmActive\");\n\nif (msg.payload === \"start ring\") {\n    if (ringActive) {\n        msg.payload = \"stop ring\";\n    }\n} else if (msg.payload === \"start alarm\") {\n    if (alarmActive) {\n        msg.payload = \"stop ring\";\n    }\n}\n\nreturn msg;",
+        "g": "abbde6a16fcb2420",
+        "name": "init vars",
+        "func": "global.set(\"esp32Online\", false);\nglobal.set(\"ringActive\", false);\nglobal.set(\"alarmActive\", false);\nreturn null;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 660,
-        "y": 940,
+        "x": 480,
+        "y": 780,
         "wires": [
-            [
-                "28bb5f2eee1bfc4c"
-            ]
+            []
         ]
     },
     {
-        "id": "fad1b508d7482b66",
-        "type": "ui-dropdown",
-        "z": "0bc71bd3ce48e106",
-        "g": "03f4b9fd7441a8a5",
-        "group": "3efc13ea56e33523",
-        "name": "Led effect",
-        "label": "Select a LED effect",
-        "tooltip": "",
-        "order": 9,
-        "width": 4,
-        "height": "1",
-        "passthru": false,
-        "multiple": false,
-        "chips": false,
-        "clearable": false,
-        "options": [
-            {
-                "label": "OFF",
-                "value": 0,
-                "type": "num"
-            },
-            {
-                "label": "White",
-                "value": 1,
-                "type": "num"
-            },
-            {
-                "label": "Magenta",
-                "value": 2,
-                "type": "num"
-            },
-            {
-                "label": "Blue",
-                "value": 3,
-                "type": "num"
-            },
-            {
-                "label": "White and blue",
-                "value": 4,
-                "type": "num"
-            },
-            {
-                "label": "Rainbow",
-                "value": 5,
-                "type": "num"
-            }
-        ],
-        "payload": "",
-        "topic": "topic",
-        "topicType": "msg",
-        "className": "",
-        "typeIsComboBox": true,
-        "msgTrigger": "onChange",
-        "x": 600,
-        "y": 220,
-        "wires": [
-            [
-                "688b554cd8b2bae6"
-            ]
-        ]
+        "id": "c77720fb512516c4",
+        "type": "mqtt out",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "f84e11031bcc38a1",
+        "name": "overall status",
+        "topic": "globe/overall_status",
+        "qos": "0",
+        "retain": "true",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "fdd710dae9bf6772",
+        "x": 810,
+        "y": 340,
+        "wires": []
     },
     {
         "id": "737e0bcbe75e0832",
@@ -2011,7 +2104,7 @@
         "name": "globe settings",
         "topic": "globe/settings/set",
         "qos": "1",
-        "retain": "false",
+        "retain": "true",
         "respTopic": "",
         "contentType": "",
         "userProps": "",
@@ -2023,65 +2116,13 @@
         "wires": []
     },
     {
-        "id": "53fc4df54431f18e",
-        "type": "ui-dropdown",
-        "z": "0bc71bd3ce48e106",
-        "g": "03f4b9fd7441a8a5",
-        "group": "3efc13ea56e33523",
-        "name": "LED effect speed",
-        "label": "Select a LED effect speed",
-        "tooltip": "",
-        "order": 10,
-        "width": 4,
-        "height": "1",
-        "passthru": false,
-        "multiple": false,
-        "chips": false,
-        "clearable": false,
-        "options": [
-            {
-                "label": "Very fast",
-                "value": 0,
-                "type": "num"
-            },
-            {
-                "label": "fast",
-                "value": 1,
-                "type": "num"
-            },
-            {
-                "label": "slow",
-                "value": 2,
-                "type": "num"
-            },
-            {
-                "label": "Very slow",
-                "value": 3,
-                "type": "num"
-            }
-        ],
-        "payload": "",
-        "topic": "topic",
-        "topicType": "msg",
-        "className": "",
-        "typeIsComboBox": true,
-        "msgTrigger": "onChange",
-        "x": 630,
-        "y": 260,
-        "wires": [
-            [
-                "d48669e5730dda77"
-            ]
-        ]
-    },
-    {
         "id": "4feafcdfc78f6f01",
         "type": "mqtt in",
         "z": "0bc71bd3ce48e106",
         "g": "03f4b9fd7441a8a5",
         "name": "globe settings",
         "topic": "globe/settings",
-        "qos": "0",
+        "qos": "1",
         "datatype": "json",
         "broker": "fdd710dae9bf6772",
         "nl": false,
@@ -2124,83 +2165,6 @@
         ]
     },
     {
-        "id": "648416a4daa49c61",
-        "type": "ui-dropdown",
-        "z": "0bc71bd3ce48e106",
-        "g": "03f4b9fd7441a8a5",
-        "group": "3efc13ea56e33523",
-        "name": "rotation speed select",
-        "label": "Select a rotation period",
-        "tooltip": "",
-        "order": 4,
-        "width": 4,
-        "height": "1",
-        "passthru": false,
-        "multiple": false,
-        "chips": false,
-        "clearable": false,
-        "options": [
-            {
-                "label": "OFF",
-                "value": 0,
-                "type": "num"
-            },
-            {
-                "label": "0.9 seconds",
-                "value": 1,
-                "type": "num"
-            },
-            {
-                "label": "1.5 seconds",
-                "value": 2,
-                "type": "num"
-            },
-            {
-                "label": "3 seconds",
-                "value": 3,
-                "type": "num"
-            },
-            {
-                "label": "4.5 seconds",
-                "value": 4,
-                "type": "num"
-            },
-            {
-                "label": "6 seconds",
-                "value": 5,
-                "type": "num"
-            },
-            {
-                "label": "7.5 seconds",
-                "value": 6,
-                "type": "num"
-            },
-            {
-                "label": "9 seconds",
-                "value": 7,
-                "type": "num"
-            },
-            {
-                "label": "12 seconds",
-                "value": 8,
-                "type": "num"
-            }
-        ],
-        "payload": "",
-        "topic": "topic",
-        "topicType": "msg",
-        "className": "",
-        "typeIsComboBox": true,
-        "msgTrigger": "onChange",
-        "x": 640,
-        "y": 140,
-        "wires": [
-            [
-                "f2bdc390eff4ee0e"
-            ]
-        ]
-    },
-    {
         "id": "52bb5919610d459b",
         "type": "function",
         "z": "0bc71bd3ce48e106",
@@ -2235,7 +2199,7 @@
         "name": "PID settings",
         "topic": "globe/PIDsettings/set",
         "qos": "1",
-        "retain": "false",
+        "retain": "true",
         "respTopic": "",
         "contentType": "",
         "userProps": "",
@@ -2253,7 +2217,7 @@
         "g": "b53693742c0be9a9",
         "name": "",
         "topic": "globe/PIDsettings",
-        "qos": "0",
+        "qos": "1",
         "datatype": "json",
         "broker": "fdd710dae9bf6772",
         "nl": false,
@@ -2265,42 +2229,6 @@
         "wires": [
             [
                 "52bb5919610d459b"
-            ]
-        ]
-    },
-    {
-        "id": "7577b91a357e119a",
-        "type": "ui-number-input",
-        "z": "0bc71bd3ce48e106",
-        "g": "b53693742c0be9a9",
-        "group": "59b84ef62cd6fe8a",
-        "name": "Gain setting",
-        "label": "Gain",
-        "order": 1,
-        "width": "4",
-        "height": "1",
-        "topic": "topic",
-        "topicType": "msg",
-        "min": "0.5",
-        "max": "0.9",
-        "step": "0.0125",
-        "tooltip": "",
-        "delay": "0",
-        "passthru": false,
-        "sendOnDelay": true,
-        "sendOnBlur": true,
-        "sendOnEnter": true,
-        "className": "",
-        "clearable": false,
-        "icon": "",
-        "iconPosition": "left",
-        "iconInnerPosition": "inside",
-        "spinner": "default",
-        "x": 630,
-        "y": 380,
-        "wires": [
-            [
-                "93530bbea624ceb1"
             ]
         ]
     },
@@ -2471,42 +2399,6 @@
         ]
     },
     {
-        "id": "2b21185de4b87b4d",
-        "type": "ui-number-input",
-        "z": "0bc71bd3ce48e106",
-        "g": "b53693742c0be9a9",
-        "group": "59b84ef62cd6fe8a",
-        "name": "Derivative time constant",
-        "label": "Derivative time constant (milliseconds)",
-        "order": 2,
-        "width": "4",
-        "height": "1",
-        "topic": "topic",
-        "topicType": "msg",
-        "min": "21",
-        "max": "25",
-        "step": "0.125",
-        "tooltip": "",
-        "delay": "0",
-        "passthru": false,
-        "sendOnDelay": true,
-        "sendOnBlur": true,
-        "sendOnEnter": true,
-        "className": "",
-        "clearable": false,
-        "icon": "",
-        "iconPosition": "left",
-        "iconInnerPosition": "inside",
-        "spinner": "default",
-        "x": 670,
-        "y": 420,
-        "wires": [
-            [
-                "882ac9e689f6d93a"
-            ]
-        ]
-    },
-    {
         "id": "882ac9e689f6d93a",
         "type": "function",
         "z": "0bc71bd3ce48e106",
@@ -2524,42 +2416,6 @@
         "wires": [
             [
                 "4af8fdd4f6be62de"
-            ]
-        ]
-    },
-    {
-        "id": "43a98b5d7d85d870",
-        "type": "ui-number-input",
-        "z": "0bc71bd3ce48e106",
-        "g": "b53693742c0be9a9",
-        "group": "59b84ef62cd6fe8a",
-        "name": "Integral time constant",
-        "label": "Integral time constant (seconds)",
-        "order": 3,
-        "width": "4",
-        "height": "1",
-        "topic": "topic",
-        "topicType": "msg",
-        "min": "2",
-        "max": "18",
-        "step": "0.5",
-        "tooltip": "",
-        "delay": "0",
-        "passthru": false,
-        "sendOnDelay": true,
-        "sendOnBlur": true,
-        "sendOnEnter": true,
-        "className": "",
-        "clearable": false,
-        "icon": "",
-        "iconPosition": "left",
-        "iconInnerPosition": "inside",
-        "spinner": "default",
-        "x": 660,
-        "y": 460,
-        "wires": [
-            [
-                "058375a4846789a1"
             ]
         ]
     },
@@ -2646,181 +2502,13 @@
         ]
     },
     {
-        "id": "3cf93c0ed4d086ca",
-        "type": "ui-template",
-        "z": "0bc71bd3ce48e106",
-        "g": "d7dc17b30bdecd5e",
-        "group": "59b84ef62cd6fe8a",
-        "page": "",
-        "ui": "",
-        "name": "vert.pos. label",
-        "order": 5,
-        "width": "4",
-        "height": "1",
-        "head": "",
-        "format": "<template>\n    <div style=\"font-size: 20px; margin-top: 8px; color: white\">\n        Vertical position \n    </div>\n</template>",
-        "storeOutMessages": true,
-        "passthru": true,
-        "resendOnRefresh": true,
-        "templateScope": "local",
-        "className": "",
-        "x": 640,
-        "y": 580,
-        "wires": [
-            []
-        ]
-    },
-    {
-        "id": "595e3cd3f9bf92de",
-        "type": "ui-dropdown",
-        "z": "0bc71bd3ce48e106",
-        "g": "d7dc17b30bdecd5e",
-        "group": "59b84ef62cd6fe8a",
-        "name": "vertical position select",
-        "label": "Select a vertical position",
-        "tooltip": "",
-        "order": 6,
-        "width": 4,
-        "height": "1",
-        "passthru": false,
-        "multiple": false,
-        "chips": false,
-        "clearable": false,
-        "options": [
-            {
-                "label": "1500 mV",
-                "value": 0,
-                "type": "num"
-            },
-            {
-                "label": "1800 mV",
-                "value": 1,
-                "type": "num"
-            },
-            {
-                "label": "2100 mV",
-                "value": 2,
-                "type": "num"
-            },
-            {
-                "label": "2400 mV",
-                "value": 3,
-                "type": "num"
-            },
-            {
-                "label": "2700 mV",
-                "value": 4,
-                "type": "num"
-            }
-        ],
-        "payload": "",
-        "topic": "topic",
-        "topicType": "msg",
-        "className": "",
-        "typeIsComboBox": true,
-        "msgTrigger": "onChange",
-        "x": 660,
-        "y": 620,
-        "wires": [
-            [
-                "801ca75dc8dce0ba"
-            ]
-        ]
-    },
-    {
-        "id": "b1d227912346df30",
-        "type": "ui-number-input",
-        "z": "0bc71bd3ce48e106",
-        "g": "7f8ea520f8ea4212",
-        "group": "59b84ef62cd6fe8a",
-        "name": "Coil phase adjust",
-        "label": "Set coil phase adjustment (degrees)",
-        "order": 9,
-        "width": "4",
-        "height": "1",
-        "topic": "topic",
-        "topicType": "msg",
-        "min": "-180",
-        "max": "178",
-        "step": "2",
-        "tooltip": "Select values from -180 to 178 degrees (2-degree steps)",
-        "delay": "2000",
-        "passthru": false,
-        "sendOnDelay": true,
-        "sendOnBlur": true,
-        "sendOnEnter": true,
-        "className": "",
-        "clearable": false,
-        "icon": "",
-        "iconPosition": "left",
-        "iconInnerPosition": "inside",
-        "spinner": "default",
-        "x": 630,
-        "y": 860,
-        "wires": [
-            [
-                "d67728702a5d4507"
-            ]
-        ]
-    },
-    {
-        "id": "9cd69a6195f91f34",
-        "type": "ui-template",
-        "z": "0bc71bd3ce48e106",
-        "g": "7f8ea520f8ea4212",
-        "group": "59b84ef62cd6fe8a",
-        "page": "",
-        "ui": "",
-        "name": "Coil phase label",
-        "order": 8,
-        "width": "4",
-        "height": "1",
-        "head": "",
-        "format": "<template>\n    <div style=\"font-size: 20px; margin-top: 8px; color: white\">\n        Rotation \n    </div>\n</template>",
-        "storeOutMessages": true,
-        "passthru": true,
-        "resendOnRefresh": true,
-        "templateScope": "local",
-        "className": "",
-        "x": 620,
-        "y": 820,
-        "wires": [
-            []
-        ]
-    },
-    {
-        "id": "db5a4498e412d15b",
-        "type": "ui-template",
-        "z": "0bc71bd3ce48e106",
-        "g": "03f4b9fd7441a8a5",
-        "group": "3efc13ea56e33523",
-        "page": "",
-        "ui": "",
-        "name": "LEDS. label",
-        "order": 8,
-        "width": "4",
-        "height": "1",
-        "head": "",
-        "format": "<template>\n    <div style=\"font-size: 20px; margin-top: 8px; color: white\">\n        LEDs \n    </div>\n</template>",
-        "storeOutMessages": true,
-        "passthru": true,
-        "resendOnRefresh": true,
-        "templateScope": "local",
-        "className": "",
-        "x": 610,
-        "y": 180,
-        "wires": [
-            []
-        ]
-    },
-    {
         "id": "3c2dd0659e4232b8",
         "type": "mqtt in",
         "z": "0bc71bd3ce48e106",
         "g": "d7dc17b30bdecd5e",
         "name": "",
         "topic": "globe/vertPosSetpoint",
-        "qos": "0",
+        "qos": "1",
         "datatype": "auto-detect",
         "broker": "fdd710dae9bf6772",
         "nl": false,
@@ -2843,7 +2531,7 @@
         "name": "Vertical pos. setpoint",
         "topic": "globe/vertPosSetpoint/set",
         "qos": "1",
-        "retain": "false",
+        "retain": "true",
         "respTopic": "",
         "contentType": "",
         "userProps": "",
@@ -2979,7 +2667,7 @@
         "g": "7f8ea520f8ea4212",
         "name": "coil phase adjust in",
         "topic": "globe/coilPhaseAdjust",
-        "qos": "0",
+        "qos": "1",
         "datatype": "auto-detect",
         "broker": "fdd710dae9bf6772",
         "nl": false,
@@ -3002,7 +2690,7 @@
         "name": "Coil phase adjust out",
         "topic": "globe/coilPhaseAdjust/set",
         "qos": "1",
-        "retain": "false",
+        "retain": "true",
         "respTopic": "",
         "contentType": "",
         "userProps": "",
@@ -3132,6 +2820,473 @@
         ]
     },
     {
+        "id": "7577b91a357e119a",
+        "type": "ui-number-input",
+        "z": "0bc71bd3ce48e106",
+        "g": "b53693742c0be9a9",
+        "group": "59b84ef62cd6fe8a",
+        "name": "Gain setting",
+        "label": "Gain",
+        "order": 1,
+        "width": "4",
+        "height": "1",
+        "topic": "topic",
+        "topicType": "msg",
+        "min": "0.5",
+        "max": "0.9",
+        "step": "0.0125",
+        "tooltip": "",
+        "delay": "2000",
+        "passthru": false,
+        "sendOnDelay": true,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "spinner": "default",
+        "x": 630,
+        "y": 380,
+        "wires": [
+            [
+                "93530bbea624ceb1"
+            ]
+        ]
+    },
+    {
+        "id": "2b21185de4b87b4d",
+        "type": "ui-number-input",
+        "z": "0bc71bd3ce48e106",
+        "g": "b53693742c0be9a9",
+        "group": "59b84ef62cd6fe8a",
+        "name": "Derivative time constant",
+        "label": "Derivative time constant (milliseconds)",
+        "order": 2,
+        "width": "4",
+        "height": "1",
+        "topic": "topic",
+        "topicType": "msg",
+        "min": "21",
+        "max": "25",
+        "step": "0.125",
+        "tooltip": "",
+        "delay": "2000",
+        "passthru": false,
+        "sendOnDelay": true,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "spinner": "default",
+        "x": 670,
+        "y": 420,
+        "wires": [
+            [
+                "882ac9e689f6d93a"
+            ]
+        ]
+    },
+    {
+        "id": "43a98b5d7d85d870",
+        "type": "ui-number-input",
+        "z": "0bc71bd3ce48e106",
+        "g": "b53693742c0be9a9",
+        "group": "59b84ef62cd6fe8a",
+        "name": "Integral time constant",
+        "label": "Integral time constant (seconds)",
+        "order": 3,
+        "width": "4",
+        "height": "1",
+        "topic": "topic",
+        "topicType": "msg",
+        "min": "2",
+        "max": "18",
+        "step": "0.5",
+        "tooltip": "",
+        "delay": "2000",
+        "passthru": false,
+        "sendOnDelay": true,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "spinner": "default",
+        "x": 660,
+        "y": 460,
+        "wires": [
+            [
+                "058375a4846789a1"
+            ]
+        ]
+    },
+    {
+        "id": "b1d227912346df30",
+        "type": "ui-number-input",
+        "z": "0bc71bd3ce48e106",
+        "g": "7f8ea520f8ea4212",
+        "group": "59b84ef62cd6fe8a",
+        "name": "Coil phase adjust",
+        "label": "Set coil phase adjustment (degrees)",
+        "order": 9,
+        "width": "4",
+        "height": "1",
+        "topic": "topic",
+        "topicType": "msg",
+        "min": "-180",
+        "max": "178",
+        "step": "2",
+        "tooltip": "Select values from -180 to 178 degrees (2-degree steps)",
+        "delay": "2000",
+        "passthru": false,
+        "sendOnDelay": true,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "spinner": "default",
+        "x": 630,
+        "y": 860,
+        "wires": [
+            [
+                "d67728702a5d4507"
+            ]
+        ]
+    },
+    {
+        "id": "fad1b508d7482b66",
+        "type": "ui-dropdown",
+        "z": "0bc71bd3ce48e106",
+        "g": "03f4b9fd7441a8a5",
+        "group": "3efc13ea56e33523",
+        "name": "Led effect",
+        "label": "Select a LED effect",
+        "tooltip": "",
+        "order": 9,
+        "width": 4,
+        "height": "1",
+        "passthru": false,
+        "multiple": false,
+        "chips": false,
+        "clearable": false,
+        "options": [
+            {
+                "label": "OFF",
+                "value": 0,
+                "type": "num"
+            },
+            {
+                "label": "White",
+                "value": 1,
+                "type": "num"
+            },
+            {
+                "label": "Magenta",
+                "value": 2,
+                "type": "num"
+            },
+            {
+                "label": "Blue",
+                "value": 3,
+                "type": "num"
+            },
+            {
+                "label": "White and blue",
+                "value": 4,
+                "type": "num"
+            },
+            {
+                "label": "Rainbow",
+                "value": 5,
+                "type": "num"
+            }
+        ],
+        "payload": "",
+        "topic": "topic",
+        "topicType": "msg",
+        "className": "",
+        "typeIsComboBox": true,
+        "msgTrigger": "onChange",
+        "x": 600,
+        "y": 220,
+        "wires": [
+            [
+                "688b554cd8b2bae6"
+            ]
+        ]
+    },
+    {
+        "id": "53fc4df54431f18e",
+        "type": "ui-dropdown",
+        "z": "0bc71bd3ce48e106",
+        "g": "03f4b9fd7441a8a5",
+        "group": "3efc13ea56e33523",
+        "name": "LED effect speed",
+        "label": "Select a LED effect speed",
+        "tooltip": "",
+        "order": 10,
+        "width": 4,
+        "height": "1",
+        "passthru": false,
+        "multiple": false,
+        "chips": false,
+        "clearable": false,
+        "options": [
+            {
+                "label": "Very fast",
+                "value": 0,
+                "type": "num"
+            },
+            {
+                "label": "fast",
+                "value": 1,
+                "type": "num"
+            },
+            {
+                "label": "slow",
+                "value": 2,
+                "type": "num"
+            },
+            {
+                "label": "Very slow",
+                "value": 3,
+                "type": "num"
+            }
+        ],
+        "payload": "",
+        "topic": "topic",
+        "topicType": "msg",
+        "className": "",
+        "typeIsComboBox": true,
+        "msgTrigger": "onChange",
+        "x": 630,
+        "y": 260,
+        "wires": [
+            [
+                "d48669e5730dda77"
+            ]
+        ]
+    },
+    {
+        "id": "648416a4daa49c61",
+        "type": "ui-dropdown",
+        "z": "0bc71bd3ce48e106",
+        "g": "03f4b9fd7441a8a5",
+        "group": "3efc13ea56e33523",
+        "name": "rotation speed select",
+        "label": "Select a rotation period",
+        "tooltip": "",
+        "order": 4,
+        "width": 4,
+        "height": "1",
+        "passthru": false,
+        "multiple": false,
+        "chips": false,
+        "clearable": false,
+        "options": [
+            {
+                "label": "OFF",
+                "value": 0,
+                "type": "num"
+            },
+            {
+                "label": "0.9 seconds",
+                "value": 1,
+                "type": "num"
+            },
+            {
+                "label": "1.5 seconds",
+                "value": 2,
+                "type": "num"
+            },
+            {
+                "label": "3 seconds",
+                "value": 3,
+                "type": "num"
+            },
+            {
+                "label": "4.5 seconds",
+                "value": 4,
+                "type": "num"
+            },
+            {
+                "label": "6 seconds",
+                "value": 5,
+                "type": "num"
+            },
+            {
+                "label": "7.5 seconds",
+                "value": 6,
+                "type": "num"
+            },
+            {
+                "label": "9 seconds",
+                "value": 7,
+                "type": "num"
+            },
+            {
+                "label": "12 seconds",
+                "value": 8,
+                "type": "num"
+            }
+        ],
+        "payload": "",
+        "topic": "topic",
+        "topicType": "msg",
+        "className": "",
+        "typeIsComboBox": true,
+        "msgTrigger": "onChange",
+        "x": 640,
+        "y": 140,
+        "wires": [
+            [
+                "f2bdc390eff4ee0e"
+            ]
+        ]
+    },
+    {
+        "id": "595e3cd3f9bf92de",
+        "type": "ui-dropdown",
+        "z": "0bc71bd3ce48e106",
+        "g": "d7dc17b30bdecd5e",
+        "group": "59b84ef62cd6fe8a",
+        "name": "vertical position select",
+        "label": "Select a vertical position",
+        "tooltip": "",
+        "order": 6,
+        "width": 4,
+        "height": "1",
+        "passthru": false,
+        "multiple": false,
+        "chips": false,
+        "clearable": false,
+        "options": [
+            {
+                "label": "1500 mV",
+                "value": 0,
+                "type": "num"
+            },
+            {
+                "label": "1800 mV",
+                "value": 1,
+                "type": "num"
+            },
+            {
+                "label": "2100 mV",
+                "value": 2,
+                "type": "num"
+            },
+            {
+                "label": "2400 mV",
+                "value": 3,
+                "type": "num"
+            },
+            {
+                "label": "2700 mV",
+                "value": 4,
+                "type": "num"
+            }
+        ],
+        "payload": "",
+        "topic": "topic",
+        "topicType": "msg",
+        "className": "",
+        "typeIsComboBox": true,
+        "msgTrigger": "onChange",
+        "x": 660,
+        "y": 620,
+        "wires": [
+            [
+                "801ca75dc8dce0ba"
+            ]
+        ]
+    },
+    {
+        "id": "3cf93c0ed4d086ca",
+        "type": "ui-template",
+        "z": "0bc71bd3ce48e106",
+        "g": "d7dc17b30bdecd5e",
+        "group": "59b84ef62cd6fe8a",
+        "page": "",
+        "ui": "",
+        "name": "vert.pos. label",
+        "order": 5,
+        "width": "4",
+        "height": "1",
+        "head": "",
+        "format": "<template>\n    <div style=\"font-size: 20px; margin-top: 8px; color: white\">\n        Vertical position \n    </div>\n</template>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 640,
+        "y": 580,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "9cd69a6195f91f34",
+        "type": "ui-template",
+        "z": "0bc71bd3ce48e106",
+        "g": "7f8ea520f8ea4212",
+        "group": "59b84ef62cd6fe8a",
+        "page": "",
+        "ui": "",
+        "name": "Coil phase label",
+        "order": 8,
+        "width": "4",
+        "height": "1",
+        "head": "",
+        "format": "<template>\n    <div style=\"font-size: 20px; margin-top: 8px; color: white\">\n        Rotation \n    </div>\n</template>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 620,
+        "y": 820,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "db5a4498e412d15b",
+        "type": "ui-template",
+        "z": "0bc71bd3ce48e106",
+        "g": "03f4b9fd7441a8a5",
+        "group": "3efc13ea56e33523",
+        "page": "",
+        "ui": "",
+        "name": "LEDS. label",
+        "order": 8,
+        "width": "4",
+        "height": "1",
+        "head": "",
+        "format": "<template>\n    <div style=\"font-size: 20px; margin-top: 8px; color: white\">\n        LEDs \n    </div>\n</template>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 610,
+        "y": 180,
+        "wires": [
+            []
+        ]
+    },
+    {
         "id": "a97827625c4001d1",
         "type": "ui-template",
         "z": "0bc71bd3ce48e106",
@@ -3191,7 +3346,7 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 460,
+        "x": 440,
         "y": 200,
         "wires": [
             [
@@ -3216,6 +3371,69 @@
         ]
     },
     {
+        "id": "58ed680aa77c5d4f",
+        "type": "mqtt in",
+        "z": "f59cc94fad2f5bd1",
+        "g": "0c027005ac2d7844",
+        "name": "",
+        "topic": "globe/wireCommQuality",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "fdd710dae9bf6772",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 260,
+        "y": 480,
+        "wires": [
+            [
+                "c866431b3b900e1a"
+            ]
+        ]
+    },
+    {
+        "id": "c866431b3b900e1a",
+        "type": "function",
+        "z": "f59cc94fad2f5bd1",
+        "g": "0c027005ac2d7844",
+        "name": "wire quality display",
+        "func": "if (msg.topic === \"globe/wireCommQuality\") {\n    flow.set(\"lastWireQuality\", parseInt(msg.payload));\n}\n\nlet online = global.get(\"esp32Online\");\nlet v = online ? (flow.get(\"lastWireQuality\") || 0) : 0;\n\nlet gaugeMsg = { payload: v };\nlet labelMsg = { payload: v === 0 ? \"No link\" : (v === 100 ? \"OK\" : \"Degraded\") };\n\nreturn [gaugeMsg, labelMsg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 510,
+        "y": 540,
+        "wires": [
+            [
+                "e193c70d412f8e50"
+            ],
+            [
+                "4f276314a1d9efc7"
+            ]
+        ]
+    },
+    {
+        "id": "e2750b432cde6e1f",
+        "type": "link in",
+        "z": "f59cc94fad2f5bd1",
+        "g": "0c027005ac2d7844",
+        "name": "link in 9",
+        "links": [
+            "dbb0e900c0e659db"
+        ],
+        "x": 345,
+        "y": 540,
+        "wires": [
+            [
+                "c866431b3b900e1a"
+            ]
+        ]
+    },
+    {
         "id": "0543c27de6849d2e",
         "type": "ui-text",
         "z": "f59cc94fad2f5bd1",
@@ -3236,7 +3454,7 @@
         "className": "",
         "value": "payload",
         "valueType": "msg",
-        "x": 780,
+        "x": 760,
         "y": 120,
         "wires": []
     },
@@ -3261,7 +3479,7 @@
         "className": "",
         "value": "payload",
         "valueType": "msg",
-        "x": 760,
+        "x": 780,
         "y": 240,
         "wires": []
     },
@@ -3361,17 +3579,275 @@
         "className": "",
         "value": "payload",
         "valueType": "msg",
-        "x": 780,
+        "x": 760,
         "y": 320,
         "wires": []
     },
     {
-        "id": "3eab1c7d274c48a5",
-        "type": "global-config",
-        "env": [],
-        "modules": {
-            "node-red-dashboard": "3.6.6",
-            "@flowfuse/node-red-dashboard": "1.30.2"
-        }
+        "id": "4f276314a1d9efc7",
+        "type": "ui-text",
+        "z": "f59cc94fad2f5bd1",
+        "g": "0c027005ac2d7844",
+        "group": "6248321fba17eec3",
+        "order": 3,
+        "width": "0",
+        "height": "0",
+        "name": "comm quality label",
+        "label": "",
+        "format": "{{msg.payload}}",
+        "layout": "row-center",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 770,
+        "y": 560,
+        "wires": []
+    },
+    {
+        "id": "e193c70d412f8e50",
+        "type": "ui-gauge",
+        "z": "f59cc94fad2f5bd1",
+        "g": "0c027005ac2d7844",
+        "name": "Globe wire comm. quality",
+        "group": "6248321fba17eec3",
+        "order": 2,
+        "value": "payload",
+        "valueType": "msg",
+        "width": "4",
+        "height": "3",
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Transmission quality",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "%",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#ea5353",
+                "text": "No link",
+                "textType": "str"
+            },
+            {
+                "from": "1",
+                "color": "#ffc800",
+                "text": "Degraded",
+                "textType": "str"
+            },
+            {
+                "from": "99",
+                "color": "#5cd65c",
+                "text": "OK",
+                "textType": "str"
+            }
+        ],
+        "min": 0,
+        "max": "100",
+        "sizeThickness": 16,
+        "sizeGap": "0",
+        "sizeKeyThickness": "0",
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 750,
+        "y": 500,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8058abb25677b79b",
+        "type": "ui-template",
+        "z": "f59cc94fad2f5bd1",
+        "g": "0c027005ac2d7844",
+        "group": "6248321fba17eec3",
+        "page": "",
+        "ui": "",
+        "name": "Actions",
+        "order": 6,
+        "width": "4",
+        "height": "1",
+        "head": "",
+        "format": "<template>\n    <div style=\"font-size: 20px; margin-top: 8px; color: white\">\n        Actions\n    </div>\n</template>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 800,
+        "y": 440,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "18d73340d9fa14ca",
+        "type": "ui-button",
+        "z": "949c41206ab9e1fc",
+        "g": "b03e8b149e8aebd9",
+        "group": "c563d2214fe67263",
+        "name": "Zigbee lamp tests",
+        "label": "Toggle Niko power outlet kitchen",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 170,
+        "y": 100,
+        "wires": [
+            [
+                "a92188ee1c03894e"
+            ]
+        ]
+    },
+    {
+        "id": "17dc2961d874cd02",
+        "type": "mqtt out",
+        "z": "949c41206ab9e1fc",
+        "g": "b03e8b149e8aebd9",
+        "name": "",
+        "topic": "zigbee2mqtt/Niko power outlet 1/set",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "fdd710dae9bf6772",
+        "x": 680,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "a92188ee1c03894e",
+        "type": "change",
+        "z": "949c41206ab9e1fc",
+        "g": "b03e8b149e8aebd9",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "{\"state\":\"TOGGLE\"}",
+                "tot": "str"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 380,
+        "y": 100,
+        "wires": [
+            [
+                "17dc2961d874cd02"
+            ]
+        ]
+    },
+    {
+        "id": "8f0acf39bdc85d2c",
+        "type": "mqtt in",
+        "z": "949c41206ab9e1fc",
+        "g": "b03e8b149e8aebd9",
+        "name": "",
+        "topic": "zigbee2mqtt/Niko power outlet 1",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "fdd710dae9bf6772",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 210,
+        "y": 180,
+        "wires": [
+            [
+                "f2badbc2f73c35b3"
+            ]
+        ]
+    },
+    {
+        "id": "f2badbc2f73c35b3",
+        "type": "change",
+        "z": "949c41206ab9e1fc",
+        "g": "b03e8b149e8aebd9",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "msg.payload.state",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 480,
+        "y": 180,
+        "wires": [
+            [
+                "164946240300f14b"
+            ]
+        ]
+    },
+    {
+        "id": "164946240300f14b",
+        "type": "ui-template",
+        "z": "949c41206ab9e1fc",
+        "g": "b03e8b149e8aebd9",
+        "group": "c563d2214fe67263",
+        "page": "",
+        "ui": "",
+        "name": "",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "head": "",
+        "format": "<div :style=\"{\n  width: '40px',\n  height: '40px',\n  borderRadius: '50%',\n  backgroundColor: msg.payload === 'ON' ? '#4caf50' : '#555',\n  boxShadow: msg.payload === 'ON' ? '0 0 18px #4caf50' : 'none',\n  transition: 'all 0.25s ease',\n  margin: '8px auto'\n}\"></div>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 700,
+        "y": 180,
+        "wires": [
+            []
+        ]
     }
 ]

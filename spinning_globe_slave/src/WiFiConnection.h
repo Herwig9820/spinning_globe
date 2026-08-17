@@ -68,7 +68,6 @@ class WiFiConnection {
 
     static constexpr uint32_t WIFI_UP_CHECK_INTERVAL = 3000;
     static constexpr uint32_t WIFI_CONNECT_TIMEOUT = 15000;
-    static constexpr uint32_t WIFI_REPORT_INTERVAL = 4000;
 
 public:
     enum ConnectionState {
@@ -77,6 +76,22 @@ public:
         WiFi_connected,                                             // WiFi connected
     };
 
+    // WiFi library status codes (see WiFi.h)
+    static const char* WiFiStatusStr(uint8_t a) {
+        switch (a) {
+        case WL_NO_SHIELD: return "255 no shield";
+        case WL_IDLE_STATUS: return  "0 idle";
+        case WL_NO_SSID_AVAIL: return "1 no SSID";
+        case WL_SCAN_COMPLETED: return "2 scan completed";
+        case WL_CONNECTED: return "3 connected";
+        case WL_CONNECT_FAILED: return "4 connection failed";
+        case WL_CONNECTION_LOST: return "5 connection lost";
+        case WL_DISCONNECTED: return "6 disconnected";
+        default: return "other";
+        }
+    }
+
+
 private:
     const LocationConfig* _networks;
     size_t _count;    WiFiMulti wifiMulti;
@@ -84,7 +99,6 @@ private:
 
     uint32_t _lastWiFiMaintenanceTime{ 0 };                         // last WiFi maintenance time (ms)
     uint32_t _WiFiWaitStartedAt{ 0 };                               // wait for WiFi status WiFiConnected started at (ms)
-    uint32_t _lastWiFiWaitReportedAt{ 0 };                          // last time WiFi status was reported
 
 public:
     WiFiConnection(const LocationConfig* networks, size_t count);

@@ -50,108 +50,107 @@ void WiFiConnection::begin() {
 
 WiFiConnection::ConnectionState WiFiConnection::maintainWiFi() {
 
-
     uint32_t now = millis();
 
     switch (_wifiState) {
 
         // state: WiFi is currently not connected
         // --------------------------------------
-        case WiFi_notConnected:
-        {
-            // time for a next WiFi connection attempt ?
-            if (now - _lastWiFiMaintenanceTime > WIFI_UP_CHECK_INTERVAL) {
+    case WiFi_notConnected:
+    {
+        // time for a next WiFi connection attempt ?
+        if (now - _lastWiFiMaintenanceTime > WIFI_UP_CHECK_INTERVAL) {
 
-                // If DHCP reservation (or 'static lease') instead of static IP address: IP for specific nano esp32 MAC address is set in the router.
-                // The nano esp32 still goes through the normal DHCP process — it asks the router "give me an IP" — 
-                // but the router always hands out the same one based on the MAC address. From the ESP32's perspective it's just using DHCP normally.
-                // Static IP breaks silently when the network assumptions don't match (different gateway, subnet, DNS, or an IP conflict).
-                // Also, the ESP32's network stack appears to be more sensitive to static IP mismatches than the Nano 33 IoT's NINA chip
+            // If DHCP reservation (or 'static lease') instead of static IP address: IP for specific nano esp32 MAC address is set in the router.
+            // The nano esp32 still goes through the normal DHCP process — it asks the router "give me an IP" — 
+            // but the router always hands out the same one based on the MAC address. From the ESP32's perspective it's just using DHCP normally.
+            // Static IP breaks silently when the network assumptions don't match (different gateway, subnet, DNS, or an IP conflict).
+            // Also, the ESP32's network stack appears to be more sensitive to static IP mismatches than the Nano 33 IoT's NINA chip
 
-                // WiFi.config(...) is only needed if using a static IP address (not if DHCP, whether you use DHCP reservation ('static lease') or not).
-                // => Outcomment next line if using DHCP (with or without a static lease) instead of assigning a static IP.
+            // WiFi.config(...) is only needed if using a static IP address (not if DHCP, whether you use DHCP reservation ('static lease') or not).
+            // => Outcomment next line if using DHCP (with or without a static lease) instead of assigning a static IP.
 
-                ////WiFi.config(clientAddress, gatewayAddress, subnetMask, DNSaddress);
+            ////WiFi.config(clientAddress, gatewayAddress, subnetMask, DNSaddress);
 
+            if (DEBUG) {
+                char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
+                    snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
+                }
+                DEBUG_PRINTLNF("-- %s : Trying to connect to WiFi. MAC is %s...", timeBuf, WiFi.macAddress().c_str());
+            }
+
+            uint8_t result = wifiMulti.run(0);
+            if (result == WL_CONNECTED) {               // if it connects immediately
+                onWiFiConnected(now);
+                WiFi.setSleep(false);
+                _wifiState = WiFi_connected;
+            }
+            else {
+                _wifiState = WiFi_waitForConnecton;
+                _WiFiWaitStartedAt = now;
+            }
+            // remember time of this WiFi connection attempt
+            _lastWiFiMaintenanceTime = now;
+        }
+    }
+    break;
+
+
+    // state: currently waiting for WiFi connection
+    // --------------------------------------------
+    case WiFi_waitForConnecton:
+    {
+        static bool dotsPrinted{ false };
+
+        // WiFi is enabled AND it's time for a next WiFi connection check ?
+        if (now - _lastWiFiMaintenanceTime > WIFI_UP_CHECK_INTERVAL) {
+            if (WiFi.status() == WL_CONNECTED) {                                    // WiFi is now connected ?
+                if (dotsPrinted) { DEBUG_PRINTLN(); }
+                onWiFiConnected(now);
+                WiFi.setSleep(false);
+                _wifiState = WiFi_connected;
+            }
+
+            else if (now - _WiFiWaitStartedAt > WIFI_CONNECT_TIMEOUT) {
+                if (dotsPrinted) { DEBUG_PRINTLN(); }
+                _wifiState = WiFi_notConnected;                                     // re-scan via wifiMulti
+            }
+
+            else {                                                                  // WiFi is not yet connected
+                // regularly report status ('still trying...' etc.)
                 if (DEBUG) {
-                    char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
-                        snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
-                    }
-                    char s[80]; snprintf(s, sizeof(s), "-- %s : Trying to connect to WiFi. MAC is %s...", timeBuf, WiFi.macAddress().c_str());
-                    DEBUG_PRINTLN(s);
+                    DEBUG_PRINT(".");
+                    dotsPrinted = true;
                 }
-
-                uint8_t result = wifiMulti.run(0);
-                if (result == WL_CONNECTED) {
-                    onWiFiConnected(now);
-                    WiFi.setSleep(false);
-                    _wifiState = WiFi_connected;
-                }
-                else {
-                    _wifiState = WiFi_waitForConnecton;
-                    _WiFiWaitStartedAt = now;
-                }
-                // remember time of this WiFi connection attempt; this is also the time of the last debug print (if enabled)
-                _lastWiFiWaitReportedAt = _lastWiFiMaintenanceTime = now;
             }
+            _lastWiFiMaintenanceTime = now;                                         // remember time of last WiFi maintenance 
         }
-        break;
+    }
+    break;
 
 
-        // state: currently waiting for WiFi connection
-        // --------------------------------------------
-        case WiFi_waitForConnecton:
-        {
-            // WiFi is enabled AND it's time for a next WiFi connection check ?
-            if (now - _lastWiFiMaintenanceTime > WIFI_UP_CHECK_INTERVAL) {
-                if (WiFi.status() == WL_CONNECTED) {                                    // WiFi is now connected ?
-                    onWiFiConnected(now);
-                    WiFi.setSleep(false);
-                    _wifiState = WiFi_connected;
-                }
+    // state: WiFi is connected
+    // ------------------------
+    case WiFi_connected:
+    {
+        //  prepare for reconnection if connection is lost OR per user program request 
+        if (WiFi.status() != WL_CONNECTED) {
+            _wifiState = WiFi_notConnected;
 
-                else if (now - _WiFiWaitStartedAt > WIFI_CONNECT_TIMEOUT) {   
-                    _wifiState = WiFi_notConnected;                                     // re-scan via wifiMulti
+            if (DEBUG) {
+                char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
+                    snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
                 }
-                
-                else {                                                                  // WiFi is not yet connected
-                    // regularly report status ('still trying...' etc.)
-                    if (DEBUG) {
-                        if (now - _lastWiFiWaitReportedAt > WIFI_REPORT_INTERVAL) {
-                            _lastWiFiWaitReportedAt = now;                              // for printing only
-                            DEBUG_PRINT(".");
-                        }
-                    }
-                }
-                _lastWiFiMaintenanceTime = now;                                         // remember time of last WiFi maintenance 
+                DEBUG_PRINTLNF("-- %s : WiFi disconnected", timeBuf);
             }
+            WiFi.disconnect();
+#if !defined ARDUINO_ARCH_ESP32
+            WiFi.end();
+#endif
+            _lastWiFiMaintenanceTime = now;                                         // remember time of last WiFi maintenance 
         }
-        break;
-
-
-        // state: WiFi is connected
-        // ------------------------
-        case WiFi_connected:
-        {
-            //  prepare for reconnection if connection is lost OR per user program request 
-            if (WiFi.status() != WL_CONNECTED) {
-                _wifiState = WiFi_notConnected;
-
-                if (DEBUG) {
-                    char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
-                        snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
-                    }
-                    char s[80]; snprintf(s, sizeof(s), "-- %s : WiFi disconnected", timeBuf);
-                    DEBUG_PRINTLN(s);
-                }
-                WiFi.disconnect();
-            #if !defined ARDUINO_ARCH_ESP32
-                WiFi.end();
-            #endif
-                _lastWiFiMaintenanceTime = now;                                         // remember time of last WiFi maintenance 
-            }
-        }
-        break;
+    }
+    break;
     }
 
     return (_wifiState);
@@ -163,7 +162,7 @@ void WiFiConnection::onWiFiConnected(unsigned long now) {
     // CEST = CET+1 = UTC+2
     // last Sunday of March, at 2:00 AM clocks go forward to 3:00 AM; last Sunday of October, at 3:00 AM clocks go back to 2:00 AM
     configTzTime(timeHelpers::TZ_BELGIUM, "pool.ntp.org");
-    
+
     // The 'ping esp32' exec node in node-red uses the 'NANO_ESP32_MQTT_BRIDGE' value + .local to ping the nano esp32 (mDNS),
     // allowing the nano esp32 not to have a fixed IP¨address (static IP or static DHCP lease not mandatory).
     MDNS.end();
@@ -209,5 +208,5 @@ void WiFiConnection::forceReconnect() {
     // waiting a full WIFI_UP_CHECK_INTERVAL. (Unsigned modular arithmetic makes this
     // correct even right after boot.)
     _wifiState = WiFi_notConnected;
-    _lastWiFiWaitReportedAt = _lastWiFiMaintenanceTime = millis() - WIFI_UP_CHECK_INTERVAL - 1;
+    _lastWiFiMaintenanceTime = millis() - WIFI_UP_CHECK_INTERVAL - 1;
 }

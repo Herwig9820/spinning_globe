@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.14.37516.0
+VisualStudioVersion = 17.14.37531.7
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "spinning_globe_slave", "spinning_globe_slave.vcxproj", "{BBBFA4D6-F23A-DA3C-1D86-6ECE4A468F4E}"
 EndProject
@@ -30,6 +30,6 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
-		SolutionGuid = {4451F634-701C-43FF-9BFA-0A9358EC4D02}
+		SolutionGuid = {386A1DF2-B6A5-46ED-9A42-B0DE06EDD4CE}
 	EndGlobalSection
 EndGlobal
