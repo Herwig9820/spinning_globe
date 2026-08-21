@@ -49,7 +49,7 @@ enum colorTiming :uint8_t { cLedstripVeryFast = 0, cLedstripFast, cLedstripSlow,
 // ========== MQTT topics ==========
 
 static constexpr size_t MQTT_TOPIC_BUF_SIZE = 128;
-static constexpr size_t MQTT_PAYLOAD_BUF_SIZE = 256;
+static constexpr size_t MQTT_PAYLOAD_BUF_SIZE = 320;
 
 // ---------- publish ----------
 constexpr const char* TOPIC_STATUS = "globe/status";                                        // publish spinning globe status and settings
@@ -62,8 +62,10 @@ constexpr const char* TOPIC_PID_SETTINGS = "globe/PIDsettings";
 constexpr const char* TOPIC_VERT_POS_SETPOINT = "globe/vertPosSetpoint";
 constexpr const char* TOPIC_COIL_PHASE_ADJUST = "globe/coilPhaseAdjust";
 
+inline constexpr char TOPIC_IP_ADDRESS[] = "globe/ipAddress"; 
 constexpr const char* TOPIC_WIRE_COMM_QUALITY = "globe/wireCommQuality";
 constexpr const char* TOPIC_WIRE_BOOT_REPORT = "globe/bootReport";
+constexpr const char* TOPIC_WIRE_RECYCLE_REPORT = "globe/recycleReport";
 
 // ---------- subscribed to ----------
 
@@ -86,20 +88,21 @@ constexpr const char* TOPIC_RING_REQUEST = "globe/ring/request";        // node-
 
 // ========== MQTT payloads: JSON payload field keys ==========
 
-// ----------  boot report ----------
-constexpr const char* PL_KEY_HAS_RECORD = "hasBootrecord";
-constexpr const char* PL_KEY_BOOT_NUM = "bootNumber";                   // always: this reboot number (incremented on each reboot)       
+// ----------  boot and recycle report ----------
+constexpr const char* PL_KEY_HAS_RECORD = "hasBootRecord";
+constexpr const char* PL_KEY_BOOT_NUM = "bootNumber";                   // always: boot number when report is printed (incremented on each boot)   //// check
+constexpr const char* PL_KEY_RECYCLE_COUNT = "recycleCount";            // supervisor recycle count within one boot
 constexpr const char* PL_KEY_LAST_RESET_REASON = "lastResetReason";     // always: last reset reason (esp32 reset reason code)
 
-constexpr const char* PL_KEY_DETAILS_THIS_BOOT = "detailsThisBoot";     // this LAST REBOOT was launched by the connectivity supervisor (esp/restart())
+constexpr const char* PL_KEY_DETAILS_THIS_BOOT = "detailsThisBoot";     // this LAST BOOT was launched by the connectivity supervisor (esp/restart())
                                                                         // note that supervisor also creates a boot record when recycling WiFi and MQTT 
-constexpr const char* PL_KEY_CAUSE = "cause";                           // supervisor action: recycle WiFi/MQTT or reboot ?                           
+constexpr const char* PL_KEY_CAUSE = "cause";                           // supervisor action: recycle WiFi/MQTT or restart ?                           
 constexpr const char* PL_KEY_WHEN = "when";                             // when was boot record created ?
 constexpr const char* PL_KEY_UNHEALTHY_TIME = "unhealthyTime";          // time connection was not healthy (seconds)
 constexpr const char* PL_KEY_MQTT_STATE = "MQTTclientState";            // MQTT client state
 constexpr const char* PL_KEY_WIFI_STATE = "WiFiState";                  // WiFi state
 constexpr const char* PL_KEY_RSSI = "rssi";                             // WiFi signal strength (dBm)
-constexpr const char* PL_KEY_AT_BOOT_NUM = "atBootNumber";              // record was written during boot number (resulting in recycle or reboot) 
+constexpr const char* PL_KEY_AT_BOOT_NUM = "atBootNumber";              // boot nulber when record was written (resulting in recycle or restart) 
 
 // ---------- settings ----------
 constexpr const char* PAYLOAD_SECRET_TOKEN = "token";                   // proves 'local network' for sensitive settings

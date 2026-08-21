@@ -30,6 +30,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 */
 
 
+#include <WiFi.h>
 #include "MQTTmessages.h"
 #include "../secrets.h"
 #include "debug.h"
@@ -54,6 +55,7 @@ MQTTmessages::MQTTmessages(SharedContext& sharedContext, Diagnostics* pDiagnosti
     _tlsSocket.setCACert(ROOT_CA);                      // Set the Root CA for the secure client
     _MQTTclient.setCallback(mqttCallback);
     _MQTTclient.setKeepAlive(60);                       // seconds; HiveMQ free tier disconnects after this idle time
+    _MQTTclient.setBufferSize(MQTT_BUFFER_SIZE);
 #else
     _MQTTclient(_socket), _sharedContext(sharedContext), _pDiagnostics(pDiagnostics) {
 
@@ -61,7 +63,7 @@ MQTTmessages::MQTTmessages(SharedContext& sharedContext, Diagnostics* pDiagnosti
 
     _MQTTclient.setCallback(mqttCallback);
     _MQTTclient.setKeepAlive(60);                       // seconds; HiveMQ free tier disconnects after this idle time
-    _MQTTclient.setBufferSize(MQTT_CLIENT_BUF_SIZE);////    dit staat hier nieuw
+    _MQTTclient.setBufferSize(MQTT_BUFFER_SIZE);
 
 #endif
 }
@@ -86,6 +88,73 @@ MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
 
     if (_mqttState == MQTT_connected) {
 
+        // -------------------------------------------------------------------------
+        // upon MQTT connection: print latest boot report ONCE as soon as MQTT is up
+        // -------------------------------------------------------------------------
+        if (_pDiagnostics->_bootReportPending) {                            // set during boot when boot report is cereated from NVM
+            MQTTmsgFromWire msg{};
+            snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_WIRE_BOOT_REPORT);
+            snprintf(msg.payload, sizeof(msg.payload), "%s", _pDiagnostics->_bootReportJson);
+            msg.retain = true;
+            static bool bootPushWarned{ false };
+            bool ok = _sharedContext.queueToMQTT.push(msg);
+            if (ok) {
+                _pDiagnostics->_bootReportPending = false;
+                DEBUG_PRINTLN("   boot report: queued");
+                bootPushWarned = false;
+            }
+            else if (!bootPushWarned) {
+                DEBUG_PRINTLN("   boot report: QUEUE FULL, retrying");
+                bootPushWarned = true;
+            }
+        }
+
+        if (_pDiagnostics->_recycleReportPending) {
+            MQTTmsgFromWire msg{};
+            snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_WIRE_RECYCLE_REPORT);
+            snprintf(msg.payload, sizeof(msg.payload), "%s", _pDiagnostics->_recycleReportJson);
+            msg.retain = false;
+
+            static bool recyclePushWarned{ false };
+            bool ok = _sharedContext.queueToMQTT.push(msg);
+            if (ok) {
+                _pDiagnostics->_recycleReportPending = false;
+                DEBUG_PRINTLN("   recycle report: queued"); 
+                recyclePushWarned = false;
+            }
+            else if (!recyclePushWarned) {
+                DEBUG_PRINTLN("   recycle report: QUEUE FULL, retrying");
+                recyclePushWarned = true;
+            }
+        }
+
+        // ----------------------------------------------------------------
+        // publish own IP: Node-RED uses it for the local-reachability ping
+        // ----------------------------------------------------------------
+        {                                                                   
+            static uint32_t lastPublishedIP{ 0 };
+            static bool ipPushWarned{ false };
+            uint32_t currentIP = (uint32_t)WiFi.localIP();
+            if ((currentIP != 0) && (currentIP != lastPublishedIP)) {
+                MQTTmsgFromWire msg{};
+                snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_IP_ADDRESS);
+                IPAddress ip = WiFi.localIP();
+                snprintf(msg.payload, sizeof(msg.payload), "%u.%u.%u.%u",
+                    (unsigned)ip[0], (unsigned)ip[1], (unsigned)ip[2], (unsigned)ip[3]);
+                msg.retain = true;
+                bool ok = _sharedContext.queueToMQTT.push(msg);
+                if (ok) {
+                    lastPublishedIP = currentIP;
+                    DEBUG_PRINTLNF("   IP address %s: queued", msg.payload);
+                    ipPushWarned = false;
+                }
+                else if (!ipPushWarned) {
+                    DEBUG_PRINTLN("   IP address: QUEUE FULL, retrying");
+                    ipPushWarned = true;
+                }
+            }
+        }
+
         // ---------------------------
         // data available to publish ?
         // ---------------------------
@@ -108,7 +177,6 @@ MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
                         timeBuf, pMsgToMQTT->topic, payloadLen, connected, MQTTstatusStr(_MQTTclient.state()));
                 }
             }
-
 
             _sharedContext.queueToMQTT.pop(*pMsgToMQTT);
         }
@@ -403,18 +471,6 @@ MQTTmessages::ConnectionState MQTTmessages::maintainMQTT(bool WiFiConnected) {
                         snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
                     }
                     DEBUG_PRINTLNF("-- %s : MQTT connected", timeBuf);
-                }
-
-
-                // upon MQTT connectioni: print latest boot report ONCE as soon as MQTT is up
-                // --------------------------------------------------------------------------
-                if (_pDiagnostics->_bootReportPending) {
-                    _pDiagnostics->_bootReportPending = false;
-                    MQTTmsgFromWire msg{};
-                    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_WIRE_BOOT_REPORT);
-                    snprintf(msg.payload, sizeof(msg.payload), "%s", _pDiagnostics->_bootReportJson);
-                    msg.retain = true;
-                    _sharedContext.queueToMQTT.push(msg);
                 }
             }
 

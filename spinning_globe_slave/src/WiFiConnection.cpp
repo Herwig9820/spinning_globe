@@ -163,7 +163,7 @@ void WiFiConnection::onWiFiConnected(unsigned long now) {
     // last Sunday of March, at 2:00 AM clocks go forward to 3:00 AM; last Sunday of October, at 3:00 AM clocks go back to 2:00 AM
     configTzTime(timeHelpers::TZ_BELGIUM, "pool.ntp.org");
 
-    // The 'ping esp32' exec node in node-red uses the 'NANO_ESP32_MQTT_BRIDGE' value + .local to ping the nano esp32 (mDNS),
+    // The 'ping esp32' exec node in node-red uses the 'ping -n 1 -w 1000 spinning-globe-mqtt-bridge.local' value + .local to ping the nano esp32 (mDNS),
     // allowing the nano esp32 not to have a fixed IP¨address (static IP or static DHCP lease not mandatory).
     MDNS.end();
     bool mDNSsuccess = MDNS.begin(NANO_ESP32_MQTT_BRIDGE);

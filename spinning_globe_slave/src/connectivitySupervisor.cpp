@@ -12,15 +12,15 @@ ConnectivitySupervisor::ConnectivitySupervisor(MQTTmessages& mqtt, WiFiConnectio
 }
 
 // ============================================================================
-// prepare snapshot BEFORE reboot
+// prepare snapshot with connection settings
 // ============================================================================
-Diagnostics::Snapshot ConnectivitySupervisor::snapshot(Diagnostics::SupervisorAction actionTrigger, uint32_t unhealthyForMs) {
+Diagnostics::Snapshot ConnectivitySupervisor::snapshot(Diagnostics::SupervisorAction supervisorAction, uint32_t unhealthyForMs) {
     return Diagnostics::Snapshot{
         unhealthyForMs,
         _mqtt.clientState(),        // sampled BEFORE any disconnect below -> reflects the fault
         (uint8_t)WiFi.status(),
         (int8_t)WiFi.RSSI(),
-        actionTrigger
+        supervisorAction            // supervisor recycle or restart
     };
 }
 
@@ -44,14 +44,14 @@ void ConnectivitySupervisor::supervise() {
 
     // unhealthy connection: requires a complete restart ?
     // ===================================================
-    uint32_t unhealthyFor = now - _lastStableMs;
-    if (unhealthyFor >= REBOOT_AFTER_MS) {
-        _diag.record(snapshot(Diagnostics::SupervisorAction::Reboot, unhealthyFor));
+    uint32_t unhealthyFor = now - _lastStableMs;                    
+    if (unhealthyFor >= RESTART_AFTER_MS) {
+        _diag.record(snapshot(Diagnostics::SupervisorAction::Restart, unhealthyFor));
         if (DEBUG) {
             char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
                 snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
             }
-            DEBUG_PRINTLNF("\r\n-- %s : SUPERVISOR reboot: unhealthy %lus, clientState=%d, wifi=%u, rssi=%d",
+            DEBUG_PRINTLNF("\r\n-- %s : SUPERVISOR restart: unhealthy %lus, clientState=%d, wifi=%u, rssi=%d",
                 timeBuf, (unsigned long)(unhealthyFor / 1000),
                 _mqtt.clientState(), (unsigned)WiFi.status(), (int)WiFi.RSSI());
             delay(50);
@@ -64,7 +64,7 @@ void ConnectivitySupervisor::supervise() {
     // ================================================================
     if (unhealthyFor >= RECYCLE_AFTER_MS && now - _lastRecycleMs >= RECYCLE_COOLDOWN_MS) {
         _lastRecycleMs = now;
-        _diag.record(snapshot(Diagnostics::SupervisorAction::Recycle, unhealthyFor));
+        _diag.recordAndReportRecycle(snapshot(Diagnostics::SupervisorAction::Recycle, unhealthyFor));
         if (DEBUG) {
             char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
                 snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);

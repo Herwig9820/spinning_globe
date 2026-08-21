@@ -10,7 +10,7 @@ class WiFiConnection;        // fwd: only a reference is stored
 class ConnectivitySupervisor {
     static constexpr uint32_t STABLE_DWELL_MS = 30UL * 1000;
     static constexpr uint32_t RECYCLE_AFTER_MS = 60UL * 1000;
-    static constexpr uint32_t REBOOT_AFTER_MS = 5UL * 60 * 1000;
+    static constexpr uint32_t RESTART_AFTER_MS = 5UL * 60 * 1000;
     static constexpr uint32_t RECYCLE_COOLDOWN_MS = 45UL * 1000;
 
     MQTTmessages& _mqtt;

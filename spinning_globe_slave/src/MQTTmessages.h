@@ -81,7 +81,9 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
 )EOF";
 #endif
 
-    static constexpr size_t MQTT_CLIENT_BUF_SIZE = 256;////was 256, nu testing met 2048         // passed to _MQTTclient.setBufferSize();
+    // PubSubClient packet: fixed header + remaining-length + topic length field + topic + payload
+    static constexpr size_t MQTT_BUFFER_SIZE = MQTT_TOPIC_BUF_SIZE + MQTT_PAYLOAD_BUF_SIZE + 16;   // 464, headroom rounded up
+
 
     static constexpr uint32_t MQTT_UP_CHECK_INTERVAL = 2000;
     static constexpr uint32_t MQTT_PUBLISH_TIMEOUT = 5UL * 60 * 1000; // 5 min

@@ -61,7 +61,7 @@ const IPAddress DNSaddress(195, 130, 130, 5);
 
 // The 'ping esp32' exec node in node-red uses the 'NANO_ESP32_MQTT_BRIDGE' value + .local to ping the nano esp32 (mDNS),
 // allowing the nano esp32 not to have a fixed IP¨address (static IP or static DHCP lease not mandatory).
-static constexpr char NANO_ESP32_MQTT_BRIDGE[] = "spinning_globe_mqtt_bridge";
+static constexpr char NANO_ESP32_MQTT_BRIDGE[] = "spinning-globe-mqtt-bridge";
 
 
 class WiFiConnection {
