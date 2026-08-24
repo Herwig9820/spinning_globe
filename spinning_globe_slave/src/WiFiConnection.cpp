@@ -30,9 +30,14 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 */
 
 
-#include <time.h>
 #include "WiFiConnection.h"
+
 #include "time_helpers.h"
+
+#include <WiFi.h>
+#include <WiFiMulti.h>
+#include <ESPmDNS.h>
+#include <time.h>
 
 // ============================================================================
 // WiFi MAINTENANCE: state machine (call regularly from main loop() )

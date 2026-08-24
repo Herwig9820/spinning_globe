@@ -1,8 +1,10 @@
 #include "ConnectivitySupervisor.h"
+
 #include "MQTTmessages.h"
 #include "WiFiConnection.h"
-#include <WiFi.h>
 #include "debug.h"
+
+#include <WiFi.h>
 
 // ============================================================================
 // constructor

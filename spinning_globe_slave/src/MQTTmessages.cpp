@@ -47,24 +47,19 @@ MQTTmessages* MQTTmessages::_instance = nullptr;
 // ============================================================================
 MQTTmessages::MQTTmessages(SharedContext& sharedContext, Diagnostics* pDiagnostics) :
 
-#if MQTT_BROKER_HIVEMQ 
-    _MQTTclient(_tlsSocket), _sharedContext(sharedContext), _pDiagnostics(pDiagnostics) {
-
+#if MQTT_BROKER_HIVEMQ
+    _pDiagnostics(pDiagnostics), _sharedContext(sharedContext), _MQTTclient(_tlsSocket) {
     _instance = this;
-
     _tlsSocket.setCACert(ROOT_CA);                      // Set the Root CA for the secure client
     _MQTTclient.setCallback(mqttCallback);
     _MQTTclient.setKeepAlive(60);                       // seconds; HiveMQ free tier disconnects after this idle time
     _MQTTclient.setBufferSize(MQTT_BUFFER_SIZE);
 #else
-    _MQTTclient(_socket), _sharedContext(sharedContext), _pDiagnostics(pDiagnostics) {
-
+    _pDiagnostics(pDiagnostics), _sharedContext(sharedContext), _MQTTclient(_socket) {
     _instance = this;
-
     _MQTTclient.setCallback(mqttCallback);
     _MQTTclient.setKeepAlive(60);                       // seconds; HiveMQ free tier disconnects after this idle time
     _MQTTclient.setBufferSize(MQTT_BUFFER_SIZE);
-
 #endif
 }
 

@@ -34,8 +34,9 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #define FG_SLAVE_CONTEXT_h
 
 #include "shared/wire_protocol.h"
-#include <stddef.h>
+
 #include <pins_arduino.h>
+#include <stddef.h>
 
 
 enum rotStatus :uint8_t {
@@ -52,91 +53,91 @@ static constexpr size_t MQTT_TOPIC_BUF_SIZE = 128;
 static constexpr size_t MQTT_PAYLOAD_BUF_SIZE = 320;
 
 // ---------- publish ----------
-constexpr const char* TOPIC_STATUS = "globe/status";                                        // publish spinning globe status and settings
-constexpr const char* TOPIC_GREENWICH = "globe/greenwich";
-constexpr const char* TOPIC_TELEMETRY = "globe/telemetry";
-constexpr const char* TOPIC_TELEMETRY_EXTRA = "globe/telemetryExtra";
+inline constexpr char TOPIC_STATUS[] = "globe/status";                                        // publish spinning globe status and settings
+inline constexpr char TOPIC_GREENWICH[] = "globe/greenwich";
+inline constexpr char TOPIC_TELEMETRY[] = "globe/telemetry";
+inline constexpr char TOPIC_TELEMETRY_EXTRA[] = "globe/telemetryExtra";
 
-constexpr const char* TOPIC_GLOBE_SETTINGS = "globe/settings";
-constexpr const char* TOPIC_PID_SETTINGS = "globe/PIDsettings";
-constexpr const char* TOPIC_VERT_POS_SETPOINT = "globe/vertPosSetpoint";
-constexpr const char* TOPIC_COIL_PHASE_ADJUST = "globe/coilPhaseAdjust";
+inline constexpr char TOPIC_GLOBE_SETTINGS[] = "globe/settings";
+inline constexpr char TOPIC_PID_SETTINGS[] = "globe/PIDsettings";
+inline constexpr char TOPIC_VERT_POS_SETPOINT[] = "globe/vertPosSetpoint";
+inline constexpr char TOPIC_COIL_PHASE_ADJUST[] = "globe/coilPhaseAdjust";
 
 inline constexpr char TOPIC_IP_ADDRESS[] = "globe/ipAddress"; 
-constexpr const char* TOPIC_WIRE_COMM_QUALITY = "globe/wireCommQuality";
-constexpr const char* TOPIC_WIRE_BOOT_REPORT = "globe/bootReport";
-constexpr const char* TOPIC_WIRE_RECYCLE_REPORT = "globe/recycleReport";
+inline constexpr char TOPIC_WIRE_COMM_QUALITY[] = "globe/wireCommQuality";
+inline constexpr char TOPIC_WIRE_BOOT_REPORT[] = "globe/bootReport";
+inline constexpr char TOPIC_WIRE_RECYCLE_REPORT[] = "globe/recycleReport";
 
 // ---------- subscribed to ----------
 
 // node-red publishes settings
-constexpr const char* TOPIC_GLOBE_SETTINGS_SET = "globe/settings/set";                      // spinning globe settings published by node-red or other dashboard
-constexpr const char* TOPIC_PID_SETTINGS_SET = "globe/PIDsettings/set";
-constexpr const char* TOPIC_VERT_POS_SETPOINT_SET = "globe/vertPosSetpoint/set";
-constexpr const char* TOPIC_COIL_PHASE_ADJUST_SET = "globe/coilPhaseAdjust/set";
-constexpr const char* TOPIC_HEARTBEAT_SET = "globe/heartbeat/set";
+inline constexpr char TOPIC_GLOBE_SETTINGS_SET[] = "globe/settings/set";                      // spinning globe settings published by node-red or other dashboard
+inline constexpr char TOPIC_PID_SETTINGS_SET[] = "globe/PIDsettings/set";
+inline constexpr char TOPIC_VERT_POS_SETPOINT_SET[] = "globe/vertPosSetpoint/set";
+inline constexpr char TOPIC_COIL_PHASE_ADJUST_SET[] = "globe/coilPhaseAdjust/set";
+inline constexpr char TOPIC_HEARTBEAT_SET[] = "globe/heartbeat/set";
 
 // node-red requests settings
-constexpr const char* TOPIC_GLOBE_SETTINGS_REQUEST = "globe/settings/request";              // node-red (or other dashboard) request to publish spinning globe settings
-constexpr const char* TOPIC_PID_SETTINGS_REQUEST = "globe/PIDsettings/request";
-constexpr const char* TOPIC_VERT_POS_SETPOINT_REQUEST = "globe/vertPosSetpoint/request";
-constexpr const char* TOPIC_COIL_PHASE_ADJUST_REQUEST = "globe/coilPhaseAdjust/request";
+inline constexpr char TOPIC_GLOBE_SETTINGS_REQUEST[] = "globe/settings/request";              // node-red (or other dashboard) request to publish spinning globe settings
+inline constexpr char TOPIC_PID_SETTINGS_REQUEST[] = "globe/PIDsettings/request";
+inline constexpr char TOPIC_VERT_POS_SETPOINT_REQUEST[] = "globe/vertPosSetpoint/request";
+inline constexpr char TOPIC_COIL_PHASE_ADJUST_REQUEST[] = "globe/coilPhaseAdjust/request";
 
 // node-red requests a ring / alarm start or stop
-constexpr const char* TOPIC_RING_REQUEST = "globe/ring/request";        // node-red (or other dashboard) request for 'visual ring' action (ring or alarm)
+inline constexpr char TOPIC_RING_REQUEST[] = "globe/ring/request";        // node-red (or other dashboard) request for 'visual ring' action (ring or alarm)
 
 
 // ========== MQTT payloads: JSON payload field keys ==========
 
 // ----------  boot and recycle report ----------
-constexpr const char* PL_KEY_HAS_RECORD = "hasBootRecord";
-constexpr const char* PL_KEY_BOOT_NUM = "bootNumber";                   // always: boot number when report is printed (incremented on each boot)   //// check
-constexpr const char* PL_KEY_RECYCLE_COUNT = "recycleCount";            // supervisor recycle count within one boot
-constexpr const char* PL_KEY_LAST_RESET_REASON = "lastResetReason";     // always: last reset reason (esp32 reset reason code)
+inline constexpr char PL_KEY_HAS_RECORD[] = "hasBootRecord";
+inline constexpr char PL_KEY_BOOT_NUM[] = "bootNumber";                   // always: boot number when report is printed (incremented on each boot)   //// check
+inline constexpr char PL_KEY_RECYCLE_COUNT[] = "recycleCount";            // supervisor recycle count within one boot
+inline constexpr char PL_KEY_LAST_RESET_REASON[] = "lastResetReason";     // always: last reset reason (esp32 reset reason code)
 
-constexpr const char* PL_KEY_DETAILS_THIS_BOOT = "detailsThisBoot";     // this LAST BOOT was launched by the connectivity supervisor (esp/restart())
+inline constexpr char PL_KEY_DETAILS_THIS_BOOT[] = "detailsThisBoot";     // this LAST BOOT was launched by the connectivity supervisor (esp/restart())
                                                                         // note that supervisor also creates a boot record when recycling WiFi and MQTT 
-constexpr const char* PL_KEY_CAUSE = "cause";                           // supervisor action: recycle WiFi/MQTT or restart ?                           
-constexpr const char* PL_KEY_WHEN = "when";                             // when was boot record created ?
-constexpr const char* PL_KEY_UNHEALTHY_TIME = "unhealthyTime";          // time connection was not healthy (seconds)
-constexpr const char* PL_KEY_MQTT_STATE = "MQTTclientState";            // MQTT client state
-constexpr const char* PL_KEY_WIFI_STATE = "WiFiState";                  // WiFi state
-constexpr const char* PL_KEY_RSSI = "rssi";                             // WiFi signal strength (dBm)
-constexpr const char* PL_KEY_AT_BOOT_NUM = "atBootNumber";              // boot nulber when record was written (resulting in recycle or restart) 
+inline constexpr char PL_KEY_CAUSE[] = "cause";                           // supervisor action: recycle WiFi/MQTT or restart ?                           
+inline constexpr char PL_KEY_WHEN[] = "when";                             // when was boot record created ?
+inline constexpr char PL_KEY_UNHEALTHY_TIME[] = "unhealthyTime";          // time connection was not healthy (seconds)
+inline constexpr char PL_KEY_MQTT_STATE[] = "MQTTclientState";            // MQTT client state
+inline constexpr char PL_KEY_WIFI_STATE[] = "WiFiState";                  // WiFi state
+inline constexpr char PL_KEY_RSSI[] = "rssi";                             // WiFi signal strength (dBm)
+inline constexpr char PL_KEY_AT_BOOT_NUM[] = "atBootNumber";              // boot nulber when record was written (resulting in recycle or restart) 
 
 // ---------- settings ----------
-constexpr const char* PAYLOAD_SECRET_TOKEN = "token";                   // proves 'local network' for sensitive settings
+inline constexpr char PAYLOAD_SECRET_TOKEN[] = "token";                   // proves 'local network' for sensitive settings
 
-constexpr const char* PL_KEY_SET_ROT_TIME = "setRotTime";
-constexpr const char* PL_KEY_SET_LED_EFFECT = "setLedEffect";
-constexpr const char* PL_KEY_SET_LED_EFFECT_SPEED = "setLedEffectSpeed";
-constexpr const char* PL_KEY_SET_GAIN_ADJUST = "setGainAdjust";
-constexpr const char* PL_KEY_SET_DIFF_TIME_ADJUST = "setDifTimeAdjust";
-constexpr const char* PL_KEY_SET_INTEGR_TIME_ADJUST = "setIntTimeAdjust";
-constexpr const char* PL_KEY_SET_VERT_POS_SETPOINT = "setVertPosSetpoint";
-constexpr const char* PL_KEY_SET_COIL_PHASE_ADJUST = "setCoilPhaseAdjust";
+inline constexpr char PL_KEY_SET_ROT_TIME[] = "setRotTime";
+inline constexpr char PL_KEY_SET_LED_EFFECT[] = "setLedEffect";
+inline constexpr char PL_KEY_SET_LED_EFFECT_SPEED[] = "setLedEffectSpeed";
+inline constexpr char PL_KEY_SET_GAIN_ADJUST[] = "setGainAdjust";
+inline constexpr char PL_KEY_SET_DIFF_TIME_ADJUST[] = "setDifTimeAdjust";
+inline constexpr char PL_KEY_SET_INTEGR_TIME_ADJUST[] = "setIntTimeAdjust";
+inline constexpr char PL_KEY_SET_VERT_POS_SETPOINT[] = "setVertPosSetpoint";
+inline constexpr char PL_KEY_SET_COIL_PHASE_ADJUST[] = "setCoilPhaseAdjust";
 
 // ---------- actual values, measurements ----------
-constexpr const char* PL_KEY_STATUS = "s";                              // globe (error) status (frequent messages: keep length short)
-constexpr const char* PL_KEY_FLAGS = "f";                               // globe state flags  (frequent messages: keep length short)
-constexpr const char* PL_KEY_ACT_TIME = "actRotTime";
-constexpr const char* PL_KEY_GLOBE_SLIP_MS = "globeSlip_ms";
-constexpr const char* PL_KEY_GLOBE_SLIP_DEGREES = "globeSlip_degrees";
-constexpr const char* PL_KEY_HEATSINK_TEMP = "heatsinkTemp";
-constexpr const char* PL_KEY_MAGNET_DUTY_CYCLE = "magnetDutyCycle";
-constexpr const char* PL_KEY_ISR_DURATION = "ISRduration";
-constexpr const char* PL_KEY_PROC_LOAD = "load";
-constexpr const char* PL_KEY_VERT_POS_ERROR = "vertPosError";
-constexpr const char* PL_KEY_TTT_INTEGR_TERM = "TTTintegrTerm";
-constexpr const char* PL_KEY_SECONDS_FLOATING = "secondsFloating";
-constexpr const char* PL_KEY_EVENTS_MISSED = "eventsMissed";
-constexpr const char* PL_KEY_MAX_EVENTS_PENDING = "maxEventsPending";
-constexpr const char* PL_KEY_MAX_EVENT_QUEUE_BYTES_USED = "maxEventQueueBytesUsed";
+inline constexpr char PL_KEY_STATUS[] = "s";                              // globe (error) status (frequent messages: keep length short)
+inline constexpr char PL_KEY_FLAGS[] = "f";                               // globe state flags  (frequent messages: keep length short)
+inline constexpr char PL_KEY_ACT_TIME[] = "actRotTime";
+inline constexpr char PL_KEY_GLOBE_SLIP_MS[] = "globeSlip_ms";
+inline constexpr char PL_KEY_GLOBE_SLIP_DEGREES[] = "globeSlip_degrees";
+inline constexpr char PL_KEY_HEATSINK_TEMP[] = "heatsinkTemp";
+inline constexpr char PL_KEY_MAGNET_DUTY_CYCLE[] = "magnetDutyCycle";
+inline constexpr char PL_KEY_ISR_DURATION[] = "ISRduration";
+inline constexpr char PL_KEY_PROC_LOAD[] = "load";
+inline constexpr char PL_KEY_VERT_POS_ERROR[] = "vertPosError";
+inline constexpr char PL_KEY_TTT_INTEGR_TERM[] = "TTTintegrTerm";
+inline constexpr char PL_KEY_SECONDS_FLOATING[] = "secondsFloating";
+inline constexpr char PL_KEY_EVENTS_MISSED[] = "eventsMissed";
+inline constexpr char PL_KEY_MAX_EVENTS_PENDING[] = "maxEventsPending";
+inline constexpr char PL_KEY_MAX_EVENT_QUEUE_BYTES_USED[] = "maxEventQueueBytesUsed";
 
 // ----------  rings and alarms ----------
-constexpr const char* PL_KEY_START_RING = "start ring";
-constexpr const char* PL_KEY_STOP_RING = "stop ring";
-constexpr const char* PL_KEY_START_ALARM = "start alarm";
+inline constexpr char PL_KEY_START_RING[] = "start ring";
+inline constexpr char PL_KEY_STOP_RING[] = "stop ring";
+inline constexpr char PL_KEY_START_ALARM[] = "start alarm";
 
 
 struct I2C_wireSlaveCommStats {

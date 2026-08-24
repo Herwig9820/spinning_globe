@@ -34,6 +34,9 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #define FG_WIFI_CONNECTION_h
 
 #include "../secrets.h"
+#include "bridge_context.h"
+#include "debug.h"
+
 #include <WiFi.h>
 #include <WiFiMulti.h>
 #include <ESPmDNS.h>
@@ -45,9 +48,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #endif
 
 #include <PubSubClient.h>
-#include <esp_sntp.h> // needed for sntp_get_sync_status()
-#include "bridge_context.h"
-#include "debug.h"
+#include <esp_sntp.h>                               // needed for sntp_get_sync_status()
 
 /*
 // Note that next 4 definitions will only be used if using a static IP address.

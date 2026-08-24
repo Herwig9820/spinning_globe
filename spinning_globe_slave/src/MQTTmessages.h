@@ -33,12 +33,12 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #ifndef FG_MQTT_MESSAGES_h
 #define FG_MQTT_MESSAGES_h
 
+#include "../secrets.h"
+#include "bridge_context.h"
+
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
-
 #include <PubSubClient.h>
-#include "bridge_context.h"
-#include "../secrets.h"
 
 class Diagnostics;              // forward declaration
 
@@ -98,7 +98,7 @@ public:
     };
 
     // PubSubClient library status codes (see PubSub.h)
-    static const char* MQTTstatusStr(uint8_t a) {
+    static const char* MQTTstatusStr(int a) {
         switch (a) {
         case MQTT_CONNECTION_TIMEOUT: return "-4 connection timeout";   // error < 0: local or transport
         case MQTT_CONNECTION_LOST: return "-3 connection lost";
@@ -155,7 +155,7 @@ public:
     void forceDisconnect();
 
     // get flag and clear
-    bool inline newMQTTmessage() { bool flag = _MQTTnewMessageFlag; _MQTTnewMessageFlag = false; return flag; }
+    bool newMQTTmessage() { bool flag = _MQTTnewMessageFlag; _MQTTnewMessageFlag = false; return flag; }
 
     bool convertMQTTtoGlobeSettings(MQTTmsgToWire* pMsgToWire);
     bool convertMQTTtoPIDsettings(MQTTmsgToWire* pMsgToWire);

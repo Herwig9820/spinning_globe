@@ -33,8 +33,8 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #ifndef FG_SLAVE_MESSAGES_h
 #define FG_SLAVE_MESSAGES_h
 
-#include "bridge_context.h"
 #include "wireSlave_transport.h"
+#include "bridge_context.h"
 
 
 // MASTER send & receive stats, received as message. Sole purpose: receive wire stats from master 
@@ -69,7 +69,6 @@ class WireSlaveMessages {
     void convertVertPosSetpointToMQTT(I2C_m_vertPosSetpoint* p);
     void convertCoilPhaseAdjustmentToMQTT(I2C_m_coilPhaseAdjust* p);
 
-    void prepareBootReportForMQTT();
     void prepareWirecommStatsForMQTT();
 
     void replyAndFlagSlaveDataAvailable(uint8_t msgSequence);

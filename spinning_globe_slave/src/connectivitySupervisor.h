@@ -1,8 +1,9 @@
 #ifndef FG_CONNECTIVITY_SUPERVISOR_h
 #define FG_CONNECTIVITY_SUPERVISOR_h
 
-#include <Arduino.h>
 #include "Diagnostics.h"     // needed: Snapshot appears in a member signature
+
+#include <Arduino.h>
 
 class MQTTmessages;          // fwd: only a reference is stored
 class WiFiConnection;        // fwd: only a reference is stored

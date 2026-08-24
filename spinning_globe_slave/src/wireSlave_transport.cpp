@@ -30,8 +30,13 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 */
 
 
-#include <Wire.h>
 #include "wireSlave_transport.h"
+
+#include <Wire.h>
+
+// SINGLE global spinlock used by both ISR and main code
+static portMUX_TYPE wireMux = portMUX_INITIALIZER_UNLOCKED;
+
 
 WireSlave* WireSlave::instance = nullptr;
 

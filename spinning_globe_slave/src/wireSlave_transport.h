@@ -80,18 +80,16 @@ Polling does not advance protocol state
 #ifndef FG_SLAVE_TRANSPORT_h
 #define FG_SLAVE_TRANSPORT_h
 
-#include <arduino.h>
 #include "bridge_context.h"
 #include "shared/wire_protocol.h"
+
+#include <arduino.h>
 
 // Full memory fence for ESP32 / GCC
 #define MEMORY_BARRIER() __sync_synchronize()
 
 #define RELEASE_BARRIER() MEMORY_BARRIER()
 #define ACQUIRE_BARRIER() MEMORY_BARRIER()
-
-// SINGLE global spinlock used by both ISR and main code
-static portMUX_TYPE wireMux = portMUX_INITIALIZER_UNLOCKED;
 
 
 class  WireSlave {

@@ -1,15 +1,17 @@
 #ifndef FG_DIAGNOSTICS_h
 #define FG_DIAGNOSTICS_h
 
+#include "debug.h"
+#include "time_helpers.h"
+#include "json_helpers.h"
+#include "bridge_context.h"
+#include "WiFiConnection.h"
+#include "MQTTmessages.h"
+
 #include <Arduino.h>
 #include <esp_system.h>
 #include <Preferences.h>
-#include "debug.h"
-#include "time_helpers.h"
-#include "WiFiConnection.h"
-#include "MQTTmessages.h"
-#include "bridge_context.h"
-#include "json_helpers.h"
+
 
 inline const char* resetReasonStr(esp_reset_reason_t r) {
     switch (r) {
