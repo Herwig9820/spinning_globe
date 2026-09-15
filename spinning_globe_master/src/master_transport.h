@@ -109,8 +109,8 @@ incoming wire data in method 'i2cReadMessage()'.
 ===============================================================================
 */
 
-#ifndef FG_MASTER_TRANSPORT.h
-#define FG_MASTER_TRANSPORT.h
+#ifndef FG_MASTER_TRANSPORT_h
+#define FG_MASTER_TRANSPORT_h
 
 #include "arduino.h"
 #include <util/atomic.h>                                            // atomic operations

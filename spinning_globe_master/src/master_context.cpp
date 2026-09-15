@@ -40,6 +40,22 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 #include "master_context.h"
 #include "shared/wire_hw_config.h"
 
+
+// values must be divisible by 12 (steps), 0 means OFF
+const uint16_t rotationTimes[9] PROGMEM =
+{ 0, 900, 1500, 3000, 4500, 6000, 7500, 9000, 12000 };
+
+#if highAnalogGain
+const uint16_t hallMilliVolts[5] PROGMEM = { 1500, 1800, 2100, 2400, 2700 };
+#else
+const uint16_t hallMilliVolts[5] PROGMEM = { 1000, 1200, 1400, 1600, 1800 };
+#endif
+
+const uint8_t globeMetrics_listLengths[17] PROGMEM =
+{ sizeof(rotationTimes) / sizeof(rotationTimes[0]), 0, 0, 0, 0, 0, 0,
+  sizeof(hallMilliVolts) / sizeof(hallMilliVolts[0]), 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+
 /*
 ============================================================================
 Class: GlobeEvents

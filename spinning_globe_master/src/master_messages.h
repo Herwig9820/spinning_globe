@@ -57,11 +57,11 @@ class MessageHandling {
 
     SmoothedMeasurements& _smoothedMeasurements;
     PIDsettings& _pidSettings;
+    int* _globeMetrics;
     LedStripSettings& _ledStripSettings;
     EventData& _globeEventSnapshot;
     VisualRing& _visualRing;
 
-    int* _globeMetrics;
 
     WireMaster _wireMaster;
 
@@ -75,7 +75,7 @@ public:
 
     ~MessageHandling();
 
-    uint8_t transmit();
+    uint8_t sendAndReceiveMessage();
     void enqueueI2CmessageToSlave(MsgType& msgTypeOut);
     bool dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action& nextAction, uint32_t& dashboardIsAliveAt);
 };

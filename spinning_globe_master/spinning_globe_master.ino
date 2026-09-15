@@ -39,7 +39,7 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 */
 
 
-#define WITH_WIRE_COMM 1                                    // select the operating mode: with or without the Wire extension (see above)
+#define WITH_WIRE_COMM 1   //// move naar context.h                                     // select the operating mode: with or without the Wire extension (see above)
 
 #include <LiquidCrystal.h>                                  // LCD
 #include <util/atomic.h>                                    // atomic operations
@@ -196,7 +196,7 @@ constexpr char str_stepResponseEnd[] PROGMEM = "== (Step) response end";
 constexpr char str_eventsMissed[] PROGMEM = "event(s) missed !";
 constexpr char str_programMode[] PROGMEM = "PROGRAM MODE";
 
-constexpr char str_fmtTime[] PROGMEM = "%ldd %02ld:%02ld:%02ld %03ld";
+constexpr char str_fmtTime[] PROGMEM = "%lud %02lu:%02lu:%02lu %03lu";
 constexpr char str_fmt3unsignedInteger[] PROGMEM = "%u;%u;%u";
 constexpr char str_fmtDayHour[] PROGMEM = "%3ldd%2ldh";
 constexpr char str_fmtHourMinute[] PROGMEM = "%3ldh%2ldm";
@@ -276,7 +276,7 @@ constexpr float presetGain{ 0.70 * 10. / analogGain };                          
 constexpr float presetIntTimeCst{ 10.0 };                                           // PID: integrator  time constant (seconds) 
 constexpr float presetDifTimeCst{ 0.023 };                                          // PID: differentiator time constant (seconds) 
 
-constexpr long initialTTTintTerm{ (800 * analogGain) / 10 };                        // PID: initial value integrator term (for easier globe handling) --> depends on gain !
+constexpr long initialTTTintTerm{ (800 * (long)analogGain) / 10 };                        // PID: initial value integrator term (for easier globe handling) --> depends on gain !
 #else
 constexpr float analogGain{ 10. };                                                  // 10. is the analog gain on the first board version
 constexpr float presetGain{ 0.70 };                                                 // PID: gain (total gain: gain x 1023 ADC steps / 5000 millivolt x analog gain)
@@ -462,10 +462,10 @@ void getISRevent();                                             // copy one ISR 
 void getCommand();                                              // parse one user command - exit if no more characters available or command is complete 
 #if WITH_WIRE_COMM
 void handleActions(Action);
-#else
-enum MsgType :uint8_t { dummyValue };
-#endif
 MsgType processEvent();                                         // process one event, if available
+#else
+void processEvent();
+#endif
 void processCommand();                                          // process one user command, if available
 void checkSwitches(bool forceSwitchCheck = false);              // if SW3 to SW0 to be interpreted as switches only (instead of buttons
 void writeStatus();                                             // print on event or on command
@@ -566,7 +566,7 @@ void setup()
 
         // read rotation time from eeprom and set
         eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_rotTime);              // restore globe rotation time from eeprom
-        cnt = globeMetrics_listLengths[attributeIndex_rotTimes];                        // No of defined rotation times 
+        cnt = pgm_read_byte(&globeMetrics_listLengths[attributeIndex_rotTimes]);                        // No of defined rotation times 
         eepromValue = ((eepromValue < 0) || (eepromValue >= cnt)) ? 0 : eepromValue;
         globeMetrics[attributeIndex_rotTimes] = eepromValue;
         setRotationTime(eepromValue);                                                   // set rotation time and store in eeprom
@@ -574,10 +574,10 @@ void setup()
 
         // read globe vertical position setpoint from eeprom 
         eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_vertSetPoint);
-        cnt = globeMetrics_listLengths[attributeIndex_hallmVoltRefs];                   // No of defined hall setpoints in millivolt
+        cnt = pgm_read_byte(&globeMetrics_listLengths[attributeIndex_hallmVoltRefs]);                   // No of defined hall setpoints in millivolt
         eepromValue = ((eepromValue < 0) || (eepromValue >= cnt)) ? 0 : eepromValue;
         globeMetrics[attributeIndex_hallmVoltRefs] = eepromValue;
-        long hallmVoltRef = hallMilliVolts[eepromValue];                                // globe vertical position ref in mVolt (after analog amplification)
+        long hallmVoltRef = (long)(pgm_read_word(&hallMilliVolts[eepromValue]));        // globe vertical position ref in mVolt (after analog amplification)
         targetHallRef_ADCsteps = ((float)(ADCsteps * hallmVoltRef)) / ADCvolt;          // globe vertical position ref in ADC steps
         hallRef_ADCsteps = targetHallRef_ADCsteps;
 
@@ -665,7 +665,7 @@ void setup()
 
 
 #if WITH_WIRE_COMM
-    Serial.println(F("Control over I2C enabled. Hardware buttons, LCD and USB input disabled.\r\nUse on-board switches to change settings locally.\r\n"));
+    Serial.println(F("Control over I2C enabled. Hardware buttons, USB input and LCD disabled.\r\nUse on-board switches to change settings locally.\r\n"));
 #else
     Serial.println(F("Local mode. Control over I2C disabled."));
     Serial.println(strcpy_P(longText, str_help1));
@@ -732,7 +732,7 @@ void loop()
     }
 
     messageHandling.enqueueI2CmessageToSlave(nextMsgTypeOut);           // if outgoing i2c message available, enqueue
-    messageHandling.transmit();                                         // SEND and RECEIVE (returns 'no error' or master or slave message error number)
+    messageHandling.sendAndReceiveMessage();                            // SEND and RECEIVE (returns 'no error' or master or slave message error number)
     messageHandling.dequeueI2CmessageFromSlave(slaveRequestNextMsgTypeOut, slaveRequestNextAction, dashboardIsAliveAt);   // if incoming i2c message available, dequeue
     handleActions(slaveRequestNextAction);
 
@@ -802,72 +802,65 @@ void getISRevent() {
     globeEvents.takeSnapshot(&globeEventSnapshot);                          // current event status (active event data & statistics)
     ISRevent = globeEventSnapshot.activeEventType;                          // event type to process now (oldest), if any
 
-    if (ISRevent == eNoEvent) {                                             // do nothing 
-    }
-    else if (ISRevent == eStatusChange) {                                   // status change event ? copy event message (needed later)
-        statusData = *(StatusData*)(globeEventSnapshot.activeMsgPtr);
-    }
-    else if (ISRevent == eGreenwich) {                                      // Greenwich position event ? copy event message (needed later)
-        greenwichData = *(GreenwichData*)(globeEventSnapshot.activeMsgPtr);
-    }
-    else if (ISRevent == eSecond) {                                         // second tick event ? copy event message (needed later)
-        secondData = *(SecondData*)(globeEventSnapshot.activeMsgPtr);
-    }
-    else if (ISRevent == eFastRateData) {                                   // 'fast rate data logging' event ? set pointer to message
-        fastRateDataPtr = (FastRateData*)(globeEventSnapshot.activeMsgPtr);
-    }
-    else if (ISRevent == eLedstripData) {                                   // led strip event ? set pointer to message
-        ledstripDataPtr = (LedstripData*)(globeEventSnapshot.activeMsgPtr);
-    }
-    else if (ISRevent == eStepResponseData) {                               // step response event ? set pointer to message
-        stepResponseDataPtr = (StepResponseData*)(globeEventSnapshot.activeMsgPtr);
-    }
-    else if ((ISRevent == eBlink) || (ISRevent == eSpareNoDataEvent1)) {    //  time cue event ?
-        // do nothing here (no data associated with event)
+    // handle ISR events
+    if (ISRevent != eNoEvent) {
+        switch (ISRevent) {
+        case eStatusChange: statusData = *(StatusData*)(globeEventSnapshot.activeMsgPtr); return;                   // status change
+        case eGreenwich: greenwichData = *(GreenwichData*)(globeEventSnapshot.activeMsgPtr); return;                // Greenwich position event
+        case eSecond: secondData = *(SecondData*)(globeEventSnapshot.activeMsgPtr); return;                         // second tick event
+        case eFastRateData: fastRateDataPtr = (FastRateData*)(globeEventSnapshot.activeMsgPtr); return;             // 'fast rate data logging' event
+        case eLedstripData: ledstripDataPtr = (LedstripData*)(globeEventSnapshot.activeMsgPtr);  return;            // led strip event
+        case eStepResponseData: stepResponseDataPtr = (StepResponseData*)(globeEventSnapshot.activeMsgPtr); return; // step response event
+        case eBlink: return;                                                                        // do nothing here (no data associated with event)
+        }
     }
 }
 
 
-// ========== parse multiple characters until either a command is complete OR no characters available (even if command is not yet complete) ==========
-
 #if WITH_WIRE_COMM
+
+// ========== execute actions requested by wire slave ==========
+
 void handleActions(Action slaveRequestNextAction) {
 
     if (slaveRequestNextAction == M_ACTION_NONE) { return; }
 
     switch (slaveRequestNextAction) {
-        case Action::M_ACTION_START_RING:
-        {
-            // initiate a ring sequence
-            // <p1> times <p2> color changes, color change after <p3> steps, pause <p4> steps (one step is 128 ms - see .advinceRing())
-            // The total ring time = ) x 128 ms (step time) = [(p1 x p2 x p3 + (p1 - 1) x p4] x 128 ms
-            visualRing.startRing(5, 9, 2, 8, 0);        // 5 sequences of 9 color changes; alt. color duration = 2 steps; pause duration = 8 steps      
-        }
-        break;
+    case Action::M_ACTION_START_RING:
+    {
+        // initiate a ring sequence
+        // <p1> times <p2> color changes, color change after <p3> steps, pause <p4> steps (one step is 128 ms - see .advinceRing())
+        // The total ring time = ) x 128 ms (step time) = [(p1 x p2 x p3 + (p1 - 1) x p4] x 128 ms
+        visualRing.startRing(5, 9, 2, 8, 0);        // 5 sequences of 9 color changes; alt. color duration = 2 steps; pause duration = 8 steps      
+    }
+    break;
 
-        case Action::M_ACTION_START_ALARM:
-        {
-            // initiate an alarm sequence with a duration of approx. 3 minutes (note: 'sequences = 0 => until stopped manually)
-            visualRing.startRing(231, 5, 1, 2, 1);      // 231 sequences of 5 color changes; color duration = 1 step; pause duration = 2 steps            
-        }
-        break;
+    case Action::M_ACTION_START_ALARM:
+    {
+        // initiate an alarm sequence with a duration of approx. 3 minutes (note: 'sequences = 0 => until stopped manually)
+        visualRing.startRing(231, 5, 1, 2, 1);      // 231 sequences of 5 color changes; color duration = 1 step; pause duration = 2 steps            
+    }
+    break;
 
-        case Action::M_ACTION_STOP_RING:
-        {
-            // stop any ring or alarm that is underway
-            visualRing.stopRing();
-        }
-        break;
+    case Action::M_ACTION_STOP_RING:
+    {
+        // stop any ring or alarm that is underway
+        visualRing.stopRing();
+    }
+    break;
 
-        case M_ACTION_HEARTBEAT:
-        {
-            // do nothing
-        }
-        break;
+    case M_ACTION_HEARTBEAT:
+    case M_ACTION_NONE:
+    {
+        // do nothing
+    }
+    break;
     }
 }
 
 #else
+// ========== parse multiple characters until either a command is complete OR no characters available (even if command is not yet complete) ==========
+
 void getCommand() {
 
     // all user commands are 1 character, without the need for a CR or LF (both are ignored) because globe buttons do not have these keys
@@ -906,55 +899,55 @@ void getCommand() {
 
         else if (!ignoreChar) {
             switch (commandState) {
-                case 0:                                                                                     // currently no command: read command
-                    commandBuffer = uNoCmd;
-                    if (keyAscii == '-') { commandBuffer = uPrevious; }                                     // previous
-                    else if (keyAscii == '+') { commandBuffer = uNext; }                                    // next
-                    else if ((keyAscii == 'e') || (keyAscii == 'E')) { commandBuffer = uEdit; }             // enter edit / end edit
-                    else if ((keyAscii == 'c') || (keyAscii == 'C')) { commandBuffer = uCancel; }
-                    else if ((keyAscii == 'u') || (keyAscii == 'U')) { commandBuffer = uUp; }
-                    else if ((keyAscii == 'd') || (keyAscii == 'D')) { commandBuffer = uDown; }
-                    else if ((keyAscii == 'r') || (keyAscii == 'R')) { commandBuffer = uReset; }
-                    else if ((keyAscii == 'a') || (keyAscii == 'A')) { commandBuffer = uShowAll; }          // show all parameters (Serial output only)
-                    else if ((keyAscii == 's') || (keyAscii == 'S')) { commandBuffer = uLive; }             // show / stop live values
-                    else if ((keyAscii == 't') || (keyAscii == 'T')) { commandBuffer = uTimeStamp; }        // time stamp (Serial output only) 
-                    else if (keyAscii == '?') { commandBuffer = uHelp; }
-                    else if ((keyAscii == 'm') || (keyAscii == 'M')) { commandBuffer = uMeasure; }          // measure (with or w/o step response)
-                    else if ((keyAscii == 'l') || (keyAscii == 'L')) { commandBuffer = uLedstripSettings; } // select led strip color cycle or cycle timing
+            case 0:                                                                                     // currently no command: read command
+                commandBuffer = uNoCmd;
+                if (keyAscii == '-') { commandBuffer = uPrevious; }                                     // previous
+                else if (keyAscii == '+') { commandBuffer = uNext; }                                    // next
+                else if ((keyAscii == 'e') || (keyAscii == 'E')) { commandBuffer = uEdit; }             // enter edit / end edit
+                else if ((keyAscii == 'c') || (keyAscii == 'C')) { commandBuffer = uCancel; }
+                else if ((keyAscii == 'u') || (keyAscii == 'U')) { commandBuffer = uUp; }
+                else if ((keyAscii == 'd') || (keyAscii == 'D')) { commandBuffer = uDown; }
+                else if ((keyAscii == 'r') || (keyAscii == 'R')) { commandBuffer = uReset; }
+                else if ((keyAscii == 'a') || (keyAscii == 'A')) { commandBuffer = uShowAll; }          // show all parameters (Serial output only)
+                else if ((keyAscii == 's') || (keyAscii == 'S')) { commandBuffer = uLive; }             // show / stop live values
+                else if ((keyAscii == 't') || (keyAscii == 'T')) { commandBuffer = uTimeStamp; }        // time stamp (Serial output only) 
+                else if (keyAscii == '?') { commandBuffer = uHelp; }
+                else if ((keyAscii == 'm') || (keyAscii == 'M')) { commandBuffer = uMeasure; }          // measure (with or w/o step response)
+                else if ((keyAscii == 'l') || (keyAscii == 'L')) { commandBuffer = uLedstripSettings; } // select led strip color cycle or cycle timing
 
-                    if ((commandBuffer == uPrevious) || (commandBuffer == uNext) || (commandBuffer == uDown) || (commandBuffer == uUp)
-                        || (commandBuffer == uReset) || (commandBuffer == uEdit) || (commandBuffer == uCancel)) {
-                        commandBuffer = commandBuffer + (selectedAttribute.attributeChangeMode ? 20 : 0);
-                    }
+                if ((commandBuffer == uPrevious) || (commandBuffer == uNext) || (commandBuffer == uDown) || (commandBuffer == uUp)
+                    || (commandBuffer == uReset) || (commandBuffer == uEdit) || (commandBuffer == uCancel)) {
+                    commandBuffer = commandBuffer + (selectedAttribute.attributeChangeMode ? 20 : 0);
+                }
 
-                    if ((commandBuffer >= 0) && (commandBuffer <= 99)) { commandState = 9; }                // these command take no parameter: signal 'command complete' if command detected
-                    else if (commandBuffer >= 100) { commandState = 1; }                                    // command takes at least 1 parameter: signal 'look for parameter 1'
-                    else { commandState = 10; }                                                             // unknown command: error
-                    break;
+                if ((commandBuffer >= 0) && (commandBuffer <= 99)) { commandState = 9; }                // these command take no parameter: signal 'command complete' if command detected
+                else if (commandBuffer >= 100) { commandState = 1; }                                    // command takes at least 1 parameter: signal 'look for parameter 1'
+                else { commandState = 10; }                                                             // unknown command: error
+                break;
 
-                case 1:                                                                                     // command needing 1 parameter has been read: read parameter
-                    // limit allowable characters for parameters (additional parameter checks depending on command: enter in execution block)
-                    commandParam1Buffer = -1;                                                               // no command parameter 1 yet: read 
-                    if ((keyAscii >= '0') && (keyAscii <= '9')) { commandParam1Buffer = ((uint8_t)keyAscii & B00001111); }
-                    else if (keyAscii == '-') { commandParam1Buffer = 20; }
-                    else if (keyAscii == '+') { commandParam1Buffer = 21; }
-                    else if (keyAscii == '=') { commandParam1Buffer = 22; }
-                    else if (((keyAscii >= 'A') && (keyAscii <= 'Z')) || ((keyAscii >= 'a') && (keyAscii <= 'z'))) { commandParam1Buffer = keyAscii & ~0x20; }
+            case 1:                                                                                     // command needing 1 parameter has been read: read parameter
+                // limit allowable characters for parameters (additional parameter checks depending on command: enter in execution block)
+                commandParam1Buffer = -1;                                                               // no command parameter 1 yet: read 
+                if ((keyAscii >= '0') && (keyAscii <= '9')) { commandParam1Buffer = ((uint8_t)keyAscii & B00001111); }
+                else if (keyAscii == '-') { commandParam1Buffer = 20; }
+                else if (keyAscii == '+') { commandParam1Buffer = 21; }
+                else if (keyAscii == '=') { commandParam1Buffer = 22; }
+                else if (((keyAscii >= 'A') && (keyAscii <= 'Z')) || ((keyAscii >= 'a') && (keyAscii <= 'z'))) { commandParam1Buffer = keyAscii & ~0x20; }
 
-                    if (commandParam1Buffer >= 0) {
-                        if (commandBuffer <= 199) { commandState = 9; }                                     // command takes 1 parameter only: signal 'command complete' if command detected
-                        else { commandState = 2; }                                                          // command takes at least one additional parameter: signal 'look for parameter'
-                    }
-                    else { commandState = 10; }                                                             // illegal parameter value: error
-                    break;
+                if (commandParam1Buffer >= 0) {
+                    if (commandBuffer <= 199) { commandState = 9; }                                     // command takes 1 parameter only: signal 'command complete' if command detected
+                    else { commandState = 2; }                                                          // command takes at least one additional parameter: signal 'look for parameter'
+                }
+                else { commandState = 10; }                                                             // illegal parameter value: error
+                break;
 
-                case 2:
-                    commandParam2Buffer = -1;                                                               // no command parameter 1 yet: read 
-                    if ((keyAscii >= '0') && (keyAscii <= '9')) { commandParam2Buffer = ((uint8_t)keyAscii & B00001111); }
+            case 2:
+                commandParam2Buffer = -1;                                                               // no command parameter 1 yet: read 
+                if ((keyAscii >= '0') && (keyAscii <= '9')) { commandParam2Buffer = ((uint8_t)keyAscii & B00001111); }
 
-                    if (commandParam2Buffer >= 0) { commandState = 9; }
-                    else { commandState = 10; }                                                             // illegal parameter value: error
-                    break;
+                if (commandParam2Buffer >= 0) { commandState = 9; }
+                else { commandState = 10; }                                                             // illegal parameter value: error
+                break;
 
             }
         }
@@ -983,155 +976,154 @@ void processCommand() {
 
     bool commandParamError{ false };
     bool doSaveParams{ false };
-    int valueCount;
 
     switch (userCommand) {
         // zero-parameter commands
-        case uEdit:                                                     // edit item
-            selectedAttribute.attributeChangeMode = (globeMetrics_editableFlags & (1L << selectedAttribute.attributeIndex));
-            if (!selectedAttribute.attributeChangeMode) { break; }      // item is not editable
+    case uEdit:                                                     // edit item
+        selectedAttribute.attributeChangeMode = (globeMetrics_editableFlags & (1L << selectedAttribute.attributeIndex));
+        if (!selectedAttribute.attributeChangeMode) { break; }      // item is not editable
 
-        case uPrevious:                                                 // previous item
-        case uNext:                                                     // next item
-            if (userCommand == uPrevious) { selectedAttribute.attributeIndex--; }
-            else if (userCommand == uNext) { selectedAttribute.attributeIndex++; }
-            selectedAttribute.attributeIndex = (selectedAttribute.attributeIndex + globeMetricsCount) % globeMetricsCount;
+    case uPrevious:                                                 // previous item
+    case uNext:                                                     // next item
+        if (userCommand == uPrevious) { selectedAttribute.attributeIndex--; }
+        else if (userCommand == uNext) { selectedAttribute.attributeIndex++; }
+        selectedAttribute.attributeIndex = (selectedAttribute.attributeIndex + globeMetricsCount) % globeMetricsCount;
 
-            switch (selectedAttribute.attributeIndex) {
-                case attributeIndex_gainAdjust: selectedAttribute.attributeValue = pidSettings.gainAdjustSteps; break;
-                case attributeIndex_intTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.intTimeCstAdjustSteps; break;
-                case attributeIndex_difTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.difTimeCstAdjustSteps; break;
-                case attributeIndex_coilPhaseAdjust: selectedAttribute.attributeValue = phaseAdjustSteps; break;
-                default: selectedAttribute.attributeValue = globeMetrics[selectedAttribute.attributeIndex]; break;
-            }
-            break;
-
-        case uCancel:                                       // cancel: no function if not in parameter change mode
-            break;
-
-        case uShowAll:                                      // show all values once: yes / no
-            break;
-
-        case uLive:                                         // show values continuously: yes / no
-            showLiveValues = !showLiveValues;
-            break;
-
-        case uTimeStamp:                                    // time stamp
-            break;
-
-        case uHelp:                                         // show help
-            break;
-
-        case uReset + 20:                                   // select default value
-        {
-            switch (selectedAttribute.attributeIndex) {
-                case attributeIndex_gainAdjust:
-                case attributeIndex_intTimeConstAdjust:
-                case attributeIndex_difTimeConstAdjust:
-                    selectedAttribute.attributeValue = centerPointStep; break;
-                case attributeIndex_coilPhaseAdjust:
-                    selectedAttribute.attributeValue = 0; break;
-            }
+        switch (selectedAttribute.attributeIndex) {
+        case attributeIndex_gainAdjust: selectedAttribute.attributeValue = pidSettings.gainAdjustSteps; break;
+        case attributeIndex_intTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.intTimeCstAdjustSteps; break;
+        case attributeIndex_difTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.difTimeCstAdjustSteps; break;
+        case attributeIndex_coilPhaseAdjust: selectedAttribute.attributeValue = phaseAdjustSteps; break;
+        default: selectedAttribute.attributeValue = globeMetrics[selectedAttribute.attributeIndex]; break;
         }
         break;
 
-        case uDown:
-        case uUp:
-
-        case uDown + 20:
-        case uPrevious + 20:                                // previous item value
-
-        case uNext + 20:                                    // next item value
-        case uUp + 20:
-        {
-            bool down = (userCommand == uDown) || (userCommand == (uDown + 20)) || (userCommand == (uPrevious + 20));
-            bool immediateSave = ((userCommand == uDown) || (userCommand == uUp));
-
-            if (!(globeMetrics_editableFlags & (1L << selectedAttribute.attributeIndex))) { break; }; // if item is not editable, break
-
-           // only for PID & rotation controller settings
-            switch (selectedAttribute.attributeIndex) {
-                case attributeIndex_gainAdjust:
-                case attributeIndex_intTimeConstAdjust:
-                case attributeIndex_difTimeConstAdjust: {
-                    if (down) { if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; } }
-                    else { if (selectedAttribute.attributeValue < settingSteps) { selectedAttribute.attributeValue++; } }
-                } break;
-                case attributeIndex_coilPhaseAdjust: {
-                    if (down) { if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; } else { selectedAttribute.attributeValue = 179; } }    // max. is 179 (x2 = 358 degrees)
-                    else { if (selectedAttribute.attributeValue < 179) { selectedAttribute.attributeValue++; } else { selectedAttribute.attributeValue = 0; } }
-                } break;
-
-                default:
-                    if (down) {
-                        if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; }
-                    }
-                    else {
-                        if (selectedAttribute.attributeValue < globeMetrics_listLengths[selectedAttribute.attributeIndex] - 1) { selectedAttribute.attributeValue++; }
-                    }
-                    break;
-            }
-
-            if (immediateSave) {
-                switch (selectedAttribute.attributeIndex) {
-                    case attributeIndex_gainAdjust:         pidSettings.gainAdjustSteps = selectedAttribute.attributeValue; break;
-                    case attributeIndex_intTimeConstAdjust: pidSettings.intTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
-                    case attributeIndex_difTimeConstAdjust: pidSettings.difTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
-                    case attributeIndex_coilPhaseAdjust:    phaseAdjustSteps = selectedAttribute.attributeValue; break;
-                }
-                globeMetrics[selectedAttribute.attributeIndex] = selectedAttribute.attributeValue;
-                doSaveParams = true;
-            }
-        }
+    case uCancel:                                       // cancel: no function if not in parameter change mode
         break;
 
-        case uEdit + 20:                                    // exit edit mode (and save)
+    case uShowAll:                                      // show all values once: yes / no
+        break;
+
+    case uLive:                                         // show values continuously: yes / no
+        showLiveValues = !showLiveValues;
+        break;
+
+    case uTimeStamp:                                    // time stamp
+        break;
+
+    case uHelp:                                         // show help
+        break;
+
+    case uReset + 20:                                   // select default value
+    {
+        switch (selectedAttribute.attributeIndex) {
+        case attributeIndex_gainAdjust:
+        case attributeIndex_intTimeConstAdjust:
+        case attributeIndex_difTimeConstAdjust:
+            selectedAttribute.attributeValue = centerPointStep; break;
+        case attributeIndex_coilPhaseAdjust:
+            selectedAttribute.attributeValue = 0; break;
+        }
+    }
+    break;
+
+    case uDown:
+    case uUp:
+
+    case uDown + 20:
+    case uPrevious + 20:                                // previous item value
+
+    case uNext + 20:                                    // next item value
+    case uUp + 20:
+    {
+        bool down = (userCommand == uDown) || (userCommand == (uDown + 20)) || (userCommand == (uPrevious + 20));
+        bool immediateSave = ((userCommand == uDown) || (userCommand == uUp));
+
+        if (!(globeMetrics_editableFlags & (1L << selectedAttribute.attributeIndex))) { break; }; // if item is not editable, break
+
+        // only for PID & rotation controller settings
+        switch (selectedAttribute.attributeIndex) {
+        case attributeIndex_gainAdjust:
+        case attributeIndex_intTimeConstAdjust:
+        case attributeIndex_difTimeConstAdjust: {
+            if (down) { if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; } }
+            else { if (selectedAttribute.attributeValue < settingSteps) { selectedAttribute.attributeValue++; } }
+        } break;
+        case attributeIndex_coilPhaseAdjust: {
+            if (down) { if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; } else { selectedAttribute.attributeValue = 179; } }    // max. is 179 (x2 = 358 degrees)
+            else { if (selectedAttribute.attributeValue < 179) { selectedAttribute.attributeValue++; } else { selectedAttribute.attributeValue = 0; } }
+        } break;
+
+        default:
+            if (down) {
+                if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; }
+            }
+            else {
+                if (selectedAttribute.attributeValue < (int)pgm_read_byte(&globeMetrics_listLengths[selectedAttribute.attributeIndex] - 1)) { selectedAttribute.attributeValue++; }
+            }
+            break;
+        }
+
+        if (immediateSave) {
             switch (selectedAttribute.attributeIndex) {
-                case attributeIndex_gainAdjust:         pidSettings.gainAdjustSteps = selectedAttribute.attributeValue; break;
-                case attributeIndex_intTimeConstAdjust: pidSettings.intTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
-                case attributeIndex_difTimeConstAdjust: pidSettings.difTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
-                case attributeIndex_coilPhaseAdjust:    phaseAdjustSteps = selectedAttribute.attributeValue; break;
+            case attributeIndex_gainAdjust:         pidSettings.gainAdjustSteps = selectedAttribute.attributeValue; break;
+            case attributeIndex_intTimeConstAdjust: pidSettings.intTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
+            case attributeIndex_difTimeConstAdjust: pidSettings.difTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
+            case attributeIndex_coilPhaseAdjust:    phaseAdjustSteps = selectedAttribute.attributeValue; break;
             }
             globeMetrics[selectedAttribute.attributeIndex] = selectedAttribute.attributeValue;
-            selectedAttribute.attributeChangeMode = false;
             doSaveParams = true;
-            break;
+        }
+    }
+    break;
 
-        case uCancel + 20:                                  // cancel edit mode 
-            switch (selectedAttribute.attributeIndex) {
-                case attributeIndex_gainAdjust: selectedAttribute.attributeValue = pidSettings.gainAdjustSteps; break;
-                case attributeIndex_intTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.intTimeCstAdjustSteps; break;
-                case attributeIndex_difTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.difTimeCstAdjustSteps; break;
-                case attributeIndex_coilPhaseAdjust: selectedAttribute.attributeValue = phaseAdjustSteps; break;
-            }
-            selectedAttribute.attributeValue = globeMetrics[selectedAttribute.attributeIndex];
-            selectedAttribute.attributeChangeMode = false;
-            break;
+    case uEdit + 20:                                    // exit edit mode (and save)
+        switch (selectedAttribute.attributeIndex) {
+        case attributeIndex_gainAdjust:         pidSettings.gainAdjustSteps = selectedAttribute.attributeValue; break;
+        case attributeIndex_intTimeConstAdjust: pidSettings.intTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
+        case attributeIndex_difTimeConstAdjust: pidSettings.difTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
+        case attributeIndex_coilPhaseAdjust:    phaseAdjustSteps = selectedAttribute.attributeValue; break;
+        }
+        globeMetrics[selectedAttribute.attributeIndex] = selectedAttribute.attributeValue;
+        selectedAttribute.attributeChangeMode = false;
+        doSaveParams = true;
+        break;
+
+    case uCancel + 20:                                  // cancel edit mode 
+        switch (selectedAttribute.attributeIndex) {
+        case attributeIndex_gainAdjust: selectedAttribute.attributeValue = pidSettings.gainAdjustSteps; break;
+        case attributeIndex_intTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.intTimeCstAdjustSteps; break;
+        case attributeIndex_difTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.difTimeCstAdjustSteps; break;
+        case attributeIndex_coilPhaseAdjust: selectedAttribute.attributeValue = phaseAdjustSteps; break;
+        }
+        selectedAttribute.attributeValue = globeMetrics[selectedAttribute.attributeIndex];
+        selectedAttribute.attributeChangeMode = false;
+        break;
 
         // one-parameter commands
-        case uMeasure:
-            commandParamError = !((commandParam1 == 0) || (commandParam1 == 1));
-            if (!commandParamError) {
-                ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-                    applyStep = (commandParam1 == 1);
-                    if (printPIDtimeCounter > printPIDperiod) { printPIDtimeCounter = 0; }  // start printing: only when currently stopped
-                }
+    case uMeasure:
+        commandParamError = !((commandParam1 == 0) || (commandParam1 == 1));
+        if (!commandParamError) {
+            ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+                applyStep = (commandParam1 == 1);
+                if (printPIDtimeCounter > printPIDperiod) { printPIDtimeCounter = 0; }  // start printing: only when currently stopped
             }
-            break;
+        }
+        break;
 
         // two-parameter commands
-        case uLedstripSettings:
-            commandParamError = !((commandParam1 == 'C') && (commandParam2 >= cLedstripOff) && (commandParam2 <= cRedGreenBlue));
-            if (!commandParamError) { setColorCycle((uint8_t)commandParam2, ledStripSettings.ledCycleSpeed); }
-            else {
-                commandParamError = !((commandParam1 == 'T') && (commandParam2 >= cLedstripVeryFast + 1) && (commandParam2 <= cLedStripVerySlow + 1));
-                if (!commandParamError) { setColorCycle((uint8_t)ledStripSettings.ledEffect, commandParam2 - 1); }
-            }
-            break;
+    case uLedstripSettings:
+        commandParamError = !((commandParam1 == 'C') && (commandParam2 >= cLedstripOff) && (commandParam2 <= cRedGreenBlue));
+        if (!commandParamError) { setColorCycle((uint8_t)commandParam2, ledStripSettings.ledCycleSpeed); }
+        else {
+            commandParamError = !((commandParam1 == 'T') && (commandParam2 >= cLedstripVeryFast + 1) && (commandParam2 <= cLedStripVerySlow + 1));
+            if (!commandParamError) { setColorCycle((uint8_t)ledStripSettings.ledEffect, commandParam2 - 1); }
+        }
+        break;
 
-            // command error
-        case uUnknownCmd:                                               // signal unknown command
-            break;
+        // command error
+    case uUnknownCmd:                                               // signal unknown command
+        break;
     } // switch
 
     if (doSaveParams) { saveAndUseGlobeAttribute(selectedAttribute.attributeIndex, selectedAttribute.attributeValue); }
@@ -1142,7 +1134,11 @@ void processCommand() {
 
 // ========== process an event (except printing) ==========
 
+#if WITH_WIRE_COMM
 MsgType processEvent() {
+#else
+void processEvent(){
+#endif
     constexpr int averagingPeriodsMagnetLoad{ 10 };
     constexpr long maxOnCycles = (long)((averagingPeriodsMagnetLoad * 256 * fastDataRateSamplingPeriods * timer1Top) * 0.8);               // can normally not occur, but as this concerns safety ...
     constexpr int tempTimeCst_BinaryFractionDigits{ 16 };
@@ -1166,111 +1162,111 @@ MsgType processEvent() {
     // sampling period expressed in seconds / time constant 1 second (5 seconds for vertical position error signal and temp. reading)
 
     switch (ISRevent) {
-        case eStatusChange:
-        {
-            if (!statusData.isFloating) { smoothedMeasurements.errSignalMagnitudeSmooth = 0.f; }    // globe currently not floating ? reset smoothed error value immediately
-        #if WITH_WIRE_COMM
-            msgTypeOut = MsgType::M_MSG_STATUS;
-        #endif
+    case eStatusChange:
+    {
+        if (!statusData.isFloating) { smoothedMeasurements.errSignalMagnitudeSmooth = 0.f; }    // globe currently not floating ? reset smoothed error value immediately
+#if WITH_WIRE_COMM
+        msgTypeOut = MsgType::M_MSG_STATUS;
+#endif
+    }
+    break;
+
+    case eGreenwich:
+    {
+#if WITH_WIRE_COMM
+        msgTypeOut = MsgType::M_MSG_GREENWICH;
+#endif
+    }
+    break;
+
+    case eFastRateData:
+    {                                                               // data provided at a high rate (every 128 milliseconds)
+#if WITH_WIRE_COMM
+        msgTypeOut = MsgType::M_MSG_NONE;
+#endif
+
+        // feed idle time, ISR duration, magnet ON cycles and error signal totaled in fastDataRateSamplingPeriods to smoothing filters
+        // -> NOTE that at this stage, the smoothed values are NOT AVERAGES BUT SUMS 
+        smoothedMeasurements.idleLoopMicrosSmooth += ((((float)fastRateDataPtr->sumIdleLoopMicros) - smoothedMeasurements.idleLoopMicrosSmooth) * (samplingPeriod * fastDataRateSamplingPeriods / 1.0F));
+        smoothedMeasurements.ISRdurationSmooth += ((((float)fastRateDataPtr->sumISRdurations) - smoothedMeasurements.ISRdurationSmooth) * (samplingPeriod * fastDataRateSamplingPeriods / 1.0F));
+        smoothedMeasurements.magnetOnCyclesSmooth += ((((float)fastRateDataPtr->sumMagnetOnCycles) - smoothedMeasurements.magnetOnCyclesSmooth) * (samplingPeriod * fastDataRateSamplingPeriods / 1.0F));
+        smoothedMeasurements.errSignalMagnitudeSmooth += ((((float)fastRateDataPtr->sumErrSignalMagnitude) - smoothedMeasurements.errSignalMagnitudeSmooth) * (samplingPeriod * fastDataRateSamplingPeriods / 5.0F));
+
+        // feed temp. sensor reading to smoothing filter
+        // TMP36 sensor: 10 mV per °C, 750 mV at 25 °C : 1 ADC step * 5000 mV / 1024 steps *  1 °C / 10 mV = 0.488 °C which gives sufficient accuracy for safety purposes
+        // tempSmooth: in °C * 100
+        long temp = ((fastRateDataPtr->sumADCtemp * 500/*mV at 0°C*/ * 100L /*in °C x 100*/ - ((long)ADCvolt << 10)/*mV/step*/) >> 10);     // convert to degrees Celsius x 100 (multiply or divide by 1024 = ADC resolution: shift 10 bits)
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                         // note that (volatile) 'tempSmooth' is read back to ISR for safety check high temperature
+            smoothedMeasurements.tempSmooth =
+                tempSmooth = tempSmooth + ((((temp - tempSmooth) * tempTimeCst1024) / 5L) >> tempTimeCst_BinaryFractionDigits);
         }
-        break;
 
-        case eGreenwich:
-        {
-        #if WITH_WIRE_COMM
-            msgTypeOut = MsgType::M_MSG_GREENWICH;
-        #endif
-        }
-        break;
-
-        case eFastRateData:
-        {                                                               // data provided at a high rate (every 128 milliseconds)
-        #if WITH_WIRE_COMM
-            msgTypeOut = MsgType::M_MSG_NONE;
-        #endif
-
-            // feed idle time, ISR duration, magnet ON cycles and error signal totaled in fastDataRateSamplingPeriods to smoothing filters
-            // -> NOTE that at this stage, the smoothed values are NOT AVERAGES BUT SUMS 
-            smoothedMeasurements.idleLoopMicrosSmooth += ((((float)fastRateDataPtr->sumIdleLoopMicros) - smoothedMeasurements.idleLoopMicrosSmooth) * (samplingPeriod * fastDataRateSamplingPeriods / 1.0F));
-            smoothedMeasurements.ISRdurationSmooth += ((((float)fastRateDataPtr->sumISRdurations) - smoothedMeasurements.ISRdurationSmooth) * (samplingPeriod * fastDataRateSamplingPeriods / 1.0F));
-            smoothedMeasurements.magnetOnCyclesSmooth += ((((float)fastRateDataPtr->sumMagnetOnCycles) - smoothedMeasurements.magnetOnCyclesSmooth) * (samplingPeriod * fastDataRateSamplingPeriods / 1.0F));
-            smoothedMeasurements.errSignalMagnitudeSmooth += ((((float)fastRateDataPtr->sumErrSignalMagnitude) - smoothedMeasurements.errSignalMagnitudeSmooth) * (samplingPeriod * fastDataRateSamplingPeriods / 5.0F));
-
-            // feed temp. sensor reading to smoothing filter
-            // TMP36 sensor: 10 mV per °C, 750 mV at 25 °C : 1 ADC step * 5000 mV / 1024 steps *  1 °C / 10 mV = 0.488 °C which gives sufficient accuracy for safety purposes
-            // tempSmooth: in °C * 100
-            long temp = ((fastRateDataPtr->sumADCtemp * 500/*mV at 0°C*/ * 100L /*in °C x 100*/ - ((long)ADCvolt << 10)/*mV/step*/) >> 10);     // convert to degrees Celsius x 100 (multiply or divide by 1024 = ADC resolution: shift 10 bits)
-            ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                         // note that (volatile) 'tempSmooth' is read back to ISR for safety check high temperature
-                smoothedMeasurements.tempSmooth =
-                    tempSmooth = tempSmooth + ((((temp - tempSmooth) * tempTimeCst1024) / 5L) >> tempTimeCst_BinaryFractionDigits);
+        partialSumMagnetOnCycles += fastRateDataPtr->sumMagnetOnCycles;
+        fastRateDataEventCounter++;                                 // overflows at 255 idle events = 255 * 128 mS, period = 32768 milliseconds
+        if (fastRateDataEventCounter == 0) {
+            movingSumMagnetOnCycles = movingSumMagnetOnCycles + partialSumMagnetOnCycles - sumMagnetOnCycles[averagingPeriodsMagnetLoad - 1];   // spans more than 5 minutes
+            for (int i = averagingPeriodsMagnetLoad - 2; i >= 0; i--) { sumMagnetOnCycles[i + 1] = sumMagnetOnCycles[i]; }
+            sumMagnetOnCycles[0] = partialSumMagnetOnCycles;
+            partialSumMagnetOnCycles = 0;
+            ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                     // highLoad is passed back to ISR for safety check high magnet load
+                highLoad = (movingSumMagnetOnCycles >= maxOnCycles);
             }
-
-            partialSumMagnetOnCycles += fastRateDataPtr->sumMagnetOnCycles;
-            fastRateDataEventCounter++;                                 // overflows at 255 idle events = 255 * 128 mS, period = 32768 milliseconds
-            if (fastRateDataEventCounter == 0) {
-                movingSumMagnetOnCycles = movingSumMagnetOnCycles + partialSumMagnetOnCycles - sumMagnetOnCycles[averagingPeriodsMagnetLoad - 1];   // spans more than 5 minutes
-                for (int i = averagingPeriodsMagnetLoad - 2; i >= 0; i--) { sumMagnetOnCycles[i + 1] = sumMagnetOnCycles[i]; }
-                sumMagnetOnCycles[0] = partialSumMagnetOnCycles;
-                partialSumMagnetOnCycles = 0;
-                ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                     // highLoad is passed back to ISR for safety check high magnet load
-                    highLoad = (movingSumMagnetOnCycles >= maxOnCycles);
-                }
-            }
-
-            // if a ring is in progress: advance one step, which is '128 ms' as this routine is called every 128 ms
-            visualRing.advanceRingOneStep();
-
-        #if WITH_WIRE_COMM
-            // send ping (early detection of slave request to send data) every 128 ms (... >> 7), except when status is sent
-            if (((fastRateDataPtr->eventMillis >> 7) & clockDivider8_bitMask)) { msgTypeOut = MsgType::M_MSG_PING; }   // send status every 512 ms 
-            else { msgTypeOut = MsgType::M_MSG_STATUS; }
-        #endif    
         }
-        break;
 
-        case eSecond:
-        {
-        #if WITH_WIRE_COMM
-            // distribute less urgent messages (telemetry and comm. stats) over time
-            // several telemetry and stat message types are triggered by the second cue: space different messages in time in order not to fill the 'wire tx queue completely 
+        // if a ring is in progress: advance one step, which is '128 ms' as this routine is called every 128 ms
+        visualRing.advanceRingOneStep();
 
-            // ---------- telemetry messages sent every 4 seconds ----------
+#if WITH_WIRE_COMM
+        // send ping (early detection of slave request to send data) every 128 ms (... >> 7), except when status is sent
+        if (((fastRateDataPtr->eventMillis >> 7) & clockDivider8_bitMask)) { msgTypeOut = MsgType::M_MSG_PING; }   // send status every 512 ms 
+        else { msgTypeOut = MsgType::M_MSG_STATUS; }
+#endif    
+    }
+    break;
 
-            // second i x 4 (second 0, 4, 8, ...)
-            if (!(secondData.eventSecond & clockDivider4_bitMask)) { msgTypeOut = MsgType::M_MSG_TELEMETRY; }
+    case eSecond:
+    {
+#if WITH_WIRE_COMM
+        // distribute less urgent messages (telemetry and comm. stats) over time
+        // several telemetry and stat message types are triggered by the second cue: space different messages in time in order not to fill the 'wire tx queue completely 
+
+        // ---------- telemetry messages sent every 4 seconds ----------
+
+        // second i x 4 (second 0, 4, 8, ...)
+        if (!(secondData.eventSecond & clockDivider4_bitMask)) { msgTypeOut = MsgType::M_MSG_TELEMETRY; }
 
 
-            // ---------- extended telemetry and stat messages sent every 16 seconds, spaced in time and NOT concurrent with other stat messages  ----------
-            switch (secondData.eventSecond & clockDivider16_bitMask) {
-                case 0b0001: msgTypeOut = MsgType::M_MSG_TELEMETRY_EXTRA; break;    // second i x 2**4 + 1 (1, 17, 33, ...) 
-                case 0b0101: msgTypeOut = MsgType::M_MSG_SEND_STATS; break;         // second i x 2**4 + 5 (5, 21, 37, ...)
-                case 0b0110: msgTypeOut = MsgType::M_MSG_RECEIVE_STATS; break;      // second i x 2**4 + 6 (6, 22, 38, ...)
-            }
-        #endif
-            /*
-            // 3 seconds after reset
-            if (secondData.eventSecond == 3) {
-                cli();                                                                  // interrupts off: interface with ISR and eeprom write
-                eeprom_update_byte((uint8_t*)eepromByteIndex_3secondCue, (uint8_t)0);    // time after reset is longer than 3 seconds
-                sei();
-            }
-            */
+        // ---------- extended telemetry and stat messages sent every 16 seconds, spaced in time and NOT concurrent with other stat messages  ----------
+        switch (secondData.eventSecond & clockDivider16_bitMask) {
+        case 0b0001: msgTypeOut = MsgType::M_MSG_TELEMETRY_EXTRA; break;    // second i x 2**4 + 1 (1, 17, 33, ...) 
+        case 0b0101: msgTypeOut = MsgType::M_MSG_SEND_STATS; break;         // second i x 2**4 + 5 (5, 21, 37, ...)
+        case 0b0110: msgTypeOut = MsgType::M_MSG_RECEIVE_STATS; break;      // second i x 2**4 + 6 (6, 22, 38, ...)
         }
-        break;
-
-        default:        // including eNoEvent
-        {
-        #if WITH_WIRE_COMM
-            msgTypeOut = MsgType::M_MSG_NONE;
-        #endif
+#endif
+        /*
+        // 3 seconds after reset
+        if (secondData.eventSecond == 3) {
+            cli();                                                                  // interrupts off: interface with ISR and eeprom write
+            eeprom_update_byte((uint8_t*)eepromByteIndex_3secondCue, (uint8_t)0);    // time after reset is longer than 3 seconds
+            sei();
         }
-        break;
+        */
+    }
+    break;
+
+    default:        // including eNoEvent
+    {
+#if WITH_WIRE_COMM
+        msgTypeOut = MsgType::M_MSG_NONE;
+#endif
+    }
+    break;
     }
 
 #if WITH_WIRE_COMM
     return msgTypeOut;
 #else
-    return MsgType::dummyValue;               // dummy return value
+    return;               // dummy return value
 #endif
 }
 
@@ -1314,7 +1310,7 @@ void checkSwitches(bool forceSwitchCheck /* = false */) {               // if SW
             // signal SW3 to SW0: set rotation time according to values stored
             uint8_t sw = (currentSwitchStates >> 2) & (uint8_t)0x0F;
             selectedAttribute.attributeIndex = switchesSetRotationTime ? attributeIndex_rotTimes : attributeIndex_hallmVoltRefs;    // parameter = rotation time or hall mV ref ?
-            int cnt = globeMetrics_listLengths[selectedAttribute.attributeIndex];                                                   // No of defined rotation times 
+            int cnt = (int)pgm_read_byte(&globeMetrics_listLengths[selectedAttribute.attributeIndex]);                                                   // No of defined rotation times 
             selectedAttribute.attributeValue = (sw >= cnt) ? 0 : sw;                                                                // if not in valid range, take first in list
             saveAndUseGlobeAttribute(selectedAttribute.attributeIndex, selectedAttribute.attributeValue);
         }
@@ -1345,20 +1341,20 @@ void writeStatus() {
     // line 3: print status 
     if (statusData.errorCondition == errNoError) {
         switch (statusData.rotationStatus) {
-            case rotNoPosSync: strcpy_P(s30, statusData.isFloating ? ((targetGlobeRotationTime == 0) ? str_rotationOff : str_noPosSync) : str_notFloating); break;
-            case rotFreeRunning: strcpy_P(s30, str_freeRunning); break;
-            case rotMeasuring: strcpy_P(s30, str_measuring); break;
-            case rotUnlocked: strcpy_P(s30, str_notLocked); break;
-            case rotLocked: strcpy_P(s30, str_locked); break;
+        case rotNoPosSync: strcpy_P(s30, statusData.isFloating ? ((targetGlobeRotationTime == 0) ? str_rotationOff : str_noPosSync) : str_notFloating); break;
+        case rotFreeRunning: strcpy_P(s30, str_freeRunning); break;
+        case rotMeasuring: strcpy_P(s30, str_measuring); break;
+        case rotUnlocked: strcpy_P(s30, str_notLocked); break;
+        case rotLocked: strcpy_P(s30, str_locked); break;
         }
     }
 
     else {
         switch (statusData.errorCondition) {
-            case errDroppedGlobe: strcpy_P(s30, str_ErrDroppedGlobe); break;
-            case errStickyGlobe: strcpy_P(s30, str_ErrStickyGlobe); break;
-            case errMagnetLoad: strcpy_P(s30, str_ErrOverload); break;
-            case errTemp: strcpy_P(s30, str_ErrTemp); break;
+        case errDroppedGlobe: strcpy_P(s30, str_ErrDroppedGlobe); break;
+        case errStickyGlobe: strcpy_P(s30, str_ErrStickyGlobe); break;
+        case errMagnetLoad: strcpy_P(s30, str_ErrOverload); break;
+        case errTemp: strcpy_P(s30, str_ErrTemp); break;
         }
     }
 
@@ -1411,20 +1407,20 @@ void writeStatus() {
 
         if (statusData.errorCondition == errNoError) {
             switch (statusData.rotationStatus) {
-                case rotNoPosSync: strcpy_P(s30, statusData.isFloating ? ((targetGlobeRotationTime == 0) ? str_rotationOff : str_noPosSync) : str_notFloating); break;
-                case rotFreeRunning: strcpy_P(s30, str_freeRunning); break;
-                case rotMeasuring: strcpy_P(s30, str_measuring); break;
-                case rotUnlocked: strcpy_P(s30, str_notLocked); break;
-                case rotLocked: strcpy_P(s30, str_locked); break;
+            case rotNoPosSync: strcpy_P(s30, statusData.isFloating ? ((targetGlobeRotationTime == 0) ? str_rotationOff : str_noPosSync) : str_notFloating); break;
+            case rotFreeRunning: strcpy_P(s30, str_freeRunning); break;
+            case rotMeasuring: strcpy_P(s30, str_measuring); break;
+            case rotUnlocked: strcpy_P(s30, str_notLocked); break;
+            case rotLocked: strcpy_P(s30, str_locked); break;
             }
         }
 
         else {
             switch (statusData.errorCondition) {
-                case errDroppedGlobe: strcpy_P(s30, str_ErrDroppedGlobe); break;
-                case errStickyGlobe: strcpy_P(s30, str_ErrStickyGlobe); break;
-                case errMagnetLoad: strcpy_P(s30, str_ErrOverload); break;
-                case errTemp: strcpy_P(s30, str_ErrTemp); break;
+            case errDroppedGlobe: strcpy_P(s30, str_ErrDroppedGlobe); break;
+            case errStickyGlobe: strcpy_P(s30, str_ErrStickyGlobe); break;
+            case errMagnetLoad: strcpy_P(s30, str_ErrOverload); break;
+            case errTemp: strcpy_P(s30, str_ErrTemp); break;
             }
         }
 
@@ -1567,10 +1563,10 @@ void writeAttributeLabelAndValue() {
             Serial.println(longText);
         }
 
-    #if TEST_SHOW_STATS
+#if TEST_SHOW_STATS
         sprintf_P(longText, str_eventMaxStats, globeEventSnapshot.largestEventsPending, globeEventSnapshot.largestEventBufferBytesUsed);
         Serial.println(longText);
-    #endif
+#endif
     }
 
 }
@@ -1587,129 +1583,129 @@ void fetchAttributeValue(char* s, long attributeIndex, int attributeValue) {
 #endif
 
     switch (attributeIndex) {
-        case 0: {                                               // set rotation time
-            paramValue = *(globeMetrics_valueListsPointers[attributeIndex] + attributeValue);
-            strcpy(s, "    off");
-            if (paramValue != 0) {
-                dtostrf(((float)paramValue) / 1000., 6, 2, s);
-                strcat(s, "s");
-            }
-            break;
-        }
-
-        case 1: {                                               // actual rotation time
-            strcpy(s, " --.--s");
-            if (statusData.rotationStatus >= rotUnlocked) {     // from latest status change event before write
-                dtostrf(((float)greenwichData.globeRotationTime) / 1000., 6, 2, s);
-                strcat(s, "s");
-            }
-            break;
-        }
-
-        case 2: {                                               // change v2.00: globe lead (-) /lag (+) with respect to rotating magnetic field (coils), in seconds
-            strcpy(s, "   -.--s");
-            if (statusData.rotationStatus == rotLocked) {       // from latest status change event before write
-                dtostrf(((float)greenwichData.globeBehindCoilField_time) / 1000., 7, 2, s);
-                strcat(s, "s");
-            }
-            break;
-        }
-
-        case 3: {                                                // time globe rotation is locked to rotating magnetic field
-            formatTime(s, (statusData.rotationStatus == rotLocked ? secondData.lockedSecond : 0), 0, &days, &hours, &min, &sec);
-            if (days > 0) { sprintf_P(s, str_fmtDayHour, days, hours); }
-            else { sprintf_P(s, str_fmtHourMinute, hours, min); }
-            break;
-        }
-
-        case 4: {                                                // time globe is floating
-            formatTime(s, (statusData.isFloating ? secondData.liftingSecond : 0), 0, &days, &hours, &min, &sec);
-            if (days > 0) { sprintf_P(s, str_fmtDayHour, days, hours); }
-            else { sprintf_P(s, str_fmtHourMinute, hours, min); }
-            break;
-        }
-
-        case 5: {                                               // temperature
-            dtostrf(((float)tempSmooth) / 100., 5, 1, s);
-            strcat(s, degreesSymbol);
-            break;
-        }
-
-        case 6: {                                               // avg duty cycle
-            // divide by sampling periods to get average ON cycles, divide by magnet cycles available to get ratio, x 100%
-            dtostrf((smoothedMeasurements.magnetOnCyclesSmooth / fastDataRateSamplingPeriods) * 100. / ((float)timer1Top), 5, 1, s); // in tenths of percent
-            strcat(s, "%");
-            break;
-        }
-
-        case 7: {                                               // globe lifting: reference for hall detector in milliVolt as read by Arduino (sensor value x analog gain)
-            paramValue = *(globeMetrics_valueListsPointers[attributeIndex] + attributeValue);
-            sprintf(s, "%5ldmV", paramValue);
-            break;
-        }
-
-        case 8: {                                               // error signal variance in milliVolt as read by Arduino (sensor value x analog gain)
-            strcpy(s, " ---mV");
-            if (statusData.isFloating) {                        // from latest fast rate update event before write
-                // divide by sampling periods to get avg error ADC steps, divide by 1024 steps, multiply by 5000 milliVolt range
-                dtostrf((smoothedMeasurements.errSignalMagnitudeSmooth / fastDataRateSamplingPeriods) * ADCvolt / (float)ADCsteps, 4, 0, s);
-                strcat(s, "mV");
-            }
-            break;
-        }
-
-        case 9: {                                               // integration term
-            sprintf(s, "%6ld", secondData.realTTTintegrationTerm);
-            break;
-        }
-
-        case 10: {                                              // change v2.00: globe lead (-) /lag (+) with respect to rotating magnetic field (coils), in degrees
-            strcpy(s, " --.- deg");
-            if (statusData.rotationStatus == rotLocked) {
-                uint8_t rotTimeIndex = globeMetrics[attributeIndex_rotTimes];
-                int setRotTime = *(globeMetrics_valueListsPointers[attributeIndex_rotTimes] + rotTimeIndex);
-                float angle = (greenwichData.globeBehindCoilField_time * 360.F) / setRotTime;
-                if (abs(angle) < 100.f) { dtostrf(angle, 5, 1, s); }
-                else { dtostrf(angle, 5, 0, s); }
-                strcat(s, " deg");
-            }
-            break;
-        }
-
-
-        case 11: {                                              // ADC conversion complete ISR routine duration measured
-            dtostrf(smoothedMeasurements.ISRdurationSmooth / fastDataRateSamplingPeriods, 5, 0, s); // divide by sampling periods to get average
-            strcat(s, microSecSymbol);
-            break;
-        }
-
-        case 12: {                                              // processor load
-            // idleLoopMicrosSmooth: smoothed total idle micro seconds in 128 sample periods
-            // 1000 * fastDataRateSamplingPeriods: total microseconds available in 128 sample periods
-            dtostrf(((1E3F * (float)fastDataRateSamplingPeriods - smoothedMeasurements.idleLoopMicrosSmooth) * 100.F / (1E3F * (float)fastDataRateSamplingPeriods)), 6, 1, s); // as a percentage (whole number)
-            strcat(s, "%");
-            break;
-        }
-
-        case 13: {
-            dtostrf(presetGain * analogGain / 10. + gainStepSize * (attributeValue - centerPointStep), 11, 4, s);
-            break;
-        }
-        case 14: {
-            dtostrf(presetIntTimeCst + intTimeCstStepSize * (attributeValue - centerPointStep), 7, 1, s);
+    case 0: {                                               // set rotation time
+        paramValue = *(globeMetrics_valueListsPointers[attributeIndex] + attributeValue);
+        strcpy(s, "    off");
+        if (paramValue != 0) {
+            dtostrf(((float)paramValue) / 1000., 6, 2, s);
             strcat(s, "s");
-            break;
         }
-        case 15: {
-            dtostrf((presetDifTimeCst + difTimeStepSize * (attributeValue - centerPointStep)) * 1000., 6, 3, s);
-            strcat(s, milliSecSymbol);
-            break;
+        break;
+    }
+
+    case 1: {                                               // actual rotation time
+        strcpy(s, " --.--s");
+        if (statusData.rotationStatus >= rotUnlocked) {     // from latest status change event before write
+            dtostrf(((float)greenwichData.globeRotationTime) / 1000., 6, 2, s);
+            strcat(s, "s");
         }
-        case 16: {
-            // coil phase in 2-degrees increments (0: 0 degrees, 89: 178 degrees, 90: -180 degrees, 179: -2 degrees
-            sprintf(s, "%+5d deg", (attributeValue < 90) ? (attributeValue << 1) : (attributeValue << 1) - 360);
-            break;
+        break;
+    }
+
+    case 2: {                                               // change v2.00: globe lead (-) /lag (+) with respect to rotating magnetic field (coils), in seconds
+        strcpy(s, "   -.--s");
+        if (statusData.rotationStatus == rotLocked) {       // from latest status change event before write
+            dtostrf(((float)greenwichData.globeBehindCoilField_time) / 1000., 7, 2, s);
+            strcat(s, "s");
         }
+        break;
+    }
+
+    case 3: {                                                // time globe rotation is locked to rotating magnetic field
+        formatTime(s, (statusData.rotationStatus == rotLocked ? secondData.lockedSecond : 0), 0, &days, &hours, &min, &sec);
+        if (days > 0) { sprintf_P(s, str_fmtDayHour, days, hours); }
+        else { sprintf_P(s, str_fmtHourMinute, hours, min); }
+        break;
+    }
+
+    case 4: {                                                // time globe is floating
+        formatTime(s, (statusData.isFloating ? secondData.liftingSecond : 0), 0, &days, &hours, &min, &sec);
+        if (days > 0) { sprintf_P(s, str_fmtDayHour, days, hours); }
+        else { sprintf_P(s, str_fmtHourMinute, hours, min); }
+        break;
+    }
+
+    case 5: {                                               // temperature
+        dtostrf(((float)tempSmooth) / 100., 5, 1, s);
+        strcat(s, degreesSymbol);
+        break;
+    }
+
+    case 6: {                                               // avg duty cycle
+        // divide by sampling periods to get average ON cycles, divide by magnet cycles available to get ratio, x 100%
+        dtostrf((smoothedMeasurements.magnetOnCyclesSmooth / fastDataRateSamplingPeriods) * 100. / ((float)timer1Top), 5, 1, s); // in tenths of percent
+        strcat(s, "%");
+        break;
+    }
+
+    case 7: {                                               // globe lifting: reference for hall detector in milliVolt as read by Arduino (sensor value x analog gain)
+        paramValue = *(globeMetrics_valueListsPointers[attributeIndex] + attributeValue);
+        sprintf(s, "%5ldmV", paramValue);
+        break;
+    }
+
+    case 8: {                                               // error signal variance in milliVolt as read by Arduino (sensor value x analog gain)
+        strcpy(s, " ---mV");
+        if (statusData.isFloating) {                        // from latest fast rate update event before write
+            // divide by sampling periods to get avg error ADC steps, divide by 1024 steps, multiply by 5000 milliVolt range
+            dtostrf((smoothedMeasurements.errSignalMagnitudeSmooth / fastDataRateSamplingPeriods) * ADCvolt / (float)ADCsteps, 4, 0, s);
+            strcat(s, "mV");
+        }
+        break;
+    }
+
+    case 9: {                                               // integration term
+        sprintf(s, "%6ld", secondData.realTTTintegrationTerm);
+        break;
+    }
+
+    case 10: {                                              // change v2.00: globe lead (-) /lag (+) with respect to rotating magnetic field (coils), in degrees
+        strcpy(s, " --.- deg");
+        if (statusData.rotationStatus == rotLocked) {
+            uint8_t rotTimeIndex = globeMetrics[attributeIndex_rotTimes];
+            int setRotTime = *(globeMetrics_valueListsPointers[attributeIndex_rotTimes] + rotTimeIndex);
+            float angle = (greenwichData.globeBehindCoilField_time * 360.F) / setRotTime;
+            if (abs(angle) < 100.f) { dtostrf(angle, 5, 1, s); }
+            else { dtostrf(angle, 5, 0, s); }
+            strcat(s, " deg");
+        }
+        break;
+    }
+
+
+    case 11: {                                              // ADC conversion complete ISR routine duration measured
+        dtostrf(smoothedMeasurements.ISRdurationSmooth / fastDataRateSamplingPeriods, 5, 0, s); // divide by sampling periods to get average
+        strcat(s, microSecSymbol);
+        break;
+    }
+
+    case 12: {                                              // processor load
+        // idleLoopMicrosSmooth: smoothed total idle micro seconds in 128 sample periods
+        // 1000 * fastDataRateSamplingPeriods: total microseconds available in 128 sample periods
+        dtostrf(((1E3F * (float)fastDataRateSamplingPeriods - smoothedMeasurements.idleLoopMicrosSmooth) * 100.F / (1E3F * (float)fastDataRateSamplingPeriods)), 6, 1, s); // as a percentage (whole number)
+        strcat(s, "%");
+        break;
+    }
+
+    case 13: {
+        dtostrf(presetGain * analogGain / 10. + gainStepSize * (attributeValue - centerPointStep), 11, 4, s);
+        break;
+    }
+    case 14: {
+        dtostrf(presetIntTimeCst + intTimeCstStepSize * (attributeValue - centerPointStep), 7, 1, s);
+        strcat(s, "s");
+        break;
+    }
+    case 15: {
+        dtostrf((presetDifTimeCst + difTimeStepSize * (attributeValue - centerPointStep)) * 1000., 6, 3, s);
+        strcat(s, milliSecSymbol);
+        break;
+    }
+    case 16: {
+        // coil phase in 2-degrees increments (0: 0 degrees, 89: 178 degrees, 90: -180 degrees, 179: -2 degrees
+        sprintf(s, "%+5d deg", (attributeValue < 90) ? (attributeValue << 1) : (attributeValue << 1) - 360);
+        break;
+    }
     }
 }
 #endif
@@ -1796,7 +1792,7 @@ void writeLedStrip() {
     }
 }
 
-    // ========== send led strip data to hardware ==========
+// ========== send led strip data to hardware ==========
 
 void LSout(uint8_t* led, uint8_t* ledstripMasks) {                                              // output data to led strip 
     uint8_t startFrame[4]{ 0, 0, 0, 0 }, colorOffAndEndFrame[4]{ 0xFF, 0, 0, 0 };               // brightness, blue, green, red
@@ -1824,15 +1820,15 @@ void LSoneLedOut(uint8_t holdPortC, uint8_t* ledStrip4Bytes, uint8_t ledMask /* 
         b8 = (ledMask & B1) ? *ledStrip4Bytes : (uint8_t)0x00;                                  // 1 byte
         for (int8_t i = 7; i >= 0; i--, b8 <<= 1) {                                             // shift out 8 bits
 
-        #if (BOARD_VERSION == 100)
+#if (BOARD_VERSION == 100)
             if (b8 & (uint8_t)0x80) { holdPortC |= portC_ledstripDataBit; }
             else { holdPortC &= ~portC_ledstripDataBit; }
-        #else
+#else
             // NOTE: original PORT D data does NOT need to be held and restored (but interrupts should hold and restore PORT D data)  
             PORTD = (b8 & (uint8_t)0x80) ? ledstripDataBits : (uint8_t)0x00;                    // currently, two ledstrips receive same data                       
-        #endif
+#endif
             ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-            // speed: no port reads, only two port writes
+                // speed: no port reads, only two port writes
                 PORTC = holdPortC & ~portC_IOdisableBit;                                        // setup led strip data at clock falling edge                                                        
                 PORTC = holdPortC | portC_IOdisableBit;                                         // clock in led strip data at clock rising edge
             }
@@ -1936,7 +1932,7 @@ void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue)
     trackFree();
 #endif
 
-     // only items that can be changed need to have an entry here 
+    // only items that can be changed need to have an entry here 
 
 
     if (attributeIndex >= globeMetricsCount) { return; }
@@ -1945,54 +1941,54 @@ void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue)
 
     switch (attributeIndex) {
         // set rotation time
-        case attributeIndex_rotTimes:
-        {
-            ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
-                setRotationTime(attributeValue);
-                forceStatusEvent = true;                                    // 'not floating', 'no position sync' and 'rotation OFF' share same status, so force status re-write
-                eeprom_update_byte((uint8_t*)eepromByteIndex_rotTime, (uint8_t)attributeValue);   // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold
-            }
+    case attributeIndex_rotTimes:
+    {
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
+            setRotationTime(attributeValue);
+            forceStatusEvent = true;                                    // 'not floating', 'no position sync' and 'rotation OFF' share same status, so force status re-write
+            eeprom_update_byte((uint8_t*)eepromByteIndex_rotTime, (uint8_t)attributeValue);   // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold
         }
-        break;
+    }
+    break;
 
-        // vertical setpoint
-        case attributeIndex_hallmVoltRefs:
-        {
-            ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
-                long hallmVoltRef = *(globeMetrics_valueListsPointers[attributeIndex] + attributeValue); // globe vertical position ref in mVolt read by Arduino ADC
-                targetHallRef_ADCsteps = ((float)(ADCsteps * hallmVoltRef)) / ADCvolt;
-                forceStatusEvent = true;                                    // will force rewriting serial and LCD
-                eeprom_update_byte((uint8_t*)eepromByteIndex_vertSetPoint, (uint8_t)attributeValue);   // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold
-            }
+    // vertical setpoint
+    case attributeIndex_hallmVoltRefs:
+    {
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
+            long hallmVoltRef = *(globeMetrics_valueListsPointers[attributeIndex] + attributeValue); // globe vertical position ref in mVolt read by Arduino ADC
+            targetHallRef_ADCsteps = ((float)(ADCsteps * hallmVoltRef)) / ADCvolt;
+            forceStatusEvent = true;                                    // will force rewriting serial and LCD
+            eeprom_update_byte((uint8_t*)eepromByteIndex_vertSetPoint, (uint8_t)attributeValue);   // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold
         }
-        break;
+    }
+    break;
 
-        // coil phase
-        case attributeIndex_coilPhaseAdjust:
-        {
-            ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
-                phaseAdjustSteps = attributeValue;
-                eeprom_update_byte((uint8_t*)eepromByteIndex_coilPhaseAdjust, (uint8_t)attributeValue);   // update eeprom for the selected ('1') attribute
-                forceStatusEvent = true;                                    // will force rewriting serial and LCD
-            }
+    // coil phase
+    case attributeIndex_coilPhaseAdjust:
+    {
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
+            phaseAdjustSteps = attributeValue;
+            eeprom_update_byte((uint8_t*)eepromByteIndex_coilPhaseAdjust, (uint8_t)attributeValue);   // update eeprom for the selected ('1') attribute
+            forceStatusEvent = true;                                    // will force rewriting serial and LCD
         }
-        break;
+    }
+    break;
 
-        // eeprom eepromByteIndex_gain is now pointing to gain adjust step storage (byte 4) 
-        case attributeIndex_gainAdjust:
-        case attributeIndex_difTimeConstAdjust:
-        case attributeIndex_intTimeConstAdjust:
-        {
-            uint8_t eepromByteIndex = (attributeIndex == attributeIndex_gainAdjust) ? eepromByteIndex_gain :
-                (attributeIndex == attributeIndex_difTimeConstAdjust) ? eepromByteIndex_difTimeConst : eepromByteIndex_intTimeConst;                                                   // byte 4: gain adjust step
-            // update eeprom for specified characteristic (gain, int.tc or diff.tc) AND update PID settings (pidSettings)
-            ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
-                setPIDcontroller();
-                eeprom_update_byte((uint8_t*)eepromByteIndex, (uint8_t)attributeValue);  // update eeprom for the selected ('1') attribute
-                forceStatusEvent = true;                                    // will force rewriting serial and LCD
-            }
+    // eeprom eepromByteIndex_gain is now pointing to gain adjust step storage (byte 4) 
+    case attributeIndex_gainAdjust:
+    case attributeIndex_difTimeConstAdjust:
+    case attributeIndex_intTimeConstAdjust:
+    {
+        uint8_t* eepromByteIndex = (uint8_t*)((attributeIndex == attributeIndex_gainAdjust) ? ((uint32_t)eepromByteIndex_gain) :
+            (attributeIndex == attributeIndex_difTimeConstAdjust) ? ((uint32_t)eepromByteIndex_difTimeConst) : ((uint32_t)eepromByteIndex_intTimeConst));                                                   // byte 4: gain adjust step
+        // update eeprom for specified characteristic (gain, int.tc or diff.tc) AND update PID settings (pidSettings)
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
+            setPIDcontroller();
+            eeprom_update_byte((uint8_t*)eepromByteIndex, (uint8_t)attributeValue);  // update eeprom for the selected ('1') attribute
+            forceStatusEvent = true;                                    // will force rewriting serial and LCD
         }
-        break;
+    }
+    break;
     }
 }
 
@@ -2024,9 +2020,9 @@ void setPIDcontroller()
 void setRotationTime(int attributeValue)
 {
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                                     // interrupts off: interface with ISR and eeprom write
-    #if TRACK_FREE_MEM
+#if TRACK_FREE_MEM
         trackFree();
-    #endif
+#endif
 
         long newTargetGlobeRotationTime = *(globeMetrics_valueListsPointers[attributeIndex_rotTimes] + attributeValue);
         if (newTargetGlobeRotationTime == targetGlobeRotationTime) { return; }
@@ -2128,7 +2124,9 @@ SIGNAL(TIMER1_OVF_vect) {
     uint8_t holdPortBduringInt = PORTB;                                                     // hold current PORT B value (led strip could have changed PORT B I/O selection bits at the time this ISR occurs) 
     uint8_t holdPortDduringInt = PORTD;                                                     // hold current PORT D value (LCD driver can be updating PORT D in main loop at the time this ISR occurs) 
 
-    static uint8_t prevButtonStates{ pinD_keyBits };
+#if !WITH_WIRE_COMM
+    static uint8_t prevButtonStates{ (uint8_t)pinD_keyBits };
+#endif
     static uint16_t keyDownTimer{ 0 };                                                      // milliseconds - on-board cancel key only
 
     // if instructed by main loop, reset hardware watchdog
@@ -2185,7 +2183,7 @@ SIGNAL(TIMER1_OVF_vect) {
     // debounce switches / keys and produce (1) switch states and (2) key codes for pressed / released keys
     if ((millis16bits & B1111) == 0) {                                                      // 16 mS debounce time
         switchStates = dataInBuffer & pinD_switchStateBits;                                 // debounced
-    #if !WITH_WIRE_COMM
+#if !WITH_WIRE_COMM
         if (!programMode) {                                                                   // interpret signals SW3 to SW0 as buttons ? (corresponding 4 switches should all remain in the OFF (= high) position)
             // produce key code for last pushbutton pressed (+) or released (-)
             uint8_t keyNumber = 0;
@@ -2211,8 +2209,8 @@ SIGNAL(TIMER1_OVF_vect) {
                 buttonsPressed = buttonsPressed >> 1;                                       // buttons pressed
             }
         }
-    #endif
         prevButtonStates = switchStates;
+#endif
     }
 
     if ((keyDownTimer > 0) && (keyDownTimer <= 2000)) { keyDownTimer++; }
@@ -2263,8 +2261,8 @@ SIGNAL(ADC_vect) {
     // --------------
 
 #if highAnalogGain                                                                              // compensate for higher analog gain
-    constexpr long hallRange_ADCsteps{ (300 * analogGain) / 10 };                               // maximum deviation from hall reference (set point) used in calculations to prevent integer variable overflow, in ADC steps
-    constexpr long floatingGlobeHallRange_ADCsteps{ (100 * analogGain) / 10 };                  // maximum deviation from hall reference (set point) to check for 'non-floating' condition, in ADC steps
+    constexpr long hallRange_ADCsteps{ (300 * (long)analogGain) / 10 };                               // maximum deviation from hall reference (set point) used in calculations to prevent integer variable overflow, in ADC steps
+    constexpr long floatingGlobeHallRange_ADCsteps{ (100 * (long)analogGain) / 10 };                  // maximum deviation from hall reference (set point) to check for 'non-floating' condition, in ADC steps
 #else
     constexpr long hallRange_ADCsteps{ 300 };                                                   // maximum deviation from hall reference (set point) used in calculations to prevent integer variable overflow, in ADC steps
     constexpr long floatingGlobeHallRange_ADCsteps{ 100 };                                      // maximum deviation from hall reference (set point) to check for 'non-floating' condition, in ADC steps
@@ -2376,9 +2374,9 @@ SIGNAL(ADC_vect) {
     // lifting magnet status is enabled ? control globe levitation and rotation
     if (liftingMagnetEnabled) {
 
-    #if TRACK_FREE_MEM
+#if TRACK_FREE_MEM
         trackFree();
-    #endif
+#endif
 
         // (1): Control system for lifting magnet (PID)
         // --------------------------------------------
@@ -2432,9 +2430,9 @@ SIGNAL(ADC_vect) {
             // -------------------------------
             if (isGreenwich) {                                                                  // is a globe position sync (magnet just STARTED passing sensor)
 
-            #if TRACK_FREE_MEM
+#if TRACK_FREE_MEM
                 trackFree();
-            #endif
+#endif
 
                 // switch: test status of completed turn and, if condition is met, set status for next turn
                 switch (rotationStatus) {
@@ -2442,165 +2440,165 @@ SIGNAL(ADC_vect) {
 
 
 
-                    case rotNoPosSync:                                                          // no position sync since a while
-                    case rotFreeRunning:                                                        // NOT USED                        
-                    {
-                        lastTurnsInAutoLockRangeCount = 0;                                      // reset counter
-                        globeRotationTimeCount = 0;                                             // start counting time of current globe rotation
-                        rotationStatus = rotMeasuring;                                          // measure time of first rotation
-                    } break;
+                case rotNoPosSync:                                                          // no position sync since a while
+                case rotFreeRunning:                                                        // NOT USED                        
+                {
+                    lastTurnsInAutoLockRangeCount = 0;                                      // reset counter
+                    globeRotationTimeCount = 0;                                             // start counting time of current globe rotation
+                    rotationStatus = rotMeasuring;                                          // measure time of first rotation
+                } break;
 
-                    // last turn was only measuring time
-                    case rotMeasuring:
-                        rotationStatus = rotUnlocked;                                           // unlock
-                        // no break here: continue
+                // last turn was only measuring time
+                case rotMeasuring:
+                    rotationStatus = rotUnlocked;                                           // unlock
+                    // no break here: continue
 
-                    // last turn was unlocked 
-                    case rotUnlocked:
-                    {
-                        globeRotationTime = globeRotationTimeCount + 1;                         // time of last full globe rotation, in sampling periods
-                        globeRotationTimeCount = 0;                                             // start counting time of current globe rotation
+                // last turn was unlocked 
+                case rotUnlocked:
+                {
+                    globeRotationTime = globeRotationTimeCount + 1;                         // time of last full globe rotation, in sampling periods
+                    globeRotationTimeCount = 0;                                             // start counting time of current globe rotation
 
-                        // set magnetic field rotation time (coils)
-                        // ----------------------------------------
-                        // if globe rotation time is outside a calculated 'band', adapt magnetic field rotation time:
-                        // if globe rotation time is much too slow ( time >  threshold > target rotation time), than set a higher magnetic field rotation time
-                        // if globe rotation time is much too fast ( time <  threshold < target rotation time), than set a lower magnetic field rotation time
-                        // if in center speed range, set target rotation time
+                    // set magnetic field rotation time (coils)
+                    // ----------------------------------------
+                    // if globe rotation time is outside a calculated 'band', adapt magnetic field rotation time:
+                    // if globe rotation time is much too slow ( time >  threshold > target rotation time), than set a higher magnetic field rotation time
+                    // if globe rotation time is much too fast ( time <  threshold < target rotation time), than set a lower magnetic field rotation time
+                    // if in center speed range, set target rotation time
 
-                        const long stepTimeCurrentRotation = globeRotationTime / stepCount;                     // current globe rotation time, in milliseconds        
-                        const bool forceSlowDown = (globeRotationTime <= slowDown_maxGlobeRotationTime);        // set a target rotation time slightly higher than measured (slowing down)
-                        const bool forceSpeedUp = (globeRotationTime >= speedUp_minGlobeRotationTime);          // set a target rotation time slightly lower than measured (speeding up)
+                    const long stepTimeCurrentRotation = globeRotationTime / stepCount;                     // current globe rotation time, in milliseconds        
+                    const bool forceSlowDown = (globeRotationTime <= slowDown_maxGlobeRotationTime);        // set a target rotation time slightly higher than measured (slowing down)
+                    const bool forceSpeedUp = (globeRotationTime >= speedUp_minGlobeRotationTime);          // set a target rotation time slightly lower than measured (speeding up)
 
-                        stepTimeNewRotation = targetStepTime;                                                   // init
-                        if (forceSlowDown || forceSpeedUp) {
-                            const int index{ forceSlowDown ? 0 : 1 };
-                            float slope = (speedRatioSlowTurns[index] - speedRatioFastTurns[index]) / (12000. - 1000.);
-                            float speedRatio = speedRatioFastTurns[index] + slope * (globeRotationTime - 1000.);
-                            stepTimeNewRotation = stepTimeCurrentRotation / speedRatio;
+                    stepTimeNewRotation = targetStepTime;                                                   // init
+                    if (forceSlowDown || forceSpeedUp) {
+                        const int index{ forceSlowDown ? 0 : 1 };
+                        float slope = (speedRatioSlowTurns[index] - speedRatioFastTurns[index]) / (12000. - 1000.);
+                        float speedRatio = speedRatioFastTurns[index] + slope * (globeRotationTime - 1000.);
+                        stepTimeNewRotation = stepTimeCurrentRotation / speedRatio;
 
-                        #if TRACK_FREE_MEM
-                            trackFree();
-                        #endif
-
-                        }
-
-                        // if globe rotation time is inside a calculated 'band' (narrower than the band used to change magnetic field rotation time), flag this rotation as 'in autolock range' (but not yet locked)
-                        else {
-                            bool thisTurnInAutoLockRange = (globeRotationTime > autoLock_minGlobeRotationTime) && (globeRotationTime < autoLock_maxGlobeRotationTime); // check if in auto locking range
-                            uint8_t requiredTurnsInAutoLockRange{ (targetGlobeRotationTime >= 3000) ? 4 : 10 };
-                            lastTurnsInAutoLockRangeCount = thisTurnInAutoLockRange ? min(lastTurnsInAutoLockRangeCount + 1, requiredTurnsInAutoLockRange) : 0;
-
-                        #if TRACK_FREE_MEM
-                            trackFree();
-                        #endif
-
-                            // determine lock status and calculate sync error (when locked)
-                            if (lastTurnsInAutoLockRangeCount >= requiredTurnsInAutoLockRange) {    // minimum number of globe rotations in autolock range ?
-                                lockedRotations = 0;
-                                rotationOutOfSyncTime = 0;
-                                globeBehindCoilField_time = 0;                                     // name CHANGED v2.00                                               
-                                rotationStatus = rotLocked;
-                                break;
-                            }
-                        }
-
-                        // -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-                        // adjust the phase angle between the rotating globe and the rotating magnetic field generated by the six coils on each rotation.
-                        // the phase angle sets the starting angle of the rotating magnetic field (0 to 359 degrees), each time the reference meridian (the meridian where the 'Greenwich' magnet is located...
-                        // ...on the rotating globe) is detected by the hall sensor - WHICH IS NOW.
-
-                        // the phase angle is defined (in code, user adjustable) separately for lower and higher rotation speeds, and for speeding up / slowing down (4 defined values, in degrees).
-                        // note: the phase angle to be set depends on the position of the hall sensor detecting the reference ('Greenwich') meridian.
-                        //       if the hall sensor is moved in the direction of the rotation, the phase angle will decrease, and vice versa.
-                        //       a phase adjustment setting is available for the user to correct for the position of the hall sensor.
-                        //
-                        // the set phase angle is converted to stepNo (0 to 11) and rotationTimerSamplePeriod (fraction of a step) and counting starts again from there.
-                        // rotationTimerSamplePeriod value equals the required number of milliseconds (timer interrupts)
-                        // the actual orientation of the coil pairs magnetic fields is only changed when a full 'next' step is reached, per implementation (at the latest after 1/12 of one rotation, or 30 degrees).
-
-                        // NOTE: when unlocked, the phase lag is ALWAYS calculated and set at every turn of the globe, irrespective of the current globe rotation time.
-
-                        // example: a phase angle lag of 140 degrees is calculated. This is translated to 4.67 steps (140 * 12 / 360: one rotation corresponds to 12 steps).
-                        //          when the 'Greenwich' meridian passes the hall detector, the magnetic field should be set to 4.77 steps and counting up should be continue from there.
-                        //          in reality, the orientation of the magnetic field is set at the next full step, as per implementation (step 5 in this example).
-                        // -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-                        // calculated phase to set (degrees) = first degree term * rotation speed (rotations / second) + constant term (degrees)
-                        const int index = (globeRotationTime < targetGlobeRotationTime) ? 0 : 1;
-                        const long firstDegreeTerm = globeRotationLag_slope[index];      // slope    
-                        const long constantTerm = globeRotationLag_1s[index];      // offset    
-
-                        // phaseAdjustSteps: 0 to 179: angle in 2-degree units (1: 2 degrees, ... 179: 358 degrees = -2 degrees)
-                        long phaseToSet = (firstDegreeTerm * 1000) / globeRotationTime + constantTerm + (((phaseAdjustSteps << 1)) % 360);      // degrees 
-                        stepNo = phaseToSet * stepCount / 360;                                                                                  // integer division: 0 to step count - 1
-                        rotationTimerSamplePeriod = (phaseToSet * stepTimeNewRotation * stepCount) / 360 - stepNo * stepTimeNewRotation;        // integer division: accuracy !
-
-                    #if TRACK_FREE_MEM
+#if TRACK_FREE_MEM
                         trackFree();
-                    #endif
+#endif
 
                     }
-                    break;
 
+                    // if globe rotation time is inside a calculated 'band' (narrower than the band used to change magnetic field rotation time), flag this rotation as 'in autolock range' (but not yet locked)
+                    else {
+                        bool thisTurnInAutoLockRange = (globeRotationTime > autoLock_minGlobeRotationTime) && (globeRotationTime < autoLock_maxGlobeRotationTime); // check if in auto locking range
+                        uint8_t requiredTurnsInAutoLockRange{ (targetGlobeRotationTime >= 3000) ? (uint8_t)4 : (uint8_t)10 };
+                        lastTurnsInAutoLockRangeCount = thisTurnInAutoLockRange ? min(lastTurnsInAutoLockRangeCount + 1, requiredTurnsInAutoLockRange) : 0;
 
-                    // last turn was locked: keep track of sync error and unlock if above limit
-                    case rotLocked:
-                    {
-                        lockedRotations++;
-                        globeRotationTime = globeRotationTimeCount + 1;                         // time of last full globe rotation, in sampling periods
-                        globeRotationTimeCount = 0;                                             // start counting time of current globe rotation
+#if TRACK_FREE_MEM
+                        trackFree();
+#endif
 
-                        /*
-                        ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-                        when rotation is locked to the clock, the magnetic field generated by the 6 coils rotates at a fixed pace. This is the reference.
-                        The rotation time of each successive 360-degrees turn of the globe (displayed as 'actual rotation time') will slowly converge to the
-                        rotation time of this magnetic field, oscillating around it with a decreasing amplitude.
-                        This time of the last full globe rotation is measured  using a hall detector registering the time of each pass of the globe's 'ANTI_Greenwich'
-                        magnet (placed at the equator of the globe at 180 degrees longitude).
-
-                        Calculating the globe 'slip'
-                        ----------------------------
-                        If the coil is not slipping (and not ahead of the rotating magnetic field):
-                        The placement of the coils and the hall detector with respect to each other is such that at the start of one rotation of the magnetic field (t=0),
-                        the globe's anti-meridian (180 degrees longitude) is still 90 degrees away from the hall detector and approaching.
-                        The Greenwich meridian is then already 90 degrees past the hall detector (counterclockwise rotation).
-                        So, the hall detector pulse comes 1/4 of a turn too late: t(pulse) is 1/4 T (T: time of one turn of the coil's magnetic field rotation) if
-                        the globe is not slipping.
-
-                        => Without correction, it would seem that the globe is 90 degrees behind the magnetic field generated by the coils.
-                           We must subtract that time (1/4  T) to calculate the correct start time of the turn with reference to the coil rotation start time.
-
-                        If the globe is slipping, the calculated angle will be a bit greater than zero, if the globe is ahead the angle will be a bit less than 90 degrees.
-
-                        Convergence
-                        -----------
-                        Once the globe rotation time has converged to the set rotation time (coils magnetic field), ideally, the globe's two 'rotation' magnets will reside more or less in the center point...
-                        ...of the two poles of the rotating magnetic field. If the globe rotates a little too fast/too slow, the magnets will slow down/speed up globe rotation (and vice versa).
-                        But there's also the air resistance, which increases quadratically with the globe's rotation speed. The resulting force needs to be counteracted to get an equilibrium again:
-                        for higher speeds, the globe's rotation will lag a little more behind (resulting in a slightly higher force pushing the globe forward).
-
-                        Empirically the relationship between speed and globe rotation lag is found to be linear:
-                        globe rotation lag (degrees) = 51.167 x rotation speed (full rotations / second) + 3.078 degrees
-
-                        Just like the actual globe rotation time, the globe rotation lag is measured at each passing of the globe's 'Greenwich' magnet.
-
-                        Globe rotation lag (in degrees) can be useful as a starting point when defining the 'speed up' and 'slow down' phase adjust constants.
-                        ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-                        */
-
-                        // change v2.00: globe lead (-) /lag (+) with respect to rotating magnetic field (coils), in seconds
-                        // subtract a quarter turn because of hall sensor placement with respect to 't=0' position of coil magnetic field (see comment above)
-                        globeBehindCoilField_time = (stepNo * targetStepTime) + rotationTimerSamplePeriod - (targetGlobeRotationTime >> 2);   // converted to, and displayed in degrees in main loop
-                        
-                        // total globe lag (slip) or lead less than 1 / 4 rotation(targetStepTime * steps equals 1 rotation) ?
-                        bool withinTolerance = (4L * abs(globeBehindCoilField_time) <= (targetGlobeRotationTime));      
-                        if(globeRotationTime >= 13200){withinTolerance = false;}                                        // protection against globe stalling (12s (slowest rot. time) x 1.1) 
-                        if (!withinTolerance) { rotationStatus = rotUnlocked; lastTurnsInAutoLockRangeCount = 0; break; }
-
-                        rotationOutOfSyncTime = rotationOutOfSyncTime + (targetGlobeRotationTime - globeRotationTime);              
+                        // determine lock status and calculate sync error (when locked)
+                        if (lastTurnsInAutoLockRangeCount >= requiredTurnsInAutoLockRange) {    // minimum number of globe rotations in autolock range ?
+                            lockedRotations = 0;
+                            rotationOutOfSyncTime = 0;
+                            globeBehindCoilField_time = 0;                                     // name CHANGED v2.00                                               
+                            rotationStatus = rotLocked;
+                            break;
+                        }
                     }
-                    break;
+
+                    // -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+                    // adjust the phase angle between the rotating globe and the rotating magnetic field generated by the six coils on each rotation.
+                    // the phase angle sets the starting angle of the rotating magnetic field (0 to 359 degrees), each time the reference meridian (the meridian where the 'Greenwich' magnet is located...
+                    // ...on the rotating globe) is detected by the hall sensor - WHICH IS NOW.
+
+                    // the phase angle is defined (in code, user adjustable) separately for lower and higher rotation speeds, and for speeding up / slowing down (4 defined values, in degrees).
+                    // note: the phase angle to be set depends on the position of the hall sensor detecting the reference ('Greenwich') meridian.
+                    //       if the hall sensor is moved in the direction of the rotation, the phase angle will decrease, and vice versa.
+                    //       a phase adjustment setting is available for the user to correct for the position of the hall sensor.
+                    //
+                    // the set phase angle is converted to stepNo (0 to 11) and rotationTimerSamplePeriod (fraction of a step) and counting starts again from there.
+                    // rotationTimerSamplePeriod value equals the required number of milliseconds (timer interrupts)
+                    // the actual orientation of the coil pairs magnetic fields is only changed when a full 'next' step is reached, per implementation (at the latest after 1/12 of one rotation, or 30 degrees).
+
+                    // NOTE: when unlocked, the phase lag is ALWAYS calculated and set at every turn of the globe, irrespective of the current globe rotation time.
+
+                    // example: a phase angle lag of 140 degrees is calculated. This is translated to 4.67 steps (140 * 12 / 360: one rotation corresponds to 12 steps).
+                    //          when the 'Greenwich' meridian passes the hall detector, the magnetic field should be set to 4.77 steps and counting up should be continue from there.
+                    //          in reality, the orientation of the magnetic field is set at the next full step, as per implementation (step 5 in this example).
+                    // -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+                    // calculated phase to set (degrees) = first degree term * rotation speed (rotations / second) + constant term (degrees)
+                    const int index = (globeRotationTime < targetGlobeRotationTime) ? 0 : 1;
+                    const long firstDegreeTerm = globeRotationLag_slope[index];      // slope    
+                    const long constantTerm = globeRotationLag_1s[index];      // offset    
+
+                    // phaseAdjustSteps: 0 to 179: angle in 2-degree units (1: 2 degrees, ... 179: 358 degrees = -2 degrees)
+                    long phaseToSet = (firstDegreeTerm * 1000) / globeRotationTime + constantTerm + (((phaseAdjustSteps << 1)) % 360);      // degrees 
+                    stepNo = phaseToSet * stepCount / 360;                                                                                  // integer division: 0 to step count - 1
+                    rotationTimerSamplePeriod = (phaseToSet * stepTimeNewRotation * stepCount) / 360 - stepNo * stepTimeNewRotation;        // integer division: accuracy !
+
+#if TRACK_FREE_MEM
+                    trackFree();
+#endif
+
+                }
+                break;
+
+
+                // last turn was locked: keep track of sync error and unlock if above limit
+                case rotLocked:
+                {
+                    lockedRotations++;
+                    globeRotationTime = globeRotationTimeCount + 1;                         // time of last full globe rotation, in sampling periods
+                    globeRotationTimeCount = 0;                                             // start counting time of current globe rotation
+
+                    /*
+                    ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+                    when rotation is locked to the clock, the magnetic field generated by the 6 coils rotates at a fixed pace. This is the reference.
+                    The rotation time of each successive 360-degrees turn of the globe (displayed as 'actual rotation time') will slowly converge to the
+                    rotation time of this magnetic field, oscillating around it with a decreasing amplitude.
+                    This time of the last full globe rotation is measured  using a hall detector registering the time of each pass of the globe's 'ANTI_Greenwich'
+                    magnet (placed at the equator of the globe at 180 degrees longitude).
+
+                    Calculating the globe 'slip'
+                    ----------------------------
+                    If the coil is not slipping (and not ahead of the rotating magnetic field):
+                    The placement of the coils and the hall detector with respect to each other is such that at the start of one rotation of the magnetic field (t=0),
+                    the globe's anti-meridian (180 degrees longitude) is still 90 degrees away from the hall detector and approaching.
+                    The Greenwich meridian is then already 90 degrees past the hall detector (counterclockwise rotation).
+                    So, the hall detector pulse comes 1/4 of a turn too late: t(pulse) is 1/4 T (T: time of one turn of the coil's magnetic field rotation) if
+                    the globe is not slipping.
+
+                    => Without correction, it would seem that the globe is 90 degrees behind the magnetic field generated by the coils.
+                       We must subtract that time (1/4  T) to calculate the correct start time of the turn with reference to the coil rotation start time.
+
+                    If the globe is slipping, the calculated angle will be a bit greater than zero, if the globe is ahead the angle will be a bit less than 90 degrees.
+
+                    Convergence
+                    -----------
+                    Once the globe rotation time has converged to the set rotation time (coils magnetic field), ideally, the globe's two 'rotation' magnets will reside more or less in the center point...
+                    ...of the two poles of the rotating magnetic field. If the globe rotates a little too fast/too slow, the magnets will slow down/speed up globe rotation (and vice versa).
+                    But there's also the air resistance, which increases quadratically with the globe's rotation speed. The resulting force needs to be counteracted to get an equilibrium again:
+                    for higher speeds, the globe's rotation will lag a little more behind (resulting in a slightly higher force pushing the globe forward).
+
+                    Empirically the relationship between speed and globe rotation lag is found to be linear:
+                    globe rotation lag (degrees) = 51.167 x rotation speed (full rotations / second) + 3.078 degrees
+
+                    Just like the actual globe rotation time, the globe rotation lag is measured at each passing of the globe's 'Greenwich' magnet.
+
+                    Globe rotation lag (in degrees) can be useful as a starting point when defining the 'speed up' and 'slow down' phase adjust constants.
+                    ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+                    */
+
+                    // change v2.00: globe lead (-) /lag (+) with respect to rotating magnetic field (coils), in seconds
+                    // subtract a quarter turn because of hall sensor placement with respect to 't=0' position of coil magnetic field (see comment above)
+                    globeBehindCoilField_time = (stepNo * targetStepTime) + rotationTimerSamplePeriod - (targetGlobeRotationTime >> 2);   // converted to, and displayed in degrees in main loop
+
+                    // total globe lag (slip) or lead less than 1 / 4 rotation(targetStepTime * steps equals 1 rotation) ?
+                    bool withinTolerance = (4L * abs(globeBehindCoilField_time) <= (targetGlobeRotationTime));
+                    if (globeRotationTime >= 13200) { withinTolerance = false; }                                        // protection against globe stalling (12s (slowest rot. time) x 1.1) 
+                    if (!withinTolerance) { rotationStatus = rotUnlocked; lastTurnsInAutoLockRangeCount = 0; break; }
+
+                    rotationOutOfSyncTime = rotationOutOfSyncTime + (targetGlobeRotationTime - globeRotationTime);
+                }
+                break;
                 }
             }
             // is NOT a globe position sync 
@@ -2612,7 +2610,7 @@ SIGNAL(ADC_vect) {
 
                         if (rotationStatus == rotLocked) {
                             // time of current locked rotation still within limits ? yes if time since last Greenwich detect is smaller than 1.25 turns 
-                            bool withinTolerance =  (globeRotationTimeCount<<2) < ((targetGlobeRotationTime<<2) + targetGlobeRotationTime);
+                            bool withinTolerance = (globeRotationTimeCount << 2) < ((targetGlobeRotationTime << 2) + targetGlobeRotationTime);
                             if (globeRotationTimeCount >= 13200) { withinTolerance = false; }                                        // protection against globe stalling (12s (slowest rot. time) x 1.1) 
                             if (!withinTolerance) {                                             // only when moving from locked --> unlocked
                                 lastTurnsInAutoLockRangeCount = 0;                              // for next globe position sync timer event
@@ -2673,25 +2671,25 @@ SIGNAL(ADC_vect) {
         bool dimmed = (millis16bits & B111) == B0000;                                           // dimmed, 1/8 on
 
         switch (rotationStatus) {
-            case rotNoPosSync:                                                                  // no position sync since a while
-                // green led is either ON or flashing (period = 256 mS, 1/4 on), depending floating status
-                greenLedOn = isFloating ? (targetGlobeRotationTime != 0) || (liftingSecond <= 5) : (millis16bits & 0b11111111) < 0b111111;  // not floating: green led flashes, period = 256 mS, 1/4 on
-                break;
-            case rotFreeRunning:                                                                // NOT USED
-                greenLedOn = !stepTick;
-                break;
-            case rotMeasuring:                                                                  // measuring
-                // measuring: green led flickers, period = 64 mS, 3/4 on
-                greenLedOn = (millis16bits & B111111) >= B010000;
-                break;
-            case rotUnlocked:                                                                   // not locked
-                // blue led signals step ticks; green led signals magnet passing sensor ('Greenwich' event)
-                blueLedOn = (dimmed || stepTick) && !greenwichTick;
-                greenLedOn = greenwichTick;
-                break;
-            case rotLocked:                                                                     // locked
-                // LED OFF
-                break;
+        case rotNoPosSync:                                                                  // no position sync since a while
+            // green led is either ON or flashing (period = 256 mS, 1/4 on), depending floating status
+            greenLedOn = isFloating ? (targetGlobeRotationTime != 0) || (liftingSecond <= 5) : (millis16bits & 0b11111111) < 0b111111;  // not floating: green led flashes, period = 256 mS, 1/4 on
+            break;
+        case rotFreeRunning:                                                                // NOT USED
+            greenLedOn = !stepTick;
+            break;
+        case rotMeasuring:                                                                  // measuring
+            // measuring: green led flickers, period = 64 mS, 3/4 on
+            greenLedOn = (millis16bits & B111111) >= B010000;
+            break;
+        case rotUnlocked:                                                                   // not locked
+            // blue led signals step ticks; green led signals magnet passing sensor ('Greenwich' event)
+            blueLedOn = (dimmed || stepTick) && !greenwichTick;
+            greenLedOn = greenwichTick;
+            break;
+        case rotLocked:                                                                     // locked
+            // LED OFF
+            break;
         }
     }
 
@@ -2713,15 +2711,15 @@ SIGNAL(ADC_vect) {
 
         // enable lifting magnet again, after a short delay, when hall detector has sensed main globe magnet (globe upward movement passing specific point, then downward movement passing other point further down)
         switch (minMagnetEnablingDelay) {
-            case -2:
-                if ((prevHallReading_ADCsteps >= hallRef_ADCsteps - floatingGlobeHallRange_ADCsteps) && (hallReading_ADCsteps < hallRef_ADCsteps - floatingGlobeHallRange_ADCsteps)) { minMagnetEnablingDelay = -1; }   // upward globe movement ?
-                break;
-            case -1:
-                if ((prevHallReading_ADCsteps <= hallRef_ADCsteps + floatingGlobeHallRange_ADCsteps) && (hallReading_ADCsteps > hallRef_ADCsteps + floatingGlobeHallRange_ADCsteps)) { minMagnetEnablingDelay = 0; }    // downward globe movement ?
-                break;
-            default:
-                minMagnetEnablingDelay++;
-                break;
+        case -2:
+            if ((prevHallReading_ADCsteps >= hallRef_ADCsteps - floatingGlobeHallRange_ADCsteps) && (hallReading_ADCsteps < hallRef_ADCsteps - floatingGlobeHallRange_ADCsteps)) { minMagnetEnablingDelay = -1; }   // upward globe movement ?
+            break;
+        case -1:
+            if ((prevHallReading_ADCsteps <= hallRef_ADCsteps + floatingGlobeHallRange_ADCsteps) && (hallReading_ADCsteps > hallRef_ADCsteps + floatingGlobeHallRange_ADCsteps)) { minMagnetEnablingDelay = 0; }    // downward globe movement ?
+            break;
+        default:
+            minMagnetEnablingDelay++;
+            break;
         }
         if (minMagnetEnablingDelay > enforcedMinDutyCyclePeriod) { minMagnetEnablingDelay = enforcedMinDutyCyclePeriod; }
         requestEnableMagnet = (minMagnetEnablingDelay == enforcedMinDutyCyclePeriod);

@@ -204,7 +204,7 @@ WireMaster::WireStatus WireMaster::sendAndReceiveMessage() {
         // transmit; in case of error, retry a few times (non-blocking) 
         bool ok = i2cWriteMessage(txOutBuffer);                                 // Wire write
         lastTaskTime_micros = now_micros;
-        if (!ok) {                                                              // Wire library transmit error 
+        if (!ok) {                                                              // Wire library sendAndReceiveMessage error 
             // manage retries: if exceeded MAX_RETRIES, drop the packet (advance tail)
             if (++sendRetryCount < MAX_TRIES_PER_PACKET) {                      // max. retries was reached before ?
                 // stay in SEND state: max. tries not yet attempted

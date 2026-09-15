@@ -64,7 +64,7 @@ MessageHandling::MessageHandling(GreenwichData& greenwichData, StatusData& statu
 
 MessageHandling::~MessageHandling() {};
 
-uint8_t MessageHandling::transmit() {
+uint8_t MessageHandling::sendAndReceiveMessage() {
     return (uint8_t)_wireMaster.sendAndReceiveMessage();                                    // return master or slave message in error
 }
 
@@ -105,7 +105,6 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
             if (p.status == rotNoPosSync) {
                 if (_statusData.isFloating) {
                     uint8_t rotTimeIndex = _globeMetrics[attributeIndex_rotTimes];  // index into list of rotation times
-                    int setRotationTime = *(globeMetrics_valueListsPointers[attributeIndex_rotTimes] + rotTimeIndex);
                     if (rotTimeIndex == 0) { p.status = wire_rotOff; }
                 }
                 else { p.status = wire_notFloating; }
@@ -248,6 +247,8 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
             _wireMaster.enqueueTx(M_MSG_COIL_PHASE_ADJUST_REQ, 0, nullptr, S_MSG_COIL_PHASE_ADJUST_SET, sizeof(I2C_s_coilPhaseAdjust_set));
         }
         break;
+
+        default: break;
     }
     msgTypeOut = MsgType::M_MSG_NONE;
     return;
@@ -298,7 +299,7 @@ bool MessageHandling::dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action
             if (!p->slaveHasData) { break; }
 
             // set rotation time is stored in globe attributes array, not in a struct
-            int rotTimesCount = globeMetrics_listLengths[attributeIndex_rotTimes];
+            int rotTimesCount = (int)(pgm_read_byte(&globeMetrics_listLengths[attributeIndex_rotTimes]));
             if ((p->rotationPeriodIndex >= 0) && (p->rotationPeriodIndex < rotTimesCount)) {
                 saveAndUseGlobeAttribute(attributeIndex_rotTimes, p->rotationPeriodIndex);
             }
@@ -343,7 +344,7 @@ bool MessageHandling::dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action
             if (!p->slaveHasData) { break; }
 
             // vertical position (in mVolt) is stored in the globe attributes array, not in a struct
-            int vertPosCount = globeMetrics_listLengths[attributeIndex_hallmVoltRefs];
+            int vertPosCount = (int)(pgm_read_byte(& globeMetrics_listLengths[attributeIndex_hallmVoltRefs]));
             if ((p->vertPosIndex >= 0) && (p->vertPosIndex < vertPosCount)) {
                 saveAndUseGlobeAttribute(attributeIndex_hallmVoltRefs, p->vertPosIndex);
             }

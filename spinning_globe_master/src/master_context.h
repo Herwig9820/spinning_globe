@@ -49,6 +49,7 @@ Spinning globe declarations shared with messageHandling library
 #include <Arduino.h>
 #include <stdlib.h>
 #include <util/atomic.h>                                    // atomic operations
+#include <avr/pgmspace.h>
 
 #define highAnalogGain 1                                    // 0: analog gain is 10, 1: analog gain is 15 (defined by resistors R9 to R12)
 
@@ -81,7 +82,18 @@ constexpr uint8_t LSminBrightnessLevel{ 0x00 };             // min: 0 (LS off)
 constexpr uint8_t LSmaxBrightnessLevel{ 0xff };             // 0x7f or 0xff; ((value + 1)^2 / 256) - 1 = gamma corrected value = 0x3f or 0xff) 
 
 
+
+
+extern const uint16_t rotationTimes[9] PROGMEM;
+extern const uint16_t hallMilliVolts[5] PROGMEM;
+extern const uint8_t globeMetrics_listLengths[17] PROGMEM;
+
+
+// globe attributes: '1': editable setting / '0': calculated value
+constexpr long const globeMetrics_editableFlags{ 0b11110000010000001 };                         // LSB: first globe selectedAttribute in list
+
 /*v1.0.1 high speed rotation times adapted or created new*/
+/*
 constexpr long const rotationTimes[] = { 0, 900, 1500, 3000, 4500, 6000, 7500, 9000, 12000 };   // values must be divisible by 12 (steps), 0 means OFF
 #if highAnalogGain                                                                              // TWO limits: voltage before opamp >= 100 mV, voltage after opamp <= 2700 mV (prevent output saturation)
 constexpr long const hallMilliVolts[] = { 1500, 1800, 2100, 2400, 2700 };                       // ADC setpoint expressed in mV (hall output after 15 x amplification by opamp, converted to mVolt)
@@ -93,17 +105,14 @@ constexpr long const hallMilliVolts[] = { 1000, 1200, 1400, 1600, 1800 };       
 // globe attributes: a list of basic settings (e.g.: set rotation time) and calculated values (e.g.: current rotation time)
 // array 'globeMetricsLabels' contains the corresponding labels 
 
-// globe attributes: '1': editable setting / '0': calculated value
-constexpr long const globeMetrics_editableFlags{ 0b11110000010000001 };                         // LSB: first globe selectedAttribute in list
-
 // globe attributes: lengths of individual value lists (0 if no value list (value range) or not a setting
 constexpr int const globeMetrics_listLengths[] = { sizeof(rotationTimes) / sizeof(rotationTimes[0]), 0, 0, 0, 0, 0, 0,
     sizeof(hallMilliVolts) / sizeof(hallMilliVolts[0]), 0, 0, 0, 0, 0, 0, 0, 0, 0 };            // 0 if no value list for selectedAttribute
 
+*/
 // globe selectedAttribute: pointers to value lists for individual attributes
-const long* const globeMetrics_valueListsPointers[] = { rotationTimes, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+const uint16_t* const globeMetrics_valueListsPointers[] = { rotationTimes, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
     hallMilliVolts, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };  // nullptr if no value list for globe selectedAttribute
-
 
 // ========== communication between (1) ISR and main, and (2) between main and message handling ==========
 
@@ -268,7 +277,7 @@ public:
 
 
 class GlobeTime {
-// Note: timer 1 reading assumes clock speed is 16Mhz
+    // Note: timer 1 reading assumes clock speed is 16Mhz
 
 private:
     uint32_t m_milliSecond, microSecond;
@@ -277,27 +286,27 @@ private:
 
 public:
 
-    uint32_t inline getMicros(uint32_t* secondsPtr = nullptr);
+    uint32_t inline getMicros(uint32_t* secondsPtr);
 
     uint32_t inline incrementMillis999() {
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             milliSecond++;            // total
             if (milliSecond == oneSecondCount) { milliSecond = 0; second++; }
-            return milliSecond;
         }
+        return milliSecond;
     }
 
     uint32_t inline getSecond() {
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-            return second;
         }
+        return second;
     }
 
     uint32_t inline getMillis(uint32_t* secondsPtr = nullptr) {             // return millis in current second & seconds as well (run time in micros = seconds * 1E6 + micros)
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             if (secondsPtr != nullptr) { *secondsPtr = second; }            // total
-            return milliSecond;
         }
+        return milliSecond;
     }
 };
 
