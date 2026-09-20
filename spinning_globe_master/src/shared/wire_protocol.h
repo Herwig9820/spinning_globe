@@ -221,8 +221,12 @@ Declarations common to the wire master (classic nano) and wire slave (nano ESP32
 
 // Packet (message) sizing 
 static constexpr uint8_t HEADER_SIZE = 4;               // message type, message size, message sequence number, spare
-static constexpr uint8_t SLAVE_PAYLOAD_MAX = 24;        // max. payload sizes in bytes 
-static constexpr uint8_t MASTER_PAYLOAD_MAX = 24;
+static constexpr uint8_t SLAVE_PAYLOAD_MAX = 4;         // max. slave payload sizes in bytes 
+static constexpr uint8_t MASTER_PAYLOAD_MAX = 24;       // max. master payload size
+
+static_assert(HEADER_SIZE + MASTER_PAYLOAD_MAX + 1 <= 32, "frame exceeds Wire BUFFER_LENGTH");
+static_assert(HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1 <= 32, "frame exceeds Wire BUFFER_LENGTH");
+
 
 // ---- transport layer: frame layout ----
 namespace WireFrame {
@@ -374,6 +378,12 @@ struct __attribute__((packed)) I2C_m_telemetry_extra {
     uint32_t eventsMissed{ 0 };                     // keeps track of events missed (not used at this stage)    
 };
 
+static_assert(sizeof(I2C_m_status) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
+static_assert(sizeof(I2C_m_greenwich) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
+static_assert(sizeof(I2C_m_telemetry) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
+static_assert(sizeof(I2C_m_telemetry_extra) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
+
+
 // ensure consistency between master and slave
 using I2C_m_globeSettings = I2C_globeSettings;      // '_m_': data flows from wire master to wire slave 
 using I2C_m_PIDsettings = I2C_PIDsettings;
@@ -381,21 +391,26 @@ using I2C_m_coilPhaseAdjust = I2C_coilPhaseAdjust;
 using I2C_m_vertPosSetpoint = I2C_vertPosSetpoint;
 using I2C_m_buttonStates = I2C_buttonStates;
 
+static_assert(sizeof(I2C_m_globeSettings) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
+static_assert(sizeof(I2C_m_PIDsettings) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
+static_assert(sizeof(I2C_m_coilPhaseAdjust) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
+static_assert(sizeof(I2C_m_vertPosSetpoint) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
+static_assert(sizeof(I2C_m_buttonStates) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
+
 
 // ========== I2C message payloads: diagnostic messages from master to slave ==========
 
 // transport level counters
-struct I2C_m_masterSendStats {
+struct __attribute__((packed))  I2C_m_masterSendStats {
     uint32_t I_stats_tx_sent = 0;                   // info: counts     
     uint32_t W_stats_tx_retrying = 0;               // warning: count 
     uint32_t E_stats_tx_wireXmitError = 0;
     uint32_t E_stats_tx_full = 0;                   // errors: counts
 
-    uint32_t inline errorMsgCount() { return W_stats_tx_retrying + E_stats_tx_wireXmitError + E_stats_tx_full; }
     void inline zeroMembers() { I_stats_tx_sent = W_stats_tx_retrying = E_stats_tx_wireXmitError = E_stats_tx_full = 0; }
 };
 
-struct I2C_m_masterReceiveStats {
+struct __attribute__((packed))  I2C_m_masterReceiveStats {
     uint32_t I_stats_rx_received = 0;
     uint32_t E_stats_rx_checksum = 0;
     uint32_t E_stats_rx_timeOut = 0;
@@ -403,9 +418,11 @@ struct I2C_m_masterReceiveStats {
     uint32_t E_stats_rx_seqMismatch = 0;
     uint32_t E_stats_rx_full = 0;
 
-    uint32_t inline errorMsgCount() { return E_stats_rx_checksum + E_stats_rx_timeOut + E_stats_rx_seqMismatch + E_stats_rx_typeMismatch + E_stats_rx_full; }
     void inline zeroMembers() { I_stats_rx_received = E_stats_rx_checksum = E_stats_rx_timeOut = E_stats_rx_seqMismatch = E_stats_rx_typeMismatch = E_stats_rx_full = 0; }
 };
+
+static_assert(sizeof(I2C_m_masterSendStats) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
+static_assert(sizeof(I2C_m_masterReceiveStats) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");
 
 
 // ========== I2C message payloads: messages from slave to master ==========
@@ -425,6 +442,14 @@ using I2C_s_PIDsettings_set = I2C_PIDsettings;
 using I2C_s_coilPhaseAdjust_set = I2C_coilPhaseAdjust;
 using I2C_s_vertPosSetpoint_set = I2C_vertPosSetpoint;
 using I2C_s_buttonStates_set = I2C_buttonStates;
+
+static_assert(sizeof(I2C_s_ack) <= SLAVE_PAYLOAD_MAX, "raise SLAVE_PAYLOAD_MAX");
+static_assert(sizeof(I2C_s_globeSettings_set) <= SLAVE_PAYLOAD_MAX, "raise SLAVE_PAYLOAD_MAX");
+static_assert(sizeof(I2C_s_PIDsettings_set) <= SLAVE_PAYLOAD_MAX, "raise SLAVE_PAYLOAD_MAX");
+static_assert(sizeof(I2C_s_coilPhaseAdjust_set) <= SLAVE_PAYLOAD_MAX, "raise SLAVE_PAYLOAD_MAX");
+static_assert(sizeof(I2C_s_vertPosSetpoint_set) <= SLAVE_PAYLOAD_MAX, "raise SLAVE_PAYLOAD_MAX");
+static_assert(sizeof(I2C_s_buttonStates_set) <= SLAVE_PAYLOAD_MAX, "raise SLAVE_PAYLOAD_MAX");
+
 
 /* ========== END OF COMMON SECTION BETWEEN WIRE MASTER AND WIRE SLAVE ========== */
 

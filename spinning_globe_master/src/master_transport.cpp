@@ -70,6 +70,27 @@ Note on AVR MCU's
 ===============================================================================
 */
 
+#include "master_context.h"        // must come first: defines WITH_WIRE_COMM
+
+#if !defined(WITH_WIRE_COMM)
+#error "WITH_WIRE_COMM is not defined - check master_context.h is included"
+#endif
+
+// This guard is NOT about the code below: -ffunction-sections plus --gc-sections
+// already discard every unreferenced function, so an unused WireMaster costs
+// nothing. The guard exists solely to suppress the #include <Wire.h>.
+//
+// Including it makes the builder compile the Wire library, and twi.c contains
+// ISR(TWI_vect). Interrupt vectors are KEEP-anchored in the linker script, so an
+// unused TWI ISR can never be collected - it is reachable from hardware, not from
+// code. The function bodies are inside the guard only because they cannot compile
+// without the header.
+//
+// Measured on Nano/atmega328p: 962 bytes of flash (566 of which is the ISR itself)
+// and 113 bytes of RAM (the three 32-byte twi buffers plus state variables).
+ 
+#if WITH_WIRE_COMM
+
 #include <Wire.h>
 #include "master_transport.h"
 
@@ -97,10 +118,6 @@ RING BUFFER IMPLEMENTATION
 bool WireMaster::enqueueTx(uint8_t msgType, uint8_t payloadSize, const void* payload, uint8_t expReplyMsgType, uint8_t expReplyPayloadSize) {
     
     static uint8_t msgSeqNum{0};
-
-#if TRACK_FREE_MEM
-    trackFree();
-#endif
 
     uint8_t next = (txHead + 1) % TX_QUEUE_SIZE;
     if (next == txTail) {                                           // queue full ?
@@ -137,11 +154,6 @@ bool WireMaster::enqueueTx(uint8_t msgType, uint8_t payloadSize, const void* pay
 // ========== dequeueRx: safe from ISR. Returns true if enqueued, false if queue empty ==========
 
 bool WireMaster::dequeueRx(uint8_t& msgType, uint8_t& payloadSize, void* payload) {
-#if TRACK_FREE_MEM
-    trackFree();
-#endif
-
-
     // 8-bit index: atomic access by nature
     if (rxHead == rxTail) { return false; }                         // rx queue empty ?
 
@@ -165,10 +177,6 @@ bool WireMaster::dequeueRx(uint8_t& msgType, uint8_t& payloadSize, void* payload
 // must be frequently called from within main loop 
 
 WireMaster::WireStatus WireMaster::sendAndReceiveMessage() {
-#if TRACK_FREE_MEM
-    trackFree();
-#endif
-
     static uint8_t expReplyMsgType, expReplyMsgSize{}, expReplySeqNumber{};
 
     static unsigned long lastTaskTime_micros = 0;                   // delay scheduling
@@ -342,10 +350,6 @@ void WireMaster::getAndClearReceiveStats(I2C_m_masterReceiveStats& receiveStatSn
 // ================= HELPERS: SEND TX QUEUE TAIL  =================
 
 bool WireMaster::copyTXqueueTailToOut(uint8_t* const out, uint8_t& expReplyMsgType, uint8_t& expReplyMsgSize, uint8_t&expReplySeqNum) {
-#if TRACK_FREE_MEM
-    trackFree();
-#endif
-
     uint8_t head, tail;
     head = txHead;
     tail = txTail;
@@ -365,10 +369,6 @@ bool WireMaster::copyTXqueueTailToOut(uint8_t* const out, uint8_t& expReplyMsgTy
 
 
 bool WireMaster::i2cWriteMessage(const uint8_t* out) {
-#if TRACK_FREE_MEM
-    trackFree();
-#endif
-
     uint8_t msgLength = HEADER_SIZE + out[WireFrame::OFFSET_PAYLOAD_SIZE] + 1;                   // message ID, payload length, checksum
     bool ok{ false };
     Wire.beginTransmission(I2C_SLAVE_ADDR);
@@ -383,10 +383,6 @@ bool WireMaster::i2cWriteMessage(const uint8_t* out) {
 // ========== HELPERS: RECEIVE RX QUEUE HEAD ===========
 
 bool WireMaster::i2cReadMessage(uint8_t* in, uint8_t expReplyMsgSize) {
-#if TRACK_FREE_MEM
-    trackFree();
-#endif
-
     // if the slave sends less  bytes than expected, the Wire master will pad with 0xFF bytes. Extra bytes sent are simply discarded 
 
     // calculation of blocking time out value: at 100 kHz, sending one byte takes approx. 100 microseconds
@@ -415,11 +411,7 @@ bool WireMaster::i2cReadMessage(uint8_t* in, uint8_t expReplyMsgSize) {
 
 
 WireMaster::WireStatus WireMaster::copyInToRXqueueHead(uint8_t* const in, uint8_t expReplyMsgType, uint8_t expReplyMsgSize, uint8_t expReplySeqNumber) {
-#if TRACK_FREE_MEM
-    trackFree();
-#endif
-
-// compute next head index in standard SPSC ring-buffer
+    // compute next head index in standard SPSC ring-buffer
     uint8_t head = rxHead;
     uint8_t next = (head + 1) % RX_QUEUE_SIZE;
 
@@ -460,6 +452,6 @@ WireMaster::WireStatus WireMaster::copyInToRXqueueHead(uint8_t* const in, uint8_
     return WireStatus::I_xmitOK;
 }
 
-
+#endif
 
 

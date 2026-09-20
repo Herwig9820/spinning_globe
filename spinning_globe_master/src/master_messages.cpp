@@ -124,7 +124,7 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
             }
             if (p.status == rotLocked) {  // this status does not occur when rotation is OFF
                 uint8_t rotTimeIndex = _globeMetrics[attributeIndex_rotTimes];
-                int setRotationTime = *(globeMetrics_valueListsPointers[attributeIndex_rotTimes] + rotTimeIndex);
+                uint16_t setRotationTime = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex_rotTimes] + rotTimeIndex);
                 // globe ahead of coil rotation (-) / slipping (+) in ms and in degrees 10th of degrees (to keep accuracy)
                 // globe lead (-) /lag (+) with respect to rotating magnetic field (coils)
                 p.globeSlip_time = _greenwichData.globeBehindCoilField_time;                                    // milliseconds

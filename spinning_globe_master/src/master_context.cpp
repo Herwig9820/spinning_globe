@@ -40,12 +40,11 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 #include "master_context.h"
 #include "shared/wire_hw_config.h"
 
-
 // values must be divisible by 12 (steps), 0 means OFF
-const uint16_t rotationTimes[9] PROGMEM =
-{ 0, 900, 1500, 3000, 4500, 6000, 7500, 9000, 12000 };
+const uint16_t rotationTimes[9] PROGMEM = { 0, 900, 1500, 3000, 4500, 6000, 7500, 9000, 12000 };
 
-#if highAnalogGain
+/*v1.0.1 high speed rotation times adapted or created new*/
+#if HIGH_ANALOG_GAIN
 const uint16_t hallMilliVolts[5] PROGMEM = { 1500, 1800, 2100, 2400, 2700 };
 #else
 const uint16_t hallMilliVolts[5] PROGMEM = { 1000, 1200, 1400, 1600, 1800 };
@@ -84,10 +83,6 @@ bool GlobeEvents::addChunk(uint8_t eventType, uint8_t newChunkSize, uint8_t** me
             OK = (freeChunkSize >= newChunkSize);
             wrap = OK;
         }
-
-    #if TRACK_FREE_MEM
-        trackFree();
-    #endif
 
         if (OK) {                                                                                   // room available to store next message
             if (isEmpty) { oldestMessageStartPtr = eventBuffer; newestMessageStartPtr = eventBuffer; }
@@ -246,10 +241,6 @@ bool VisualRing::startRing(uint8_t sequences, uint8_t colorChangesInSequence, ui
 // ========== advance one step in the ring sequence ==========
 
 void VisualRing::advanceRingOneStep() {
-#if TRACK_FREE_MEM
-    trackFree();
-#endif
-
     _changeStateNow = false;
 
     // a small state machine to control ring color timing
@@ -301,4 +292,3 @@ void VisualRing::advanceRingOneStep() {
         break;
     }
 };
-

@@ -51,7 +51,13 @@ Spinning globe declarations shared with messageHandling library
 #include <util/atomic.h>                                    // atomic operations
 #include <avr/pgmspace.h>
 
-#define highAnalogGain 1                                    // 0: analog gain is 10, 1: analog gain is 15 (defined by resistors R9 to R12)
+#define WITH_WIRE_COMM 1                                    // select the operating mode: with or without the Wire extension (see above)
+#define HIGH_ANALOG_GAIN 1                                  // 0: analog gain is 10, 1: analog gain is 15 (defined by resistors R9 to R12)
+
+#define DEBUG 0                                             // !!!! currently does nothing when WITH_WIRE_COMM 1 !!!!
+#define TEST_SHOW_STATS 0                                   // only for testing (event message mechanism)
+#define STACK_HIGH_WATER_MARK 1                             // reports ram not touched since power on
+
 
 // rotNoPosSync: also if rotation OFF or not floating; WIRE ONLY: 2 extra states in these cases
 enum rotStatus :uint8_t { rotNoPosSync, rotFreeRunning, rotMeasuring, rotUnlocked, rotLocked, wire_rotOff, wire_notFloating };
@@ -92,24 +98,6 @@ extern const uint8_t globeMetrics_listLengths[17] PROGMEM;
 // globe attributes: '1': editable setting / '0': calculated value
 constexpr long const globeMetrics_editableFlags{ 0b11110000010000001 };                         // LSB: first globe selectedAttribute in list
 
-/*v1.0.1 high speed rotation times adapted or created new*/
-/*
-constexpr long const rotationTimes[] = { 0, 900, 1500, 3000, 4500, 6000, 7500, 9000, 12000 };   // values must be divisible by 12 (steps), 0 means OFF
-#if highAnalogGain                                                                              // TWO limits: voltage before opamp >= 100 mV, voltage after opamp <= 2700 mV (prevent output saturation)
-constexpr long const hallMilliVolts[] = { 1500, 1800, 2100, 2400, 2700 };                       // ADC setpoint expressed in mV (hall output after 15 x amplification by opamp, converted to mVolt)
-#else
-constexpr long const hallMilliVolts[] = { 1000, 1200, 1400, 1600, 1800 };                           // ADC setpoint expressed in mV (hall output after 10 x amplification by opamp, converted to mVolt)
-#endif
-
-
-// globe attributes: a list of basic settings (e.g.: set rotation time) and calculated values (e.g.: current rotation time)
-// array 'globeMetricsLabels' contains the corresponding labels 
-
-// globe attributes: lengths of individual value lists (0 if no value list (value range) or not a setting
-constexpr int const globeMetrics_listLengths[] = { sizeof(rotationTimes) / sizeof(rotationTimes[0]), 0, 0, 0, 0, 0, 0,
-    sizeof(hallMilliVolts) / sizeof(hallMilliVolts[0]), 0, 0, 0, 0, 0, 0, 0, 0, 0 };            // 0 if no value list for selectedAttribute
-
-*/
 // globe selectedAttribute: pointers to value lists for individual attributes
 const uint16_t* const globeMetrics_valueListsPointers[] = { rotationTimes, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
     hallMilliVolts, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };  // nullptr if no value list for globe selectedAttribute
