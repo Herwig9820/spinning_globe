@@ -51,11 +51,11 @@ Spinning globe declarations shared with messageHandling library
 #include <util/atomic.h>                                    // atomic operations
 #include <avr/pgmspace.h>
 
-#define WITH_WIRE_COMM 1                                    // select the operating mode: with or without the Wire extension (see above)
+#define WITH_WIRE_COMM 0                                    // select the operating mode: with or without the Wire extension (see above)
 #define HIGH_ANALOG_GAIN 1                                  // 0: analog gain is 10, 1: analog gain is 15 (defined by resistors R9 to R12)
 
-#define DEBUG 0                                             // !!!! currently does nothing when WITH_WIRE_COMM 1 !!!!
-#define TEST_SHOW_STATS 0                                   // only for testing (event message mechanism)
+// use for debugging
+#define WIRE_COMM_DEBUG 0                                   // only in wire comm mode
 #define STACK_HIGH_WATER_MARK 1                             // reports ram not touched since power on
 
 
@@ -87,20 +87,18 @@ constexpr uint8_t LSbrightnessItemCount{ 3 };               // max no of brightn
 constexpr uint8_t LSminBrightnessLevel{ 0x00 };             // min: 0 (LS off) 
 constexpr uint8_t LSmaxBrightnessLevel{ 0xff };             // 0x7f or 0xff; ((value + 1)^2 / 256) - 1 = gamma corrected value = 0x3f or 0xff) 
 
-
-
-
 extern const uint16_t rotationTimes[9] PROGMEM;
 extern const uint16_t hallMilliVolts[5] PROGMEM;
-extern const uint8_t globeMetrics_listLengths[17] PROGMEM;
+extern const uint8_t globeMetrics_listLengths[20] PROGMEM;
 
 
 // globe attributes: '1': editable setting / '0': calculated value
-constexpr long const globeMetrics_editableFlags{ 0b11110000010000001 };                         // LSB: first globe selectedAttribute in list
+constexpr long const globeMetrics_editableFlags{ 0b11110000010000000001 };                         // LSB: first globe selectedAttribute in list
 
 // globe selectedAttribute: pointers to value lists for individual attributes
 const uint16_t* const globeMetrics_valueListsPointers[] = { rotationTimes, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-    hallMilliVolts, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };  // nullptr if no value list for globe selectedAttribute
+    hallMilliVolts, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };  // nullptr if no value list for globe selectedAttribute
+
 
 // ========== communication between (1) ISR and main, and (2) between main and message handling ==========
 
@@ -144,7 +142,7 @@ struct EventData {
     uint8_t activeEventType{ eNoEvent };
     uint8_t eventsPending{ 0 }, largestEventsPending{ 0 };                          // No of ISR events currently logged for processing in main loop 
     unsigned int eventBufferBytesUsed{ 0 }, largestEventBufferBytesUsed{ 0 };       // No of ISR events logged for processing in main loop: all-time max
-    uint32_t eventsMissed{ 0 };                                                     // keeps track of events missed (not used at this stage)
+    uint32_t eventsMissed{ 0 };                                                     // total keeps track of events missed (not used at this stage)
 };
 
 struct LedStripSettings {
@@ -193,6 +191,14 @@ struct StepResponseData {
     uint16_t count, hallReading_ADCsteps, TTTcontrOut;
 };
 
+
+// ========== helper functions  ==========
+
+void printUnsignedLongPadZeros(uint32_t v, uint8_t width);
+void printSignedLongPad(int32_t v, uint8_t width);
+void print2(uint8_t v);
+void printUnsignedLongPad(uint32_t v, uint8_t width);
+void printFloatPad(float x, uint8_t width, uint8_t decimals);
 
 // ========== class VisualRing: state machine creating a signal used to produce a 'ring' sequence  ==========
 /*

@@ -36,7 +36,8 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 ===============================================================================================
 */
 
-#include <util/atomic.h>                                    
+#include <util/atomic.h>
+#include <math.h>
 #include "master_context.h"
 #include "shared/wire_hw_config.h"
 
@@ -50,10 +51,82 @@ const uint16_t hallMilliVolts[5] PROGMEM = { 1500, 1800, 2100, 2400, 2700 };
 const uint16_t hallMilliVolts[5] PROGMEM = { 1000, 1200, 1400, 1600, 1800 };
 #endif
 
-const uint8_t globeMetrics_listLengths[17] PROGMEM =
+const uint8_t globeMetrics_listLengths[20] PROGMEM =
 { sizeof(rotationTimes) / sizeof(rotationTimes[0]), 0, 0, 0, 0, 0, 0,
-  sizeof(hallMilliVolts) / sizeof(hallMilliVolts[0]), 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+  sizeof(hallMilliVolts) / sizeof(hallMilliVolts[0]), 0, 0, 0, 0, 0, 0, 0, 0, 0,0,0,0 };
 
+
+/*
+============================================================================
+helper functions
+============================================================================
+*/
+
+// print an unsigned long integer right-aligned in a fixed-width print field, padded with spaces  
+void printUnsignedLongPad(uint32_t v, uint8_t width) {
+    uint8_t digits = 1;
+    for (uint32_t t = v; t >= 10; t /= 10) { digits++; }
+    while (digits++ < width) { Serial.write(' '); }
+    Serial.print(v);
+}
+
+// print a signed long integer right-aligned in a fixed-width print field, padded with zeros
+// note: if the print field is too small, minus sign and/ormost significant digits will be truncated 
+void printSignedLongPad(int32_t v, uint8_t width) {
+    uint8_t digits = (v < 0 ? 2 : 1);                             // at least one digit, one 'digit' extra for minus sign
+    for (uint32_t t = abs(v); t >= 10; t /= 10) { digits++;  }    // total digit count
+    while (digits++ < width) { Serial.write(' '); }
+    Serial.print(v);
+}
+
+// print an unsigned long integer right-aligned in a fixed-width print field, padded with zeros
+// note: if the print field is too small, most significant digits will be truncated 
+void printUnsignedLongPadZeros(uint32_t v, uint8_t width) {
+    uint32_t div = 1;
+    for (uint8_t i = 1; i < width; i++) { div *= 10; }
+    while (div > 0) {
+        Serial.write('0' + (v / div) % 10);
+        div /= 10;
+    }
+}
+
+// print 2-digit unsigned integers; pad with zero if a single digit value
+void print2(uint8_t v) {
+    Serial.write('0' + v / 10);
+    Serial.write('0' + v % 10);
+}
+
+// print a float right-aligned in a fixed-width print field, padded with spaces
+// decimals: 0 to 6
+void printFloatPad(float x, uint8_t width, uint8_t decimals) {
+    if (isnan(x)) { Serial.print(F("nan")); return; }
+
+    uint32_t scale = 1;
+    for (uint8_t i = 0; i < decimals; i++) { scale *= 10; }
+
+    bool neg = (x < 0);
+    if (neg) { x = -x; }
+    float scaledF = x * scale + 0.5f;                         // round half up, on the magnitude
+    if (scaledF > 4294967040.0f) { Serial.print(F("ovf")); return; }  // would not fit uint32_t
+
+    uint32_t scaled = (uint32_t)scaledF;
+    uint32_t intPart = scaled / scale;
+    uint32_t fracPart = scaled % scale;
+    if (scaled == 0) { neg = false; }                         // no "-0.00"
+
+    uint8_t len = neg ? 1 : 0;                                // count output characters
+    uint32_t t = intPart;
+    do { len++; t /= 10; } while (t);
+    if (decimals) { len += 1 + decimals; }
+
+    while (len++ < width) { Serial.write(' '); }
+    if (neg) { Serial.write('-'); }
+    Serial.print(intPart);
+    if (decimals) {
+        Serial.write('.');
+        printUnsignedLongPadZeros(fracPart, decimals);                     // fraction always has exactly 'decimals' digits
+    }
+}
 
 /*
 ============================================================================
@@ -107,20 +180,9 @@ bool GlobeEvents::addChunk(uint8_t eventType, uint8_t newChunkSize, uint8_t** me
             eventData.largestEventsPending = max(eventData.largestEventsPending, eventData.eventsPending);
             eventData.eventBufferBytesUsed += newChunkSize;
             eventData.largestEventBufferBytesUsed = max(eventData.largestEventBufferBytesUsed, eventData.eventBufferBytesUsed);
-
-        #if TEST_SHOW_STATS 
-            
-            ln(); 
-            
-            (F("+ ;"));  Serial.println((int)newestMessageStartPtr);
-        #endif
         }
-
         else {
             eventData.eventsMissed++;
-        #if TEST_SHOW_STATS 
-            Serial.println(); Serial.println(F("missed"));
-        #endif
         }
     }
     return OK;
@@ -135,10 +197,6 @@ bool GlobeEvents::removeOldestChunk(bool remove) {
 
         eventData.eventsPending--;
         eventData.eventBufferBytesUsed -= *(oldestMessageStartPtr + 1);                                                             // before pointer update
-
-    #if TEST_SHOW_STATS 
-        Serial.println(); Serial.print(F("- ;"));  Serial.println((int)oldestMessageStartPtr);
-    #endif
 
         if (oldestMessageStartPtr == newestMessageStartPtr) { oldestMessageStartPtr = nullptr; newestMessageStartPtr = nullptr; }   // remove last remaining
         else { oldestMessageStartPtr = *(uint8_t**)(oldestMessageStartPtr + 2); }                                                   // remove oldest (which is not the last remaining)
@@ -207,8 +265,8 @@ uint32_t GlobeTime::getMicros(uint32_t* secondsPtr = nullptr) {         // retur
 }
 
 
- /* 
- ============================================================================
+/*
+============================================================================
 // Class: ring and alarm functions
  ============================================================================
 */
@@ -221,7 +279,7 @@ bool VisualRing::startRing(uint8_t sequences, uint8_t colorChangesInSequence, ui
 
     if (_ringState != ring_rest) { return false; }          // not during an ongoing ring
     _ringState = ring_start;                                // init ring
-    _ringType = (ringAttribute == 0) ? ringing: alarm;
+    _ringType = (ringAttribute == 0) ? ringing : alarm;
 
     // store color change count in a sequence and durations (in steps) of a color in a sequence and of a pause between sequences
     _altColorChangesInSequence = colorChangesInSequence;
@@ -245,50 +303,50 @@ void VisualRing::advanceRingOneStep() {
 
     // a small state machine to control ring color timing
     switch (_ringState) {
-        case ring_rest:
-        {
-            return;                                         // nothing to do
-        }
-        break;
+    case ring_rest:
+    {
+        return;                                         // nothing to do
+    }
+    break;
 
-        case ring_start:
-        {
-            _ringState = ring_state_A;
-            _changeStateNow = true;
-        }
-        break;
+    case ring_start:
+    {
+        _ringState = ring_state_A;
+        _changeStateNow = true;
+    }
+    break;
 
-        case ring_state_A:
-        case ring_state_B:
-        {
-            if (--_stepCounter == 0) {                      // last step within an alternating color (red or white) 
-                if (--_altColorCounter == 0) {              // this was the last color (red or white) in a sequence: go to pause or end ?      
-                    _stepCounter = _pauseSteps;             // in case a pause still follows
-                    _ringState = ((_pauseCounter == 0) ? ring_rest : ring_pause);
-                    if (_ringState == ring_rest) { _ringType = ring_off; }      // now switching off ring / alarm
-                    _changeStateNow = true;
-                }
-
-                else {
-                    _stepCounter = _altColorSteps;          // reload step counter
-                    _ringState = ((_ringState == ring_state_A) ? ring_state_B : ring_state_A);
-                    _changeStateNow = true;
-                }
+    case ring_state_A:
+    case ring_state_B:
+    {
+        if (--_stepCounter == 0) {                      // last step within an alternating color (red or white) 
+            if (--_altColorCounter == 0) {              // this was the last color (red or white) in a sequence: go to pause or end ?      
+                _stepCounter = _pauseSteps;             // in case a pause still follows
+                _ringState = ((_pauseCounter == 0) ? ring_rest : ring_pause);
+                if (_ringState == ring_rest) { _ringType = ring_off; }      // now switching off ring / alarm
+                _changeStateNow = true;
             }
-        }
-        break;
 
-        // pause between two ring sequences
-        case ring_pause:
-        {
-            if (--_stepCounter == 0) {                      // this was the last step within a pause: a next sequence will follow
-                _altColorCounter = _altColorChangesInSequence;
-                if (_pauseCounter != 255) { _pauseCounter--; }  // 0 sequences = 255 pauses means never ending ring 
-                _stepCounter = _altColorSteps;
-                _ringState = ring_state_A;
+            else {
+                _stepCounter = _altColorSteps;          // reload step counter
+                _ringState = ((_ringState == ring_state_A) ? ring_state_B : ring_state_A);
                 _changeStateNow = true;
             }
         }
-        break;
+    }
+    break;
+
+    // pause between two ring sequences
+    case ring_pause:
+    {
+        if (--_stepCounter == 0) {                      // this was the last step within a pause: a next sequence will follow
+            _altColorCounter = _altColorChangesInSequence;
+            if (_pauseCounter != 255) { _pauseCounter--; }  // 0 sequences = 255 pauses means never ending ring 
+            _stepCounter = _altColorSteps;
+            _ringState = ring_state_A;
+            _changeStateNow = true;
+        }
+    }
+    break;
     }
 };

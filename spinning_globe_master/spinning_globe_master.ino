@@ -171,6 +171,9 @@ constexpr char str_intTerm[] PROGMEM = "integ term";
 constexpr char str_avgPhase[] PROGMEM = "gl.slip";              // with respect to (stable) magnetic field rotation
 constexpr char str_isrTime[] PROGMEM = "adc isr t";
 constexpr char str_procLoad[] PROGMEM = "proc load";
+constexpr char str_eventsMissed[] PROGMEM =  "events missed";
+constexpr char str_maxEventsPending[] PROGMEM = "max ev pending";
+constexpr char str_maxBufferUse[] PROGMEM =     "max ev mem";
 constexpr char str_gain[] PROGMEM = "gain!";                    // '!': system setting (take care when changing these settings)
 constexpr char str_intTimeCst[] PROGMEM = "int t c!";
 constexpr char str_difTimeCst[] PROGMEM = "dif t c!";
@@ -187,20 +190,14 @@ constexpr char str_colorCycle[] PROGMEM = "== led strip color cycle ";
 constexpr char str_timeStamp[] PROGMEM = "== Time stamp ";
 constexpr char str_stepResponse[] PROGMEM = "== (Step) response (ms;hall;ctr)";
 constexpr char str_stepResponseEnd[] PROGMEM = "== (Step) response end";
-constexpr char str_eventsMissed[] PROGMEM = "event(s) missed !";
+////constexpr char str_eventsMissed[] PROGMEM = "event(s) missed !";
 constexpr char str_programMode[] PROGMEM = "PROGRAM MODE";
 
-constexpr char str_fmtTime[] PROGMEM = "%ud %02u:%02u:%02u %03lu";
-constexpr char str_fmt3unsignedInteger[] PROGMEM = "%u;%u;%u";
-constexpr char str_fmtDayHour[] PROGMEM = "%3ud%2uh";
-constexpr char str_fmtHourMinute[] PROGMEM = "%3uh%2um";
-
-#if TEST_SHOW_STATS 
-constexpr char str_eventMaxStats[] PROGMEM = "event max stats: events pending %d, mem size %d";
-#endif
+constexpr char str_fmt3unsignedInteger[] PROGMEM = "%u;%u;%u"; //// weg
+////constexpr char str_eventMaxStats[] PROGMEM = "event max stats: events pending %d, mem size %d";//// aanpassen
 
 constexpr const char* const globeMetricsLabels[] PROGMEM = { str_rotTimeSet, str_rotTimeAct, str_syncError, str_tLocked, str_tFloat, str_tempAct, str_avgDutyC,
-    str_vertPos, str_errSigVar, str_intTerm, str_avgPhase, str_isrTime, str_procLoad, str_gain, str_intTimeCst, str_difTimeCst, str_phaseAdj };
+    str_vertPos, str_errSigVar, str_intTerm, str_avgPhase, str_isrTime, str_procLoad, str_eventsMissed, str_maxEventsPending, str_maxBufferUse, str_gain, str_intTimeCst, str_difTimeCst, str_phaseAdj };
 
 constexpr int globeMetricsCount = sizeof(globeMetricsLabels) / sizeof(globeMetricsLabels[0]);
 
@@ -311,7 +308,7 @@ volatile uint16_t printPIDtimeCounter{ printPIDperiod + 1 };                    
 volatile bool applyStep{ false };                                                   // apply step when measuring (step) response
 
 // -1 if display only (no changeable globe selectedAttribute); otherwise default value - needed in case the eeprom is not used 
-int globeMetrics[] = { 2, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, 0, 0, 0, 0 };
+int globeMetrics[] = { 2, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1,-1, -1, -1,  0, 0, 0, 0 };
 
 
 // ========== globe rotation controller ==========
@@ -477,9 +474,9 @@ void LSout(uint8_t* led, uint8_t* ledstripMasks);               // write led str
 void LSoneLedOut(uint8_t holdPortC, uint8_t* LedData, uint8_t ledMask = B111);      // write one led strip led
 void idleLoop();
 
-void formatTime(char* s, size_t n, uint32_t totalSeconds, uint32_t millis, uint16_t* days = nullptr, uint8_t* hours = nullptr, uint8_t* minutes = nullptr, uint8_t* seconds = nullptr);
+void formatTime(bool doPrint, uint32_t totalSeconds, uint32_t millis, uint16_t* days = nullptr, uint8_t* hours = nullptr, uint8_t* minutes = nullptr, uint8_t* seconds = nullptr);
 void readKey(char* keyAscii);                                   // from Serial interface and on board keys
-void fetchAttributeValue(char* s, size_t n, long attributeIndex, int attributeValue);
+void printAttributeValue(long attributeIndex, int attributeValue);
 void setPIDcontroller();
 void setRotationTime(int attributeValue);
 void checkUnusedRam();
@@ -735,7 +732,7 @@ void loop()
     // stop ring or alarm if contact with dashboard lost
     if (millis() - dashboardIsAliveAt > DASHBOARD_ALIVE_TIMEOUT) { visualRing.stopRing(); }
 
-#if DEBUG
+#if WIRE_COMM_DEBUG
     writeStatus();
 #endif
 
@@ -1301,24 +1298,27 @@ void checkSwitches(bool forceSwitchCheck /* = false */) {               // if SW
 
 
 // ========== regularly checks the number of RAM bytes never touched by stack or heap since reset ('stack high-water mark') to Serial ==========
-
+//// high water mark naar code-red sturen
 void checkUnusedRam() {
 #if STACK_HIGH_WATER_MARK
     // print the high-water mark only in two situations: (1) after reset (unconditionally), and (2) the number of untouced bytes went down  
     // check every 10 seconds  
-    static bool isInitialStackReport{true};
-    static unsigned long lastTimeCheck = 0;                           
+    static bool isInitialStackReport{ true };
+    static unsigned long lastTimeCheck = 0;
     if (isInitialStackReport || (millis() - lastTimeCheck >= 10000)) {      // force an initial report; continue checking every 10 seconds
         lastTimeCheck = millis();
 
         uint16_t stackStillUnusedNow = stackUnused();                       // number of bytes never touched by stack or heap since last reset
-        
+
         if (isInitialStackReport || (stackStillUnusedNow < stackUnusedSincePowerOn)) {
             isInitialStackReport = false;
-            if (stackStillUnusedNow < stackUnusedSincePowerOn){stackUnusedSincePowerOn = stackStillUnusedNow;}
-            Serial.print(lastTimeCheck);
-            Serial.print(F(" ms: unused RAM since last power on (bytes): "));
+            if (stackStillUnusedNow < stackUnusedSincePowerOn) { stackUnusedSincePowerOn = stackStillUnusedNow; }
+            uint32_t sec{ 0 };
+            uint32_t mS = globeTime.getMillis(&sec);
+            formatTime(true, sec, mS);
+            Serial.print(F(": unused RAM since last power on (bytes): "));
             Serial.println(stackUnusedSincePowerOn);
+            Serial.println();
         }
     }
 #endif
@@ -1327,7 +1327,7 @@ void checkUnusedRam() {
 
 #if WITH_WIRE_COMM
 
-#if DEBUG
+#if WIRE_COMM_DEBUG
 
 // ========== write status and other info to LCD and Serial ==========
 void writeStatus() {
@@ -1336,14 +1336,12 @@ void writeStatus() {
     // line 1: print event name (second event: add parentheses instead of leading and trailing '++')
     Serial.println((ISRevent == eGreenwich) ? F("++ Greenwich event ++") : (ISRevent == eStatusChange) ? F("++ Status change event ++") : F("(Second event)"));
 
-    // !!!! debug consumes too much flash: disabled when WITH_WIRE_COMM 1 !!!!
-    /*
     uint32_t event_mS = (ISRevent == eGreenwich) ? greenwichData.eventMilliSecond : (ISRevent == eStatusChange) ? statusData.eventMilliSecond : 0;
     uint32_t event_sec = (ISRevent == eGreenwich) ? greenwichData.eventSecond : (ISRevent == eStatusChange) ? statusData.eventSecond : secondData.eventSecond;
 
     // line 2: print event time
-    formatTime(shortText, sizeof(shortText), event_sec, event_mS);           // time of this event
-    Serial.println(shortText);
+    formatTime(true, event_sec, event_mS);           // time of this event (days, hh:mm:ss, ms)
+    Serial.println();
 
     // line 3: print status
     if (statusData.errorCondition == errNoError) {
@@ -1364,7 +1362,6 @@ void writeStatus() {
         case errTemp: strcpy_P(shortText, str_ErrTemp); break;
         }
     }
-
     Serial.print(F("Status: "));     Serial.println(shortText);
 
     // next lines: print metrics, telemetry, ...
@@ -1372,40 +1369,32 @@ void writeStatus() {
         int attributeValue = globeMetrics[attributeIndex];
         strcpy_P(shortText, (char*)pgm_read_word(&(globeMetricsLabels[attributeIndex]))); // selected attribute label
         Serial.print(shortText);
-        fetchAttributeValue(shortText, sizeof(shortText), attributeIndex, attributeValue);
-        Serial.println(shortText);
+        printAttributeValue(attributeIndex, attributeValue);
+        Serial.println();
     }
 
-    // next lines: print led status
-    snprintf(shortText, sizeof(shortText), "%u", ledStripSettings.ledEffect);
-    Serial.print(F("led effect>    ")); Serial.println(shortText);        // '>': setting
-    if (ledStripSettings.ledEffect >= cWhiteBlue) {
-        snprintf(shortText, sizeof(shortText), "%u", ledStripSettings.ledCycleSpeed + 1);
-        Serial.print(F("led timing>    ")); Serial.println(shortText);
-    }
-
-    // last line: print missed event count
-    snprintf(shortText, sizeof(shortText), "%6lu", globeEventSnapshot.eventsMissed);
-    Serial.print(F("Ev.missed ")); Serial.println(shortText);
-
+    // next lines: print led status and missed event count
+    Serial.print(F("led effect>    ")); Serial.println(ledStripSettings.ledEffect);        // '>': setting
+    if (ledStripSettings.ledEffect >= cWhiteBlue) { Serial.print(F("led timing>    ")); ledStripSettings.ledCycleSpeed + 1; }
+    Serial.print(F("Ev.missed ")); printUnsignedLongPad(globeEventSnapshot.eventsMissed, 6);
     Serial.println();
-    */
 }
-#endif  // #if DEBUG
+#endif  // #if WIRE_COMM_DEBUG
 
 
-#else   // #if WITH_WIRE_COMM
+#else   // #if WITH_WIRE_COMM ... #else
 // ========== write status and other info to LCD and Serial ==========
 void writeStatus() {
+
     if ((ISRevent == eNoEvent) && (userCommand == uNoCmd)) { return; }
 
     if ((userCommand == uShowAll) || (userCommand == uTimeStamp)) {                         // time stamp (actual time) needed ?
         uint32_t sec{ 0 };
         uint32_t mS = globeTime.getMillis(&sec);
-        formatTime(shortText, sizeof(shortText), sec, mS);
-        strcat(strcpy_P(longText, str_timeStamp), shortText);
+        strcpy_P(longText, str_timeStamp);
+        Serial.print(longText);
+        formatTime(true, sec, mS);
         Serial.println();
-        Serial.println(longText);                                                           // time stamp line
     }
 
     bool refreshStatus = ((ISRevent == eStatusChange) || (userCommand == uShowAll));        // user command Show all: print status as well  
@@ -1436,21 +1425,20 @@ void writeStatus() {
         lcd.print(shortText);
 
         strcat(strcat(strcpy(longText, "++ "), shortText), ((userCommand == uShowAll) ? " ++" : " ("));
+        Serial.print(longText);
         if (ISRevent == eStatusChange) {
-            Serial.println();
-            formatTime(shortText, sizeof(shortText), statusData.eventSecond, statusData.eventMilliSecond);           // time of this status change (which is a little earlier than globeTime.getMillis(), giving the current time)
-            strcat(strcat(longText, shortText), ") ++");
+            formatTime(true, statusData.eventSecond, statusData.eventMilliSecond);           // time of this status change (which is a little earlier than globeTime.getMillis(), giving the current time)
+            Serial.print(F(") ++"));
         }
-        Serial.println(longText);
+        Serial.println();
     }
 
     if (userCommand == uShowAll) {                                                          // Print all attributes to Serial
         for (long attributeIndex = 0; attributeIndex < globeMetricsCount; attributeIndex++) {
             int attributeValue = globeMetrics[attributeIndex];
             strcpy_P(longText, (char*)pgm_read_word(&(globeMetricsLabels[attributeIndex]))); // selectedAttribute label
-            fetchAttributeValue(shortText, sizeof(shortText), attributeIndex, attributeValue);
-            strcat(longText, shortText);
-            Serial.println(longText);
+            Serial.print(longText);
+            printAttributeValue(attributeIndex, attributeValue); Serial.println();
         }
         Serial.println();
     }
@@ -1545,11 +1533,8 @@ void writeAttributeLabelAndValue() {
     if (ISRevent == eStepResponseData) { SerialWriteValue = SerialWriteValue || (stepResponseDataPtr->count > printPIDperiod); }    // pointer is only defined if step response event
 
     if (!(LCDeraseValue || LCDwriteValue || SerialWriteValue)) { return; }
-
+    
     strcpy_P(longText, (char*)pgm_read_word(&(globeMetricsLabels[selectedAttribute.attributeIndex])));                              // selectedAttribute label
-
-    fetchAttributeValue(shortText, sizeof(shortText), selectedAttribute.attributeIndex, selectedAttribute.attributeValue);          // selectedAttribute value
-    strcat(longText, LCDeraseValue ? "       " : shortText);                                // blink: spaces instead of value
 
     if (LCDeraseValue) {                                                                    // blink
         lcd.setCursor(0, 1);
@@ -1562,19 +1547,22 @@ void writeAttributeLabelAndValue() {
 
     if (SerialWriteValue) {
         Serial.print(longText);
+         printAttributeValue(selectedAttribute.attributeIndex, selectedAttribute.attributeValue);          // selectedAttribute value
+
+        // adjusting values ? print help text
         strcpy_P(longText, (selectedAttribute.attributeIndex > attributeIndex_gainAdjust) ? str_editValueWithDefault : str_editValue);
         Serial.println(selectedAttribute.attributeChangeMode ? longText : "");
 
+        /*
+        // globe events missed ? print
         if (globeEventSnapshot.eventsMissed > 0) {
             snprintf(longText, sizeof(longText), "%ld ", globeEventSnapshot.eventsMissed);
             strcat_P(longText, str_eventsMissed);
             Serial.println(longText);
         }
-
-#if TEST_SHOW_STATS
         snprintf_P(longText, sizeof(longText), str_eventMaxStats, globeEventSnapshot.largestEventsPending, globeEventSnapshot.largestEventBufferBytesUsed);
         Serial.println(longText);
-#endif   // #if WITH_WIRE_COMM
+        */
     }
 
 }
@@ -1583,133 +1571,121 @@ void writeAttributeLabelAndValue() {
 
 // ========== fetch a 'selectedAttribute' value ==========
 
-void fetchAttributeValue(char* s, size_t n, long attributeIndex, int attributeValue) {
+void printAttributeValue(long attributeIndex, int attributeValue) {
     long paramValue{ 0 };                                   // !!! do not define variables within a case clause unless you put the case clause in curly brackets
     uint16_t days;
     uint8_t hours, mn, sec;
-
     switch (attributeIndex) {
     case 0: {                                               // set rotation time
         paramValue = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex] + attributeValue);
-        strcpy(s, "    off");
-        if (paramValue != 0) {
-            dtostrf(((float)paramValue) / 1000., 6, 2, s);
-            strcat(s, "s");
-        }
+        if (paramValue == 0) { Serial.print(F("    off")); }
+        else { printFloatPad(((float)paramValue) / 1000., 6, 2); Serial.print('s'); }
         break;
     }
 
     case 1: {                                               // actual rotation time
-        strcpy(s, " --.--s");
-        if (statusData.rotationStatus >= rotUnlocked) {     // from latest status change event before write
-            dtostrf(((float)greenwichData.globeRotationTime) / 1000., 6, 2, s);
-            strcat(s, "s");
-        }
+        if (statusData.rotationStatus < rotUnlocked) { Serial.print(F(" --.--s")); }   // from latest status change event before write
+        else { printFloatPad(((float)greenwichData.globeRotationTime) / 1000., 6, 2); Serial.print('s'); }
         break;
     }
 
     case 2: {                                               // change v2.00: globe lead (-) /lag (+) with respect to rotating magnetic field (coils), in seconds
-        strcpy(s, "   -.--s");
-        if (statusData.rotationStatus == rotLocked) {       // from latest status change event before write
-            dtostrf(((float)greenwichData.globeBehindCoilField_time) / 1000., 7, 2, s);
-            strcat(s, "s");
-        }
+        if (statusData.rotationStatus != rotLocked) { Serial.print(F("   -.--s")); }      // from latest status change event before write
+        else { printFloatPad(((float)greenwichData.globeBehindCoilField_time) / 1000., 7, 2); Serial.print('s'); }
         break;
     }
 
     case 3: {                                                // time globe rotation is locked to rotating magnetic field
-        formatTime(s, n, (statusData.rotationStatus == rotLocked ? secondData.lockedSecond : 0), 0, &days, &hours, &mn, &sec);
-        if (days > 0) { snprintf_P(s, n, str_fmtDayHour, days, hours); }
-        else { snprintf_P(s, n, str_fmtHourMinute, hours, mn); }
+        formatTime(false, (statusData.rotationStatus == rotLocked ? secondData.lockedSecond : 0), 0, &days, &hours, &mn);
+        if (days > 0) { printUnsignedLongPad(days, 3); Serial.print('d'); printUnsignedLongPad(hours, 2); Serial.print('h'); }
+        else { printUnsignedLongPad(hours, 3); Serial.print('h'); printUnsignedLongPad(mn, 2); Serial.print('m'); }
         break;
     }
 
     case 4: {                                                // time globe is floating
-        formatTime(s, n, (statusData.isFloating ? secondData.liftingSecond : 0), 0, &days, &hours, &mn, &sec);
-        if (days > 0) { snprintf_P(s, n, str_fmtDayHour, days, hours); }
-        else { snprintf_P(s, n, str_fmtHourMinute, hours, mn); }
+        formatTime(false, (statusData.isFloating ? secondData.liftingSecond : 0), 0, &days, &hours, &mn, &sec);
+        if (days > 0) { printUnsignedLongPad(days, 3); Serial.print('d'); printUnsignedLongPad(hours, 2); Serial.print('h'); }
+        else { printUnsignedLongPad(hours, 3); Serial.print('h'); printUnsignedLongPad(mn, 2); Serial.print('m'); }
         break;
     }
 
     case 5: {                                               // temperature
-        dtostrf(((float)tempSmooth) / 100., 5, 1, s);
-        strcat(s, degreesSymbol);
+        printFloatPad(((float)tempSmooth) / 100., 5, 1);
+        Serial.print(degreesSymbol);
         break;
     }
 
     case 6: {                                               // avg duty cycle
         // divide by sampling periods to get average ON cycles, divide by magnet cycles available to get ratio, x 100%
-        dtostrf((smoothedMeasurements.magnetOnCyclesSmooth / fastDataRateSamplingPeriods) * 100. / ((float)timer1Top), 5, 1, s); // in tenths of percent
-        strcat(s, "%");
+        printFloatPad((smoothedMeasurements.magnetOnCyclesSmooth / fastDataRateSamplingPeriods) * 100. / ((float)timer1Top), 5, 1); // in tenths of percent
+        Serial.print(F("%"));
         break;
     }
 
     case 7: {                                               // globe lifting: reference for hall detector in milliVolt as read by Arduino (sensor value x analog gain)
         paramValue = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex] + attributeValue);
-        snprintf(s, n, "%5ldmV", paramValue);
+        printUnsignedLongPad((uint32_t)paramValue, 5);
+        Serial.print(F("mV"));
         break;
     }
-
     case 8: {                                               // error signal variance in milliVolt as read by Arduino (sensor value x analog gain)
-        strcpy(s, " ---mV");
-        if (statusData.isFloating) {                        // from latest fast rate update event before write
+        if (!statusData.isFloating) {                        // from latest fast rate update event before write
+            Serial.print(F(" ---mV"));
+        }
+        else {
             // divide by sampling periods to get avg error ADC steps, divide by 1024 steps, multiply by 5000 milliVolt range
-            dtostrf((smoothedMeasurements.errSignalMagnitudeSmooth / fastDataRateSamplingPeriods) * ADCvolt / (float)ADCsteps, 4, 0, s);
-            strcat(s, "mV");
+            printFloatPad((smoothedMeasurements.errSignalMagnitudeSmooth / fastDataRateSamplingPeriods) * ADCvolt / (float)ADCsteps, 4, 0);
+            Serial.print(F("mV"));
         }
         break;
     }
 
     case 9: {                                               // integration term
-        snprintf(s, n, "%6ld", secondData.realTTTintegrationTerm);
+        printUnsignedLongPad((uint32_t)secondData.realTTTintegrationTerm, 6);
         break;
     }
 
     case 10: {                                              // change v2.00: globe lead (-) /lag (+) with respect to rotating magnetic field (coils), in degrees
-        strcpy(s, " --.- deg");
         if (statusData.rotationStatus == rotLocked) {
             uint8_t rotTimeIndex = globeMetrics[attributeIndex_rotTimes];
             int setRotTime = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex_rotTimes] + rotTimeIndex);
             float angle = (greenwichData.globeBehindCoilField_time * 360.F) / setRotTime;
-            if (abs(angle) < 100.f) { dtostrf(angle, 5, 1, s); }
-            else { dtostrf(angle, 5, 0, s); }
-            strcat(s, " deg");
+            if (abs(angle) < 100.f) { printFloatPad(angle, 5, 1); }
+            else { printFloatPad(angle, 5, 0); }
+            Serial.print(" deg");
         }
+        else { Serial.print(" --.- deg"); }
         break;
     }
-
-
     case 11: {                                              // ADC conversion complete ISR routine duration measured
-        dtostrf(smoothedMeasurements.ISRdurationSmooth / fastDataRateSamplingPeriods, 5, 0, s); // divide by sampling periods to get average
-        strcat(s, microSecSymbol);
+        printFloatPad(smoothedMeasurements.ISRdurationSmooth / fastDataRateSamplingPeriods, 5, 0); // divide by sampling periods to get average
+        Serial.print(microSecSymbol);
         break;
     }
 
     case 12: {                                              // processor load
         // idleLoopMicrosSmooth: smoothed total idle micro seconds in 128 sample periods
         // 1000 * fastDataRateSamplingPeriods: total microseconds available in 128 sample periods
-        dtostrf(((1E3F * (float)fastDataRateSamplingPeriods - smoothedMeasurements.idleLoopMicrosSmooth) * 100.F / (1E3F * (float)fastDataRateSamplingPeriods)), 6, 1, s); // as a percentage (whole number)
-        strcat(s, "%");
+        printFloatPad(((1E3F * (float)fastDataRateSamplingPeriods - smoothedMeasurements.idleLoopMicrosSmooth) * 100.F / (1E3F * (float)fastDataRateSamplingPeriods)), 6, 1); // as a percentage (whole number)
+        Serial.print("%");
         break;
     }
-
     case 13: {
-        dtostrf(presetGain * analogGain / 10. + gainStepSize * (attributeValue - centerPointStep), 11, 4, s);
+        printFloatPad(presetGain * analogGain / 10. + gainStepSize * (attributeValue - centerPointStep), 11, 4);
         break;
     }
     case 14: {
-        dtostrf(presetIntTimeCst + intTimeCstStepSize * (attributeValue - centerPointStep), 7, 1, s);
-        strcat(s, "s");
+        printFloatPad(presetIntTimeCst + intTimeCstStepSize * (attributeValue - centerPointStep), 7, 1); Serial.print('s');
         break;
     }
     case 15: {
-        dtostrf((presetDifTimeCst + difTimeStepSize * (attributeValue - centerPointStep)) * 1000., 6, 3, s);
-        strcat(s, milliSecSymbol);
+        printFloatPad((presetDifTimeCst + difTimeStepSize * (attributeValue - centerPointStep)) * 1000., 6, 3); Serial.print(milliSecSymbol);
         break;
     }
     case 16: {
         // coil phase in 2-degrees increments (0: 0 degrees, 89: 178 degrees, 90: -180 degrees, 179: -2 degrees
-        snprintf(s, n, "%+5d deg", (attributeValue < 90) ? (attributeValue << 1) : (attributeValue << 1) - 360);
+        printSignedLongPad((int32_t)((attributeValue < 90) ? (attributeValue << 1) : ((attributeValue << 1) - 360)), 5);
+        Serial.print(F(" deg"));
         break;
     }
     }
@@ -1872,8 +1848,7 @@ void idleLoop() {
 
 // ========== format time, given as a number of seconds and milliseconds within a second as a string and optionally return total days, hours, minutes and seconds ==========
 
-void formatTime(char* s, size_t n, uint32_t totalSeconds, uint32_t millis, uint16_t * days /* = nullptr */, uint8_t * hours /* = nullptr */, uint8_t * minutes /* = nullptr */, uint8_t * seconds /* = nullptr */) {
-
+void formatTime(bool doPrint, uint32_t totalSeconds, uint32_t millis, uint16_t * days /* = nullptr */, uint8_t * hours /* = nullptr */, uint8_t * minutes /* = nullptr */, uint8_t * seconds /* = nullptr */) {
     uint32_t t = totalSeconds;
     uint8_t  sec = t % 60;  t /= 60;
     uint8_t  mn = t % 60;  t /= 60;
@@ -1884,8 +1859,10 @@ void formatTime(char* s, size_t n, uint32_t totalSeconds, uint32_t millis, uint1
     if (hours != nullptr) { *hours = hr; }
     if (minutes != nullptr) { *minutes = mn; }
     if (seconds != nullptr) { *seconds = sec; }
+    if (!doPrint) { return; }
 
-    snprintf_P(s, n, str_fmtTime, d, hr, mn, sec, millis);
+    Serial.print(d); Serial.print("d ");
+    print2(hr); Serial.print(':'); print2(mn); Serial.print(':'); print2(sec); Serial.print(' '); printUnsignedLongPadZeros(millis, 3);
 }
 
 
