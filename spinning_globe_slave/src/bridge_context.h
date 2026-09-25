@@ -133,6 +133,8 @@ inline constexpr char PL_KEY_SECONDS_FLOATING[] = "secondsFloating";
 inline constexpr char PL_KEY_EVENTS_MISSED[] = "eventsMissed";
 inline constexpr char PL_KEY_MAX_EVENTS_PENDING[] = "maxEventsPending";
 inline constexpr char PL_KEY_MAX_EVENT_QUEUE_BYTES_USED[] = "maxEventQueueBytesUsed";
+inline constexpr char PL_KEY_RESET_COUNT_SINCE_POWER_ON[]="resetCount";
+inline constexpr char PL_KEY_UNUSED_RAM_SINCE_PWER_ON[]="untouchedRam";
 
 // ----------  rings and alarms ----------
 inline constexpr char PL_KEY_START_RING[] = "start ring";

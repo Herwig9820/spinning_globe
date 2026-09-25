@@ -373,9 +373,11 @@ struct __attribute__((packed)) I2C_m_telemetry {
 
 struct __attribute__((packed)) I2C_m_telemetry_extra {
     float secondsFloating;
+    uint8_t eventsMissed{ 0 };                      // keeps track of globe events missed (not used at this stage)    
     uint8_t currentMaxEventsPending{ 0 };           // No of ISR events currently logged for processing in main loop 
     uint16_t largestEventBufferBytesUsed{ 0 };      // No of ISR events logged for processing in main loop: all-time max
-    uint32_t eventsMissed{ 0 };                     // keeps track of events missed (not used at this stage)    
+    uint16_t unusedRAMsincePowerOn{ 0 };            // maintained in .noinit segment
+    uint8_t resetCountSincePowerOn{ 0 };            // maintained in .noinit segment
 };
 
 static_assert(sizeof(I2C_m_status) <= MASTER_PAYLOAD_MAX, "raise MASTER_PAYLOAD_MAX");

@@ -59,6 +59,7 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 enum userCmds :int {
     uNoCmd = -1,
     uPrevious, uNext, uDown, uUp, uEdit, uReset, uCancel, uShowAll, uLive, uTimeStamp, uHelp,   // cmds without parameters: 0 - 99
+    uAttributeChangeMode = 20,
     uMeasure = 100,                                                                             // cmds with 1 parameter: 100-199
     uLedstripSettings = 200,                                                                    // cmds with 2 parameters: 200-299
     uUnknownCmd = 999                                                                           // unknown command receives code 999
@@ -171,9 +172,9 @@ constexpr char str_intTerm[] PROGMEM = "integ term";
 constexpr char str_avgPhase[] PROGMEM = "gl.slip";              // with respect to (stable) magnetic field rotation
 constexpr char str_isrTime[] PROGMEM = "adc isr t";
 constexpr char str_procLoad[] PROGMEM = "proc load";
-constexpr char str_eventsMissed[] PROGMEM =  "events missed";
+constexpr char str_eventsMissed[] PROGMEM = "events missed";
 constexpr char str_maxEventsPending[] PROGMEM = "max ev pending";
-constexpr char str_maxBufferUse[] PROGMEM =     "max ev mem";
+constexpr char str_maxBufferUse[] PROGMEM = "max ev mem";
 constexpr char str_gain[] PROGMEM = "gain!";                    // '!': system setting (take care when changing these settings)
 constexpr char str_intTimeCst[] PROGMEM = "int t c!";
 constexpr char str_difTimeCst[] PROGMEM = "dif t c!";
@@ -190,16 +191,16 @@ constexpr char str_colorCycle[] PROGMEM = "== led strip color cycle ";
 constexpr char str_timeStamp[] PROGMEM = "== Time stamp ";
 constexpr char str_stepResponse[] PROGMEM = "== (Step) response (ms;hall;ctr)";
 constexpr char str_stepResponseEnd[] PROGMEM = "== (Step) response end";
-////constexpr char str_eventsMissed[] PROGMEM = "event(s) missed !";
 constexpr char str_programMode[] PROGMEM = "PROGRAM MODE";
 
-constexpr char str_fmt3unsignedInteger[] PROGMEM = "%u;%u;%u"; //// weg
-////constexpr char str_eventMaxStats[] PROGMEM = "event max stats: events pending %d, mem size %d";//// aanpassen
 
 constexpr const char* const globeMetricsLabels[] PROGMEM = { str_rotTimeSet, str_rotTimeAct, str_syncError, str_tLocked, str_tFloat, str_tempAct, str_avgDutyC,
     str_vertPos, str_errSigVar, str_intTerm, str_avgPhase, str_isrTime, str_procLoad, str_eventsMissed, str_maxEventsPending, str_maxBufferUse, str_gain, str_intTimeCst, str_difTimeCst, str_phaseAdj };
+static_assert(sizeof(globeMetricsCount) <= sizeof(globeMetricsLabels) / sizeof(globeMetricsLabels[0]), "review globe metrics count");
 
-constexpr int globeMetricsCount = sizeof(globeMetricsLabels) / sizeof(globeMetricsLabels[0]);
+// globe attributes: '1': editable setting / '0': calculated value
+constexpr long const globeMetrics_editableFlags{ 0b11110000000010000001 };                         // LSB: first globe selectedAttribute in list
+
 
 constexpr uint8_t eepromByteIndex_rotTime{ 0 };
 constexpr uint8_t eepromByteIndex_vertSetPoint{ 1 };
@@ -309,6 +310,7 @@ volatile bool applyStep{ false };                                               
 
 // -1 if display only (no changeable globe selectedAttribute); otherwise default value - needed in case the eeprom is not used 
 int globeMetrics[] = { 2, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1,-1, -1, -1,  0, 0, 0, 0 };
+static_assert(sizeof(globeMetricsCount) <= sizeof(globeMetrics) / sizeof(globeMetrics[0]), "review globe metrics count");
 
 
 // ========== globe rotation controller ==========
@@ -465,7 +467,8 @@ void processEvent();
 #endif
 void processCommand();                                          // process one user command, if available
 void checkSwitches(bool forceSwitchCheck = false);              // if SW3 to SW0 to be interpreted as switches only (instead of buttons
-void writeStatus();                                             // print on event or on command
+
+void writeStatus();                                             // 
 void writeAttributeLabelAndValue();                             // print on event or on command
 
 
@@ -476,7 +479,7 @@ void idleLoop();
 
 void formatTime(bool doPrint, uint32_t totalSeconds, uint32_t millis, uint16_t* days = nullptr, uint8_t* hours = nullptr, uint8_t* minutes = nullptr, uint8_t* seconds = nullptr);
 void readKey(char* keyAscii);                                   // from Serial interface and on board keys
-void printAttributeValue(long attributeIndex, int attributeValue);
+void printAttributeValue(Print& print, long attributeIndex, int attributeValue);
 void setPIDcontroller();
 void setRotationTime(int attributeValue);
 void checkUnusedRam();
@@ -720,7 +723,7 @@ void loop()
 
     // priority 3: messages in response to an ISR event (or user command, but none are available in 'wire comm' mode)
     else {
-        getEventOrUserCommand();                                        // get ONE event or assembled user command, exit anyway if none available
+        getEventOrUserCommand();                                        // get ONE event or (local mode only) assembled user command; exit anyway if none available
         nextMsgTypeOut = processEvent();                                // process event, if available
     }
 
@@ -732,17 +735,17 @@ void loop()
     // stop ring or alarm if contact with dashboard lost
     if (millis() - dashboardIsAliveAt > DASHBOARD_ALIVE_TIMEOUT) { visualRing.stopRing(); }
 
-#if WIRE_COMM_DEBUG
+#if PRINT_STATUS_IN_WIRE_COMM_MODE
     writeStatus();
 #endif
 
-#else
+#else   // #if WITH_WIRE_COM
     getEventOrUserCommand();                        // get ONE event or assembled user command, exit anyway if none available
     processEvent();
     processCommand();                               // process command, if available
     writeStatus();                                  // print status to Serial and LCD (if connected)
     writeAttributeLabelAndValue();                  // print selectedAttribute label and value to Serial and LCD (if connected)
-#endif
+#endif   // #if WITH_WIRE_COM
 
     writeLedStrip();                                // write led strip on event      
     globeEvents.removeOldestChunk(ISRevent != eNoEvent);   // has an event been processed now ? remove from message queue
@@ -896,7 +899,7 @@ void getCommand() {
 
                 if ((commandBuffer == uPrevious) || (commandBuffer == uNext) || (commandBuffer == uDown) || (commandBuffer == uUp)
                     || (commandBuffer == uReset) || (commandBuffer == uEdit) || (commandBuffer == uCancel)) {
-                    commandBuffer = commandBuffer + (selectedAttribute.attributeChangeMode ? 20 : 0);
+                    commandBuffer = commandBuffer + (selectedAttribute.attributeChangeMode ? uAttributeChangeMode : 0);
                 }
 
                 if ((commandBuffer >= 0) && (commandBuffer <= 99)) { commandState = 9; }                // these command take no parameter: signal 'command complete' if command detected
@@ -977,7 +980,7 @@ void processCommand() {
         }
         break;
 
-    case uCancel:                                       // cancel: no function if not in parameter change mode
+    case uCancel:                                       // cancel: no function if not in aatribute value change mode
         break;
 
     case uShowAll:                                      // show all values once: yes / no
@@ -993,7 +996,7 @@ void processCommand() {
     case uHelp:                                         // show help
         break;
 
-    case uReset + 20:                                   // select default value
+    case uReset + uAttributeChangeMode:                 // select default value (not for rotation time)
     {
         switch (selectedAttribute.attributeIndex) {
         case attributeIndex_gainAdjust:
@@ -1006,40 +1009,46 @@ void processCommand() {
     }
     break;
 
-    case uDown:
-    case uUp:
+    case uDown:                                         // decrement current value of attribute                    
+    case uDown + uAttributeChangeMode:
+    case uPrevious + uAttributeChangeMode:
 
-    case uDown + 20:
-    case uPrevious + 20:                                // previous item value
-
-    case uNext + 20:                                    // next item value
-    case uUp + 20:
+    case uUp:                                           // increment current value of attribute 
+    case uUp + uAttributeChangeMode:
+    case uNext + uAttributeChangeMode:
     {
-        bool down = (userCommand == uDown) || (userCommand == (uDown + 20)) || (userCommand == (uPrevious + 20));
+        bool down = (userCommand == uDown) || (userCommand == (uDown + uAttributeChangeMode)) || (userCommand == (uPrevious + uAttributeChangeMode));
         bool immediateSave = ((userCommand == uDown) || (userCommand == uUp));
 
         if (!(globeMetrics_editableFlags & (1L << selectedAttribute.attributeIndex))) { break; }; // if item is not editable, break
 
-        // only for PID & rotation controller settings
+        // only for seleced settings (PID & rotation controller)
         switch (selectedAttribute.attributeIndex) {
         case attributeIndex_gainAdjust:
         case attributeIndex_intTimeConstAdjust:
-        case attributeIndex_difTimeConstAdjust: {
+        case attributeIndex_difTimeConstAdjust:
+        {
             if (down) { if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; } }
             else { if (selectedAttribute.attributeValue < settingSteps) { selectedAttribute.attributeValue++; } }
-        } break;
-        case attributeIndex_coilPhaseAdjust: {
+        }
+        break;
+
+        case attributeIndex_coilPhaseAdjust:
+        {
             if (down) { if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; } else { selectedAttribute.attributeValue = 179; } }    // max. is 179 (x2 = 358 degrees)
             else { if (selectedAttribute.attributeValue < 179) { selectedAttribute.attributeValue++; } else { selectedAttribute.attributeValue = 0; } }
-        } break;
+        }
+        break;
 
         default:
-            if (down) {
-                if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; }
-            }
-            else {
-                if (selectedAttribute.attributeValue < (int)pgm_read_byte(&globeMetrics_listLengths[selectedAttribute.attributeIndex] - 1)) { selectedAttribute.attributeValue++; }
-            }
+            const int attributeListLength = (int)pgm_read_byte(&globeMetrics_listLengths[selectedAttribute.attributeIndex]);
+
+            // sanitize
+            if (selectedAttribute.attributeValue < 0) { selectedAttribute.attributeValue = 0; }
+            else if (selectedAttribute.attributeValue >= attributeListLength) { selectedAttribute.attributeValue = attributeListLength - 1; }
+
+            if (down) { if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; } }
+            else { if (selectedAttribute.attributeValue < attributeListLength - 1) { selectedAttribute.attributeValue++; } }
             break;
         }
 
@@ -1056,7 +1065,7 @@ void processCommand() {
     }
     break;
 
-    case uEdit + 20:                                    // exit edit mode (and save)
+    case uEdit + uAttributeChangeMode:                                    // exit edit mode (and save)
         switch (selectedAttribute.attributeIndex) {
         case attributeIndex_gainAdjust:         pidSettings.gainAdjustSteps = selectedAttribute.attributeValue; break;
         case attributeIndex_intTimeConstAdjust: pidSettings.intTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
@@ -1068,7 +1077,7 @@ void processCommand() {
         doSaveParams = true;
         break;
 
-    case uCancel + 20:                                  // cancel edit mode 
+    case uCancel + uAttributeChangeMode:                                  // cancel edit mode 
         switch (selectedAttribute.attributeIndex) {
         case attributeIndex_gainAdjust: selectedAttribute.attributeValue = pidSettings.gainAdjustSteps; break;
         case attributeIndex_intTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.intTimeCstAdjustSteps; break;
@@ -1140,16 +1149,20 @@ void processEvent() {
     // y(k)   =   sampling period / time constant * sigma(x(k) - y(k-1))   =   y(k-1) + sampling period / time constant * (x(k) - y(k-1))
     // sampling period expressed in seconds / time constant 1 second (5 seconds for vertical position error signal and temp. reading)
 
+    
     switch (ISRevent) {
+    
+    // ========== event fires when a status change occurs ==========
     case eStatusChange:
     {
         if (!statusData.isFloating) { smoothedMeasurements.errSignalMagnitudeSmooth = 0.f; }    // globe currently not floating ? reset smoothed error value immediately
 #if WITH_WIRE_COMM
-        msgTypeOut = MsgType::M_MSG_STATUS;
+        msgTypeOut = MsgType::M_MSG_STATUS;                                 // status change ? Send status mesage immediately
 #endif
     }
     break;
 
+    // ========== event fires when the globe completes one 360 degrees turn ==========
     case eGreenwich:
     {
 #if WITH_WIRE_COMM
@@ -1158,8 +1171,9 @@ void processEvent() {
     }
     break;
 
+    // ========== event fires every every 128 ms ==========
     case eFastRateData:
-    {                                                               // data provided at a high rate (every 128 milliseconds)
+    {                                                                       // data provided at a high rate (every 128 milliseconds)
 #if WITH_WIRE_COMM
         msgTypeOut = MsgType::M_MSG_NONE;
 #endif
@@ -1197,12 +1211,14 @@ void processEvent() {
 
 #if WITH_WIRE_COMM
         // send ping (early detection of slave request to send data) every 128 ms (... >> 7), except when status is sent
-        if (((fastRateDataPtr->eventMillis >> 7) & clockDivider8_bitMask)) { msgTypeOut = MsgType::M_MSG_PING; }   // send status every 512 ms 
-        else { msgTypeOut = MsgType::M_MSG_STATUS; }
+        if (((fastRateDataPtr->eventMillis >> 7) & clockDivider8_bitMask)) { msgTypeOut = MsgType::M_MSG_PING; } 
+        else { msgTypeOut = MsgType::M_MSG_STATUS; }                // send status every second (every 8th 128ms cue)
 #endif    
     }
     break;
 
+
+    // ========== event fires every every second ==========
     case eSecond:
     {
 #if WITH_WIRE_COMM
@@ -1210,16 +1226,15 @@ void processEvent() {
         // several telemetry and stat message types are triggered by the second cue: space different messages in time in order not to fill the 'wire tx queue completely 
 
         // ---------- telemetry messages sent every 4 seconds ----------
-
         // second i x 4 (second 0, 4, 8, ...)
         if (!(secondData.eventSecond & clockDivider4_bitMask)) { msgTypeOut = MsgType::M_MSG_TELEMETRY; }
 
 
         // ---------- extended telemetry and stat messages sent every 16 seconds, spaced in time and NOT concurrent with other stat messages  ----------
-        switch (secondData.eventSecond & clockDivider16_bitMask) {
-        case 0b0001: msgTypeOut = MsgType::M_MSG_TELEMETRY_EXTRA; break;    // second i x 2**4 + 1 (1, 17, 33, ...) 
-        case 0b0101: msgTypeOut = MsgType::M_MSG_SEND_STATS; break;         // second i x 2**4 + 5 (5, 21, 37, ...)
-        case 0b0110: msgTypeOut = MsgType::M_MSG_RECEIVE_STATS; break;      // second i x 2**4 + 6 (6, 22, 38, ...)
+        switch (secondData.eventSecond & clockDivider16_bitMask) {          // 0, 1,... 15, 0, 1...
+        case 0b0001: msgTypeOut = MsgType::M_MSG_TELEMETRY_EXTRA; break;    // second i x 16 + 1 (1, 17, 33, ...) 
+        case 0b0101: msgTypeOut = MsgType::M_MSG_SEND_STATS; break;         // second i x 16 + 5 (5, 21, 37, ...)
+        case 0b0110: msgTypeOut = MsgType::M_MSG_RECEIVE_STATS; break;      // second i x 16 + 6 (6, 22, 38, ...)
         }
 #endif
         /*
@@ -1233,6 +1248,8 @@ void processEvent() {
     }
     break;
 
+    
+    // ========== no event ==========
     default:        // including eNoEvent
     {
 #if WITH_WIRE_COMM
@@ -1298,36 +1315,36 @@ void checkSwitches(bool forceSwitchCheck /* = false */) {               // if SW
 
 
 // ========== regularly checks the number of RAM bytes never touched by stack or heap since reset ('stack high-water mark') to Serial ==========
-//// high water mark naar code-red sturen
+
 void checkUnusedRam() {
-#if STACK_HIGH_WATER_MARK
     // print the high-water mark only in two situations: (1) after reset (unconditionally), and (2) the number of untouced bytes went down  
     // check every 10 seconds  
     static bool isInitialStackReport{ true };
     static unsigned long lastTimeCheck = 0;
     if (isInitialStackReport || (millis() - lastTimeCheck >= 10000)) {      // force an initial report; continue checking every 10 seconds
         lastTimeCheck = millis();
-
         uint16_t stackStillUnusedNow = stackUnused();                       // number of bytes never touched by stack or heap since last reset
 
         if (isInitialStackReport || (stackStillUnusedNow < stackUnusedSincePowerOn)) {
+            stackUnusedSincePowerOn = stackStillUnusedNow;
             isInitialStackReport = false;
-            if (stackStillUnusedNow < stackUnusedSincePowerOn) { stackUnusedSincePowerOn = stackStillUnusedNow; }
+#if PRINT_UNTOUCHED_RAM
             uint32_t sec{ 0 };
             uint32_t mS = globeTime.getMillis(&sec);
+            Serial.print(F("-- at "));
             formatTime(true, sec, mS);
             Serial.print(F(": unused RAM since last power on (bytes): "));
             Serial.println(stackUnusedSincePowerOn);
             Serial.println();
+#endif
         }
     }
-#endif
 }
 
 
 #if WITH_WIRE_COMM
 
-#if WIRE_COMM_DEBUG
+#if PRINT_STATUS_IN_WIRE_COMM_MODE
 
 // ========== write status and other info to LCD and Serial ==========
 void writeStatus() {
@@ -1369,17 +1386,17 @@ void writeStatus() {
         int attributeValue = globeMetrics[attributeIndex];
         strcpy_P(shortText, (char*)pgm_read_word(&(globeMetricsLabels[attributeIndex]))); // selected attribute label
         Serial.print(shortText);
-        printAttributeValue(attributeIndex, attributeValue);
+        printAttributeValue(Serial, attributeIndex, attributeValue);
         Serial.println();
     }
 
     // next lines: print led status and missed event count
     Serial.print(F("led effect>    ")); Serial.println(ledStripSettings.ledEffect);        // '>': setting
-    if (ledStripSettings.ledEffect >= cWhiteBlue) { Serial.print(F("led timing>    ")); ledStripSettings.ledCycleSpeed + 1; }
-    Serial.print(F("Ev.missed ")); printUnsignedLongPad(globeEventSnapshot.eventsMissed, 6);
-    Serial.println();
+    if (ledStripSettings.ledEffect >= cWhiteBlue) {
+        Serial.print(F("led timing>    ")); Serial.println(ledStripSettings.ledCycleSpeed + 1); Serial.println();
+    }
 }
-#endif  // #if WIRE_COMM_DEBUG
+#endif  // #if PRINT_STATUS_IN_WIRE_COMM_MODE
 
 
 #else   // #if WITH_WIRE_COMM ... #else
@@ -1438,7 +1455,7 @@ void writeStatus() {
             int attributeValue = globeMetrics[attributeIndex];
             strcpy_P(longText, (char*)pgm_read_word(&(globeMetricsLabels[attributeIndex]))); // selectedAttribute label
             Serial.print(longText);
-            printAttributeValue(attributeIndex, attributeValue); Serial.println();
+            printAttributeValue(Serial, attributeIndex, attributeValue); Serial.println();
         }
         Serial.println();
     }
@@ -1446,13 +1463,12 @@ void writeStatus() {
     if ((userCommand == uShowAll) || (userCommand == uLedstripSettings) || forceWriteLedstripSpecs) {    // change led strip cycle
         if ((userCommand == uLedstripSettings) || (forceWriteLedstripSpecs && (ISRevent != eStatusChange))) { Serial.println(); }
         forceWriteLedstripSpecs = false;
-        snprintf(shortText, sizeof(shortText), "%u", ledStripSettings.ledEffect);
-        Serial.print(strcat(strcpy_P(longText, str_colorCycle), (ledStripSettings.ledEffect == cLedstripOff) ? "Off" : shortText));
+
+        Serial.print(strcpy_P(longText, str_colorCycle)); Serial.print(ledStripSettings.ledEffect);
         if (ledStripSettings.ledEffect >= cWhiteBlue) {
-            snprintf(shortText, sizeof(shortText), "%u", ledStripSettings.ledCycleSpeed + 1);
-            Serial.println(strcat(strcpy(longText, ", timing "), shortText));
+            Serial.print(F(", timing ")); Serial.print(ledStripSettings.ledCycleSpeed + 1);
         }
-        else { Serial.println(); }
+        Serial.println(); Serial.println();
     }
 
     else if (userCommand == uLive) {                                                        // show or stop printing live values
@@ -1486,16 +1502,15 @@ void writeStatus() {
     // step response test (note that if printing a lot of data every millisecond, and combining with other commands: risk of missing events)
     else if (ISRevent == eStepResponseData) {
         if (stepResponseDataPtr->count <= printPIDperiod) {
-            snprintf_P(longText, sizeof(longText), str_fmt3unsignedInteger, stepResponseDataPtr->count, stepResponseDataPtr->hallReading_ADCsteps, (stepResponseDataPtr->count == 1) ? 0 : stepResponseDataPtr->TTTcontrOut);
-            if (stepResponseDataPtr->count == 1) {
-                snprintf(shortText, sizeof(shortText), ";%lu", firstFullAccIntTerm);
-                strcat(longText, shortText);
-            }
-            Serial.println(longText);
+            Serial.print(stepResponseDataPtr->count); Serial.print(';'); Serial.print(stepResponseDataPtr->hallReading_ADCsteps); Serial.print(';');
+            Serial.print((stepResponseDataPtr->count == 1) ? 0 : stepResponseDataPtr->TTTcontrOut);
+            if (stepResponseDataPtr->count == 1) { Serial.print(';'); Serial.print(firstFullAccIntTerm); }
+            Serial.println();
         }
         else {
             Serial.println();
-            Serial.println(strcpy_P(longText, str_stepResponseEnd));
+            Serial.println(str_stepResponseEnd);
+            Serial.println();
         }
     }
 }
@@ -1533,7 +1548,7 @@ void writeAttributeLabelAndValue() {
     if (ISRevent == eStepResponseData) { SerialWriteValue = SerialWriteValue || (stepResponseDataPtr->count > printPIDperiod); }    // pointer is only defined if step response event
 
     if (!(LCDeraseValue || LCDwriteValue || SerialWriteValue)) { return; }
-    
+
     strcpy_P(longText, (char*)pgm_read_word(&(globeMetricsLabels[selectedAttribute.attributeIndex])));                              // selectedAttribute label
 
     if (LCDeraseValue) {                                                                    // blink
@@ -1543,105 +1558,96 @@ void writeAttributeLabelAndValue() {
     if (LCDwriteValue) {
         lcd.setCursor(0, 1);
         lcd.print(longText);
+        //// !!!! new version of printAttributeValue(...) not yet tested for LCD !!!!
+        printAttributeValue(lcd, selectedAttribute.attributeIndex, selectedAttribute.attributeValue);
     }
 
     if (SerialWriteValue) {
         Serial.print(longText);
-         printAttributeValue(selectedAttribute.attributeIndex, selectedAttribute.attributeValue);          // selectedAttribute value
+        printAttributeValue(Serial, selectedAttribute.attributeIndex, selectedAttribute.attributeValue);          // selectedAttribute value
 
         // adjusting values ? print help text
         strcpy_P(longText, (selectedAttribute.attributeIndex > attributeIndex_gainAdjust) ? str_editValueWithDefault : str_editValue);
         Serial.println(selectedAttribute.attributeChangeMode ? longText : "");
-
-        /*
-        // globe events missed ? print
-        if (globeEventSnapshot.eventsMissed > 0) {
-            snprintf(longText, sizeof(longText), "%ld ", globeEventSnapshot.eventsMissed);
-            strcat_P(longText, str_eventsMissed);
-            Serial.println(longText);
-        }
-        snprintf_P(longText, sizeof(longText), str_eventMaxStats, globeEventSnapshot.largestEventsPending, globeEventSnapshot.largestEventBufferBytesUsed);
-        Serial.println(longText);
-        */
     }
-
 }
 #endif    // #if WITH_WIRE_COMM
 
 
 // ========== fetch a 'selectedAttribute' value ==========
 
-void printAttributeValue(long attributeIndex, int attributeValue) {
+void printAttributeValue(Print & print, long attributeIndex, int attributeValue) {
     long paramValue{ 0 };                                   // !!! do not define variables within a case clause unless you put the case clause in curly brackets
     uint16_t days;
     uint8_t hours, mn, sec;
+
     switch (attributeIndex) {
     case 0: {                                               // set rotation time
         paramValue = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex] + attributeValue);
-        if (paramValue == 0) { Serial.print(F("    off")); }
-        else { printFloatPad(((float)paramValue) / 1000., 6, 2); Serial.print('s'); }
+        if (paramValue == 0) { print.print(F("    off")); }
+        else { printFloatPad(print, ((float)paramValue) / 1000., 6, 2); print.print('s'); }
         break;
     }
 
     case 1: {                                               // actual rotation time
-        if (statusData.rotationStatus < rotUnlocked) { Serial.print(F(" --.--s")); }   // from latest status change event before write
-        else { printFloatPad(((float)greenwichData.globeRotationTime) / 1000., 6, 2); Serial.print('s'); }
+        if (statusData.rotationStatus < rotUnlocked) { print.print(F(" --.--s")); }   // from latest status change event before write
+        else { printFloatPad(print, ((float)greenwichData.globeRotationTime) / 1000., 6, 2); print.print('s'); }
         break;
     }
 
     case 2: {                                               // change v2.00: globe lead (-) /lag (+) with respect to rotating magnetic field (coils), in seconds
-        if (statusData.rotationStatus != rotLocked) { Serial.print(F("   -.--s")); }      // from latest status change event before write
-        else { printFloatPad(((float)greenwichData.globeBehindCoilField_time) / 1000., 7, 2); Serial.print('s'); }
+        if (statusData.rotationStatus != rotLocked) { print.print(F("   -.--s")); }      // from latest status change event before write
+        else { printFloatPad(print, ((float)greenwichData.globeBehindCoilField_time) / 1000., 7, 2); print.print('s'); }
         break;
     }
 
     case 3: {                                                // time globe rotation is locked to rotating magnetic field
         formatTime(false, (statusData.rotationStatus == rotLocked ? secondData.lockedSecond : 0), 0, &days, &hours, &mn);
-        if (days > 0) { printUnsignedLongPad(days, 3); Serial.print('d'); printUnsignedLongPad(hours, 2); Serial.print('h'); }
-        else { printUnsignedLongPad(hours, 3); Serial.print('h'); printUnsignedLongPad(mn, 2); Serial.print('m'); }
+        if (days > 0) { printUnsignedLongPad(print, days, 3); print.print('d'); printUnsignedLongPad(print, hours, 2); print.print('h'); }
+        else { printUnsignedLongPad(print, hours, 3); print.print('h'); printUnsignedLongPad(print, mn, 2); print.print('m'); }
         break;
     }
 
     case 4: {                                                // time globe is floating
         formatTime(false, (statusData.isFloating ? secondData.liftingSecond : 0), 0, &days, &hours, &mn, &sec);
-        if (days > 0) { printUnsignedLongPad(days, 3); Serial.print('d'); printUnsignedLongPad(hours, 2); Serial.print('h'); }
-        else { printUnsignedLongPad(hours, 3); Serial.print('h'); printUnsignedLongPad(mn, 2); Serial.print('m'); }
+        if (days > 0) { printUnsignedLongPad(print, days, 3); print.print('d'); printUnsignedLongPad(print, hours, 2); print.print('h'); }
+        else { printUnsignedLongPad(print, hours, 3); print.print('h'); printUnsignedLongPad(print, mn, 2); print.print('m'); }
         break;
     }
 
     case 5: {                                               // temperature
-        printFloatPad(((float)tempSmooth) / 100., 5, 1);
-        Serial.print(degreesSymbol);
+        printFloatPad(print, ((float)tempSmooth) / 100., 5, 1);
+        print.print(degreesSymbol);
         break;
     }
 
     case 6: {                                               // avg duty cycle
         // divide by sampling periods to get average ON cycles, divide by magnet cycles available to get ratio, x 100%
-        printFloatPad((smoothedMeasurements.magnetOnCyclesSmooth / fastDataRateSamplingPeriods) * 100. / ((float)timer1Top), 5, 1); // in tenths of percent
-        Serial.print(F("%"));
+        printFloatPad(print, (smoothedMeasurements.magnetOnCyclesSmooth / fastDataRateSamplingPeriods) * 100. / ((float)timer1Top), 5, 1); // in tenths of percent
+        print.print(F("%"));
         break;
     }
 
     case 7: {                                               // globe lifting: reference for hall detector in milliVolt as read by Arduino (sensor value x analog gain)
         paramValue = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex] + attributeValue);
-        printUnsignedLongPad((uint32_t)paramValue, 5);
-        Serial.print(F("mV"));
+        printUnsignedLongPad(print, (uint32_t)paramValue, 5);
+        print.print(F("mV"));
         break;
     }
     case 8: {                                               // error signal variance in milliVolt as read by Arduino (sensor value x analog gain)
         if (!statusData.isFloating) {                        // from latest fast rate update event before write
-            Serial.print(F(" ---mV"));
+            print.print(F(" ---mV"));
         }
         else {
             // divide by sampling periods to get avg error ADC steps, divide by 1024 steps, multiply by 5000 milliVolt range
-            printFloatPad((smoothedMeasurements.errSignalMagnitudeSmooth / fastDataRateSamplingPeriods) * ADCvolt / (float)ADCsteps, 4, 0);
-            Serial.print(F("mV"));
+            printFloatPad(print, (smoothedMeasurements.errSignalMagnitudeSmooth / fastDataRateSamplingPeriods) * ADCvolt / (float)ADCsteps, 4, 0);
+            print.print(F("mV"));
         }
         break;
     }
 
     case 9: {                                               // integration term
-        printUnsignedLongPad((uint32_t)secondData.realTTTintegrationTerm, 6);
+        printUnsignedLongPad(print, (uint32_t)secondData.realTTTintegrationTerm, 6);
         break;
     }
 
@@ -1650,42 +1656,58 @@ void printAttributeValue(long attributeIndex, int attributeValue) {
             uint8_t rotTimeIndex = globeMetrics[attributeIndex_rotTimes];
             int setRotTime = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex_rotTimes] + rotTimeIndex);
             float angle = (greenwichData.globeBehindCoilField_time * 360.F) / setRotTime;
-            if (abs(angle) < 100.f) { printFloatPad(angle, 5, 1); }
-            else { printFloatPad(angle, 5, 0); }
-            Serial.print(" deg");
+            if (abs(angle) < 100.f) { printFloatPad(print, angle, 5, 1); }
+            else { printFloatPad(print, angle, 5, 0); }
+            print.print(" deg");
         }
-        else { Serial.print(" --.- deg"); }
+        else { print.print(" --.- deg"); }
         break;
     }
     case 11: {                                              // ADC conversion complete ISR routine duration measured
-        printFloatPad(smoothedMeasurements.ISRdurationSmooth / fastDataRateSamplingPeriods, 5, 0); // divide by sampling periods to get average
-        Serial.print(microSecSymbol);
+        printFloatPad(print, smoothedMeasurements.ISRdurationSmooth / fastDataRateSamplingPeriods, 5, 0); // divide by sampling periods to get average
+        print.print(microSecSymbol);
         break;
     }
 
     case 12: {                                              // processor load
         // idleLoopMicrosSmooth: smoothed total idle micro seconds in 128 sample periods
         // 1000 * fastDataRateSamplingPeriods: total microseconds available in 128 sample periods
-        printFloatPad(((1E3F * (float)fastDataRateSamplingPeriods - smoothedMeasurements.idleLoopMicrosSmooth) * 100.F / (1E3F * (float)fastDataRateSamplingPeriods)), 6, 1); // as a percentage (whole number)
-        Serial.print("%");
+        printFloatPad(print, ((1E3F * (float)fastDataRateSamplingPeriods - smoothedMeasurements.idleLoopMicrosSmooth) * 100.F / (1E3F * (float)fastDataRateSamplingPeriods)), 6, 1); // as a percentage (whole number)
+        print.print("%");
         break;
     }
+
     case 13: {
-        printFloatPad(presetGain * analogGain / 10. + gainStepSize * (attributeValue - centerPointStep), 11, 4);
+        printUnsignedLongPad(print, (uint32_t)globeEventSnapshot.eventsMissed, 3);
         break;
     }
+
     case 14: {
-        printFloatPad(presetIntTimeCst + intTimeCstStepSize * (attributeValue - centerPointStep), 7, 1); Serial.print('s');
+        printUnsignedLongPad(print, (uint32_t)globeEventSnapshot.largestEventsPending, 2);
         break;
     }
+
     case 15: {
-        printFloatPad((presetDifTimeCst + difTimeStepSize * (attributeValue - centerPointStep)) * 1000., 6, 3); Serial.print(milliSecSymbol);
+        printUnsignedLongPad(print, (uint32_t)globeEventSnapshot.largestEventBufferBytesUsed, 6);
         break;
     }
+
     case 16: {
+        printFloatPad(print, presetGain * analogGain / 10. + gainStepSize * (attributeValue - centerPointStep), 11, 4);
+        break;
+    }
+    case 17: {
+        printFloatPad(print, presetIntTimeCst + intTimeCstStepSize * (attributeValue - centerPointStep), 7, 1); print.print('s');
+        break;
+    }
+    case 18: {
+        printFloatPad(print, (presetDifTimeCst + difTimeStepSize * (attributeValue - centerPointStep)) * 1000., 6, 3); print.print(milliSecSymbol);
+        break;
+    }
+    case 19: {
         // coil phase in 2-degrees increments (0: 0 degrees, 89: 178 degrees, 90: -180 degrees, 179: -2 degrees
-        printSignedLongPad((int32_t)((attributeValue < 90) ? (attributeValue << 1) : ((attributeValue << 1) - 360)), 5);
-        Serial.print(F(" deg"));
+        printSignedLongPad(print, (int32_t)((attributeValue < 90) ? (attributeValue << 1) : ((attributeValue << 1) - 360)), 5);
+        print.print(F(" deg"));
         break;
     }
     }
@@ -1862,7 +1884,7 @@ void formatTime(bool doPrint, uint32_t totalSeconds, uint32_t millis, uint16_t *
     if (!doPrint) { return; }
 
     Serial.print(d); Serial.print("d ");
-    print2(hr); Serial.print(':'); print2(mn); Serial.print(':'); print2(sec); Serial.print(' '); printUnsignedLongPadZeros(millis, 3);
+    print2(Serial, hr); Serial.print(':'); print2(Serial, mn); Serial.print(':'); print2(Serial, sec); Serial.print(' '); printUnsignedLongPadZeros(Serial, millis, 3);
 }
 
 

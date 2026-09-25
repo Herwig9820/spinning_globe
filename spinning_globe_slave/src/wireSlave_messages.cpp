@@ -291,9 +291,11 @@ void WireSlaveMessages::convertTelemetryExtraToMQTT(I2C_m_telemetry_extra* p) {
     snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_TELEMETRY_EXTRA);
     JsonAssemble::startJson(msg.payload, sizeof(msg.payload));
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_SECONDS_FLOATING, "\"%lu\"", (uint32_t)(p->secondsFloating));
-    JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_EVENTS_MISSED, "\"%lu\"", p->eventsMissed);
+    JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_EVENTS_MISSED, "\"%u\"", p->eventsMissed);
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_MAX_EVENTS_PENDING, "\"%u\"", p->currentMaxEventsPending);
     JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_MAX_EVENT_QUEUE_BYTES_USED, "\"%u\"", p->largestEventBufferBytesUsed);
+    JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_RESET_COUNT_SINCE_POWER_ON, "\"%u\"", p->resetCountSincePowerOn);
+    JsonAssemble::add(msg.payload, sizeof(msg.payload), PL_KEY_UNUSED_RAM_SINCE_PWER_ON, "\"%u\"", p->unusedRAMsincePowerOn);
     JsonAssemble::closeJson(msg.payload, sizeof(msg.payload));
     msg.retain = true;
     _sharedContext.queueToMQTT.push(msg);

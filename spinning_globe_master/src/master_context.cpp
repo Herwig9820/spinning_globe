@@ -51,9 +51,10 @@ const uint16_t hallMilliVolts[5] PROGMEM = { 1500, 1800, 2100, 2400, 2700 };
 const uint16_t hallMilliVolts[5] PROGMEM = { 1000, 1200, 1400, 1600, 1800 };
 #endif
 
-const uint8_t globeMetrics_listLengths[20] PROGMEM =
+const uint8_t globeMetrics_listLengths[globeMetricsCount] PROGMEM =
 { sizeof(rotationTimes) / sizeof(rotationTimes[0]), 0, 0, 0, 0, 0, 0,
-  sizeof(hallMilliVolts) / sizeof(hallMilliVolts[0]), 0, 0, 0, 0, 0, 0, 0, 0, 0,0,0,0 };
+  sizeof(hallMilliVolts) / sizeof(hallMilliVolts[0]), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+static_assert(sizeof(globeMetricsCount) <= sizeof(globeMetrics_listLengths) / sizeof(globeMetrics_listLengths[0]), "review globe metrics count");
 
 
 /*
@@ -63,43 +64,43 @@ helper functions
 */
 
 // print an unsigned long integer right-aligned in a fixed-width print field, padded with spaces  
-void printUnsignedLongPad(uint32_t v, uint8_t width) {
+void printUnsignedLongPad(Print& print, uint32_t v, uint8_t width) {
     uint8_t digits = 1;
     for (uint32_t t = v; t >= 10; t /= 10) { digits++; }
-    while (digits++ < width) { Serial.write(' '); }
-    Serial.print(v);
+    while (digits++ < width) { print.write(' '); }
+    print.print(v);
 }
 
 // print a signed long integer right-aligned in a fixed-width print field, padded with zeros
 // note: if the print field is too small, minus sign and/ormost significant digits will be truncated 
-void printSignedLongPad(int32_t v, uint8_t width) {
+void printSignedLongPad(Print& print, int32_t v, uint8_t width) {
     uint8_t digits = (v < 0 ? 2 : 1);                             // at least one digit, one 'digit' extra for minus sign
     for (uint32_t t = abs(v); t >= 10; t /= 10) { digits++;  }    // total digit count
-    while (digits++ < width) { Serial.write(' '); }
-    Serial.print(v);
+    while (digits++ < width) { print.write(' '); }
+    print.print(v);
 }
 
 // print an unsigned long integer right-aligned in a fixed-width print field, padded with zeros
 // note: if the print field is too small, most significant digits will be truncated 
-void printUnsignedLongPadZeros(uint32_t v, uint8_t width) {
+void printUnsignedLongPadZeros(Print &print, uint32_t v, uint8_t width) {
     uint32_t div = 1;
     for (uint8_t i = 1; i < width; i++) { div *= 10; }
     while (div > 0) {
-        Serial.write('0' + (v / div) % 10);
+        print.write('0' + (v / div) % 10);
         div /= 10;
     }
 }
 
 // print 2-digit unsigned integers; pad with zero if a single digit value
-void print2(uint8_t v) {
-    Serial.write('0' + v / 10);
-    Serial.write('0' + v % 10);
+void print2(Print& print, uint8_t v) {
+    print.write('0' + v / 10);
+    print.write('0' + v % 10);
 }
 
 // print a float right-aligned in a fixed-width print field, padded with spaces
 // decimals: 0 to 6
-void printFloatPad(float x, uint8_t width, uint8_t decimals) {
-    if (isnan(x)) { Serial.print(F("nan")); return; }
+void printFloatPad(Print& print, float x, uint8_t width, uint8_t decimals) {
+    if (isnan(x)) { print.print(F("nan")); return; }
 
     uint32_t scale = 1;
     for (uint8_t i = 0; i < decimals; i++) { scale *= 10; }
@@ -107,7 +108,7 @@ void printFloatPad(float x, uint8_t width, uint8_t decimals) {
     bool neg = (x < 0);
     if (neg) { x = -x; }
     float scaledF = x * scale + 0.5f;                         // round half up, on the magnitude
-    if (scaledF > 4294967040.0f) { Serial.print(F("ovf")); return; }  // would not fit uint32_t
+    if (scaledF > 4294967040.0f) { print.print(F("ovf")); return; }  // would not fit uint32_t
 
     uint32_t scaled = (uint32_t)scaledF;
     uint32_t intPart = scaled / scale;
@@ -119,12 +120,12 @@ void printFloatPad(float x, uint8_t width, uint8_t decimals) {
     do { len++; t /= 10; } while (t);
     if (decimals) { len += 1 + decimals; }
 
-    while (len++ < width) { Serial.write(' '); }
-    if (neg) { Serial.write('-'); }
-    Serial.print(intPart);
+    while (len++ < width) { print.write(' '); }
+    if (neg) { print.write('-'); }
+    print.print(intPart);
     if (decimals) {
-        Serial.write('.');
-        printUnsignedLongPadZeros(fracPart, decimals);                     // fraction always has exactly 'decimals' digits
+        print.write('.');
+        printUnsignedLongPadZeros(print, fracPart, decimals);                     // fraction always has exactly 'decimals' digits
     }
 }
 

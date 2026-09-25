@@ -51,13 +51,14 @@ Spinning globe declarations shared with messageHandling library
 #include <util/atomic.h>                                    // atomic operations
 #include <avr/pgmspace.h>
 
-#define WITH_WIRE_COMM 0                                    // select the operating mode: with or without the Wire extension (see above)
+#define WITH_WIRE_COMM 1                                    // select the operating mode: with or without the Wire extension (see above)
 #define HIGH_ANALOG_GAIN 1                                  // 0: analog gain is 10, 1: analog gain is 15 (defined by resistors R9 to R12)
 
 // use for debugging
-#define WIRE_COMM_DEBUG 0                                   // only in wire comm mode
-#define STACK_HIGH_WATER_MARK 1                             // reports ram not touched since power on
+#define PRINT_STATUS_IN_WIRE_COMM_MODE 0                    // report status to Serial once per second in wire comm mode
+#define PRINT_UNTOUCHED_RAM 1                               // report untouched RAM since power on to Serial
 
+constexpr uint8_t globeMetricsCount PROGMEM{ 20 };          // count of globe metrics
 
 // rotNoPosSync: also if rotation OFF or not floating; WIRE ONLY: 2 extra states in these cases
 enum rotStatus :uint8_t { rotNoPosSync, rotFreeRunning, rotMeasuring, rotUnlocked, rotLocked, wire_rotOff, wire_notFloating };
@@ -78,10 +79,10 @@ constexpr uint32_t spareTimeCount{ 500 };                           // milliseco
 
 constexpr int attributeIndex_rotTimes{ 0 };
 constexpr int attributeIndex_hallmVoltRefs{ 7 };
-constexpr int attributeIndex_gainAdjust{ 13 };
-constexpr int  attributeIndex_intTimeConstAdjust{ 14 };
-constexpr int  attributeIndex_difTimeConstAdjust{ 15 };
-constexpr int  attributeIndex_coilPhaseAdjust{ 16 };
+constexpr int attributeIndex_gainAdjust{ 16 };
+constexpr int  attributeIndex_intTimeConstAdjust{ 17 };
+constexpr int  attributeIndex_difTimeConstAdjust{ 18 };
+constexpr int  attributeIndex_coilPhaseAdjust{ 19 };
 
 constexpr uint8_t LSbrightnessItemCount{ 3 };               // max no of brightness values available for color led dimming 
 constexpr uint8_t LSminBrightnessLevel{ 0x00 };             // min: 0 (LS off) 
@@ -89,15 +90,13 @@ constexpr uint8_t LSmaxBrightnessLevel{ 0xff };             // 0x7f or 0xff; ((v
 
 extern const uint16_t rotationTimes[9] PROGMEM;
 extern const uint16_t hallMilliVolts[5] PROGMEM;
-extern const uint8_t globeMetrics_listLengths[20] PROGMEM;
+extern const uint8_t globeMetrics_listLengths[globeMetricsCount] PROGMEM;
 
-
-// globe attributes: '1': editable setting / '0': calculated value
-constexpr long const globeMetrics_editableFlags{ 0b11110000010000000001 };                         // LSB: first globe selectedAttribute in list
 
 // globe selectedAttribute: pointers to value lists for individual attributes
 const uint16_t* const globeMetrics_valueListsPointers[] = { rotationTimes, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
     hallMilliVolts, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };  // nullptr if no value list for globe selectedAttribute
+static_assert(sizeof(globeMetricsCount) <= sizeof(globeMetrics_valueListsPointers) / sizeof(globeMetrics_valueListsPointers[0]), "review globe metrics count");
 
 
 // ========== communication between (1) ISR and main, and (2) between main and message handling ==========
@@ -194,11 +193,11 @@ struct StepResponseData {
 
 // ========== helper functions  ==========
 
-void printUnsignedLongPadZeros(uint32_t v, uint8_t width);
-void printSignedLongPad(int32_t v, uint8_t width);
-void print2(uint8_t v);
-void printUnsignedLongPad(uint32_t v, uint8_t width);
-void printFloatPad(float x, uint8_t width, uint8_t decimals);
+void printUnsignedLongPadZeros(Print& print, uint32_t v, uint8_t width);
+void printSignedLongPad(Print& print, int32_t v, uint8_t width);
+void print2(Print& print, uint8_t v);
+void printUnsignedLongPad(Print& print, uint32_t v, uint8_t width);
+void printFloatPad(Print& print, float x, uint8_t width, uint8_t decimals);
 
 // ========== class VisualRing: state machine creating a signal used to produce a 'ring' sequence  ==========
 /*

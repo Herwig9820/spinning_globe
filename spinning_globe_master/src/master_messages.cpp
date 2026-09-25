@@ -46,6 +46,10 @@ Wire master: message handling layer
 #include "master_context.h"
 #include "master_messages.h"
 
+extern uint16_t stackUnusedSincePowerOn;
+extern uint16_t resetCount;
+
+
 // forward declarations
 void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue);
 void setColorCycle(uint8_t newColorCycle, uint8_t newColorTiming, bool initColorCycle = false);
@@ -151,9 +155,11 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
         {
             I2C_m_telemetry_extra p{};
             p.secondsFloating = _secondData.liftingSecond;                                   // raw input for wire slave
-            p.eventsMissed = _globeEventSnapshot.eventsMissed;
+            p.eventsMissed = (_globeEventSnapshot.eventsMissed > 255) ? 255 : _globeEventSnapshot.eventsMissed ;
             p.currentMaxEventsPending = _globeEventSnapshot.largestEventsPending;
             p.largestEventBufferBytesUsed = _globeEventSnapshot.largestEventBufferBytesUsed;
+            p.resetCountSincePowerOn = (resetCount > 255) ? 255 : resetCount;
+            p.unusedRAMsincePowerOn = stackUnusedSincePowerOn;
             _wireMaster.enqueueTx(M_MSG_TELEMETRY_EXTRA, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
         }
         break;

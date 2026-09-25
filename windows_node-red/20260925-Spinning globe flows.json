@@ -17,7 +17,7 @@
     {
         "id": "0bc71bd3ce48e106",
         "type": "tab",
-        "label": "settings flow",
+        "label": "controllers flow",
         "disabled": false,
         "info": "",
         "env": []
@@ -293,7 +293,7 @@
             "d6da9556cebba58d"
         ],
         "x": 54,
-        "y": 679,
+        "y": 639,
         "w": 852,
         "h": 142
     },
@@ -316,7 +316,7 @@
             "ef297d48ccc0f373"
         ],
         "x": 54,
-        "y": 559,
+        "y": 539,
         "w": 852,
         "h": 82
     },
@@ -356,12 +356,13 @@
             "60c3a78823a22fa2",
             "1805bd067b9557bb",
             "c77720fb512516c4",
-            "f5c0f249e80cf5a3"
+            "f5c0f249e80cf5a3",
+            "0c2d21dca2dca4c1"
         ],
         "x": 54,
-        "y": 59,
+        "y": 19,
         "w": 852,
-        "h": 462
+        "h": 502
     },
     {
         "id": "a7ee4cb68f2e4d60",
@@ -387,7 +388,7 @@
             "27636b43045cc917"
         ],
         "x": 59,
-        "y": 859,
+        "y": 799,
         "w": 847,
         "h": 142
     },
@@ -828,25 +829,14 @@
         "className": ""
     },
     {
-        "id": "6614257672df255b",
-        "type": "ui-spacer",
-        "group": "ea63517411fb6671",
-        "name": "spacer",
-        "tooltip": "",
-        "order": 8,
-        "width": 1,
-        "height": 1,
-        "className": ""
-    },
-    {
         "id": "ea0efcb71aad5c73",
         "type": "ui-spacer",
         "group": "6248321fba17eec3",
         "name": "spacer",
         "tooltip": "",
         "order": 2,
-        "width": "0",
-        "height": "0",
+        "width": null,
+        "height": null,
         "className": ""
     },
     {
@@ -856,8 +846,8 @@
         "name": "spacer",
         "tooltip": "",
         "order": 5,
-        "width": "0",
-        "height": "0",
+        "width": null,
+        "height": null,
         "className": ""
     },
     {
@@ -1176,8 +1166,8 @@
         "ui": "",
         "name": "IP Access guard banner",
         "order": 10,
-        "width": "0",
-        "height": "0",
+        "width": null,
+        "height": null,
         "head": "",
         "format": "<template>\n  <div v-if=\"blocked\" style=\"\n      background:#7f0000;\n      color:white;\n      padding:12px;\n      border-radius:6px;\n      font-size:13px;\">\n    ⛔ Remote access ({{ clientIp }}): controls disabled\n  </div>\n  <div v-else style=\"\n      background:#1a3a1a;\n      color:#40ff40;\n      padding:8px;\n      border-radius:6px;\n      font-size:13px;\">\n    ✅ Local access ({{ clientIp }}): controls are enabled \n  </div>\n</template>\n\n<script>\n  export default {\n  data() {\n    return {\n      clientIp: 'checking...',\n      blocked: false\n    }\n  },\nmounted() {\nfetch('/checkip')\n.then(r => r.json())\n.then(data => {\nthis.clientIp = data.ip;\nthis.blocked = !(\ndata.ip === '127.0.0.1' ||\ndata.ip.startsWith('192.168.')\n);\n})\n.catch(() => {\nthis.clientIp = 'unknown';\nthis.blocked = true;\n});\n}\n}\n</script>",
         "storeOutMessages": true,
@@ -1423,7 +1413,7 @@
         "rh": 0,
         "inputs": 0,
         "x": 170,
-        "y": 100,
+        "y": 60,
         "wires": [
             [
                 "64cd02335992bfc8"
@@ -1444,7 +1434,7 @@
         "finalize": "",
         "libs": [],
         "x": 370,
-        "y": 100,
+        "y": 60,
         "wires": [
             []
         ]
@@ -1463,7 +1453,7 @@
         "finalize": "",
         "libs": [],
         "x": 480,
-        "y": 600,
+        "y": 580,
         "wires": [
             [
                 "f52ebc4807e1e94f"
@@ -1559,7 +1549,7 @@
         "expiry": "",
         "broker": "fdd710dae9bf6772",
         "x": 790,
-        "y": 720,
+        "y": 680,
         "wires": []
     },
     {
@@ -1585,7 +1575,7 @@
         "payload": "",
         "payloadType": "str",
         "x": 230,
-        "y": 720,
+        "y": 680,
         "wires": [
             [
                 "1e3760ba1ac0abf9",
@@ -1607,7 +1597,7 @@
         "finalize": "",
         "libs": [],
         "x": 540,
-        "y": 720,
+        "y": 680,
         "wires": [
             [
                 "393432b98c19f8b7"
@@ -1641,7 +1631,7 @@
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
         "name": "Fan out values",
-        "func": "let data = msg.payload;\n\nlet secondsFloating = { payload: data.secondsFloating, topic: \"node-red/secondsFloating\"};\n\nlet missedAndMaxPending = data.eventsMissed + \" (\" + data.maxEventsPending + \")\";\nlet eventsMissedAndMaxPending = { payload: missedAndMaxPending};\nlet maxEventQueueBytesUsed = {payload: data.maxEventQueueBytesUsed};\n\nreturn [secondsFloating, eventsMissedAndMaxPending, maxEventQueueBytesUsed];",
+        "func": "let data = msg.payload;\n\nlet secondsFloating = { payload: data.secondsFloating, topic: \"node-red/secondsFloating\"};\n\nlet missedAndMaxPending = data.eventsMissed + \" (\" + data.maxEventsPending + \")\";\nlet eventsMissedAndMaxPending = { payload: missedAndMaxPending};\n\nlet ramAndResets = data.untouchedRam + \" (\" + data.resetCount + \")\"\nlet unusedRamAndResetCount = {payload: ramAndResets};\n\nreturn [eventsMissedAndMaxPending, unusedRamAndResetCount, secondsFloating];",
         "outputs": 3,
         "timeout": "",
         "noerr": 0,
@@ -1652,12 +1642,14 @@
         "y": 160,
         "wires": [
             [
-                "b4ce438f0e3d85fe"
-            ],
-            [
                 "55b5fb1f226f0b42"
             ],
-            []
+            [
+                "0c2d21dca2dca4c1"
+            ],
+            [
+                "b4ce438f0e3d85fe"
+            ]
         ]
     },
     {
@@ -1731,7 +1723,7 @@
         "expiry": "",
         "broker": "fdd710dae9bf6772",
         "x": 830,
-        "y": 920,
+        "y": 860,
         "wires": []
     },
     {
@@ -1748,7 +1740,7 @@
         "finalize": "",
         "libs": [],
         "x": 230,
-        "y": 960,
+        "y": 900,
         "wires": [
             [
                 "2fc14c8f33a3d92f"
@@ -1772,7 +1764,7 @@
         "finalize": "",
         "libs": [],
         "x": 230,
-        "y": 900,
+        "y": 840,
         "wires": [
             [
                 "2fc14c8f33a3d92f"
@@ -1792,7 +1784,7 @@
             "dbb0e900c0e659db"
         ],
         "x": 100,
-        "y": 900,
+        "y": 840,
         "wires": [
             [
                 "f6ef630dd70b9b64"
@@ -1809,7 +1801,7 @@
             "04c9ad0a88c6e701"
         ],
         "x": 100,
-        "y": 960,
+        "y": 900,
         "wires": [
             [
                 "eceee4dab884bcf3"
@@ -1830,7 +1822,7 @@
         "finalize": "",
         "libs": [],
         "x": 660,
-        "y": 920,
+        "y": 860,
         "wires": [
             [
                 "28bb5f2eee1bfc4c"
@@ -1869,7 +1861,7 @@
             "dbb0e900c0e659db"
         ],
         "x": 95,
-        "y": 600,
+        "y": 580,
         "wires": [
             [
                 "db1f5a51cbafca72"
@@ -1885,8 +1877,8 @@
         "name": "ring ring",
         "label": "Ring ring",
         "order": 7,
-        "width": "0",
-        "height": "0",
+        "width": null,
+        "height": null,
         "emulateClick": false,
         "tooltip": "",
         "color": "",
@@ -1909,7 +1901,7 @@
         "pointerupPayload": "",
         "pointerupPayloadType": "str",
         "x": 460,
-        "y": 900,
+        "y": 840,
         "wires": [
             [
                 "27636b43045cc917"
@@ -1925,8 +1917,8 @@
         "name": "alarm",
         "label": "alarm",
         "order": 8,
-        "width": "0",
-        "height": "0",
+        "width": null,
+        "height": null,
         "emulateClick": false,
         "tooltip": "",
         "color": "",
@@ -1949,7 +1941,7 @@
         "pointerupPayload": "",
         "pointerupPayloadType": "str",
         "x": 450,
-        "y": 960,
+        "y": 900,
         "wires": [
             [
                 "27636b43045cc917"
@@ -2053,7 +2045,7 @@
         "value": "payload",
         "valueType": "msg",
         "x": 810,
-        "y": 600,
+        "y": 580,
         "wires": []
     },
     {
@@ -2087,7 +2079,7 @@
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
         "group": "ea63517411fb6671",
-        "order": 5,
+        "order": 6,
         "width": "4",
         "height": "1",
         "name": "Globe events missed (max pending)",
@@ -2103,7 +2095,7 @@
         "value": "payload",
         "valueType": "msg",
         "x": 730,
-        "y": 100,
+        "y": 60,
         "wires": []
     },
     {
@@ -2145,7 +2137,7 @@
         "finalize": "",
         "libs": [],
         "x": 480,
-        "y": 780,
+        "y": 740,
         "wires": [
             []
         ]
@@ -2192,6 +2184,31 @@
         "valueType": "msg",
         "x": 790,
         "y": 340,
+        "wires": []
+    },
+    {
+        "id": "0c2d21dca2dca4c1",
+        "type": "ui-text",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "f84e11031bcc38a1",
+        "group": "ea63517411fb6671",
+        "order": 7,
+        "width": "4",
+        "height": "1",
+        "name": "Unused RAM, reset count",
+        "label": "Unused RAM (reset count) since P.On",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 770,
+        "y": 100,
         "wires": []
     },
     {
@@ -3562,7 +3579,7 @@
         "z": "f59cc94fad2f5bd1",
         "g": "988e7d91de7a4e40",
         "group": "ea63517411fb6671",
-        "order": 6,
+        "order": 5,
         "width": 5,
         "height": 1,
         "name": "Processor load",
@@ -3662,7 +3679,7 @@
         "z": "f59cc94fad2f5bd1",
         "g": "988e7d91de7a4e40",
         "group": "ea63517411fb6671",
-        "order": 7,
+        "order": 8,
         "width": 5,
         "height": 1,
         "name": "TTT integration term",
@@ -3688,8 +3705,8 @@
         "g": "0c027005ac2d7844",
         "group": "6248321fba17eec3",
         "order": 4,
-        "width": "0",
-        "height": "0",
+        "width": null,
+        "height": null,
         "name": "comm quality label",
         "label": "",
         "format": "{{msg.payload}}",

@@ -55,6 +55,6 @@ constexpr float samplingPeriod{ 1. / (float)timer1PWMfreq };                    
 constexpr float ADCvolt{ 5000. };
 constexpr long ADCsteps{ 1024L };                                                   // globe vertical position sensor: resolution (10 bit ADC)
 
-constexpr long fastDataRateSamplingPeriods{ 1 << 7 };                               // in sampling periods (milliseconds, power of 2)
+constexpr long fastDataRateSamplingPeriods{ 1 << 7 };                               // 128 sampling periods (milliseconds, power of 2)
 
 #endif
