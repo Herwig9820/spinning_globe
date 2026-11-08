@@ -42,21 +42,37 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 Wire Master State Machine - transport layer
 ===============================================================================
 
-Current State	    Event	                            Action	                Next State
--------------       -----                               ------                  ----------
-IDLE	            TX buffer non - empty	            Copy TX → out buffer	SEND
-SEND	            MIN_CYCLE_TIME not elapsed	        Wait	                SEND
-SEND	            I2C write error	                    Retry(≤ MAX_RETRIES)	SEND
-SEND	            I2C write error, retries exceeded	Drop message	        IDLE
-SEND	            Write OK, no reply expected	        Finalize	            IDLE                NOT APPLICBLE (always reply expected)
-SEND	            Write OK, reply expected	        Start delay	            WAIT_BEFORE_POLL
-WAIT_BEFORE_POLL	MIN_CYCLE_TIME elapsed	            Start polling	        WAIT_FOR_READY
-WAIT_FOR_READY	    Poll interval not elapsed	        Wait	                WAIT_FOR_READY
-WAIT_FOR_READY	    READY received	                    Proceed	                RECEIVE
-WAIT_FOR_READY	    MAX_REPLY_TIME exceeded	            Error	                IDLE
-RECEIVE	            MIN_CYCLE_TIME  not elapsed	        Wait	                RECEIVE
-RECEIVE	            Reply read OK	                    Deliver reply	        IDLE
-RECEIVE	            Reply read error	                Error	                IDLE
+Current State	            Event	                            Action	                        Next State
+-------------               -----                               ------                          ----------
+IDLE	                    TX buffer non - empty	            Copy TX → out buffer	        SEND
+SEND	                    MIN_CYCLE_TIME not elapsed	        Wait	                        SEND
+SEND	                    I2C write error	                    Retry(≤ MAX_RETRIES)	        SEND
+SEND	                    I2C write error, retries exceeded	Drop message	                IDLE
+SEND	                    Write OK, no reply expected	        Finalize	                    IDLE    [NOT APPLICBLE (always reply expected)]
+SEND	                    Write OK, reply expected	        Start delay	                    WAIT_BEFORE_POLL
+WAIT_BEFORE_POLL	        MIN_CYCLE_TIME elapsed	            Start polling	                WAIT_FOR_READY
+WAIT_FOR_READY	            Poll interval not elapsed	        Wait	                        WAIT_FOR_READY
+WAIT_FOR_READY	            READY received	                    Proceed	                        RECEIVE
+WAIT_FOR_READY	            MAX_REPLY_TIME exceeded	            Error	                        IDLE
+RECEIVE	                    MIN_CYCLE_TIME  not elapsed	        Wait	                        RECEIVE
+RECEIVE	                    Reply read OK	                    Deliver reply	                IDLE
+RECEIVE	                    Reply read error	                Error	                        IDLE
+
+
+During the execution of a resync cycle ('resync in progress' flag set), state transitions are slightly changed.
+
+Current State	            Event	                            Action	                        Next State
+-------------               -----                               ------                          ----------
+MS_IDLE                     -                                   resync start msg → out buffer   MS_SEND
+MS_SEND
+MS_DRAIN
+MS_DRAIN
+MS_POLL_UNTIL_SLAVE_READY
+MS_RECEIVE
+MS_RECEIVE
+MS_RECEIVE
+MS_POST_RX_ERROR_HOLDOFF
+
 
 ===============================================================================
 Master-side design invariants
@@ -116,32 +132,47 @@ incoming wire data in method 'i2cReadMessage()'.
 #include <util/atomic.h>                                            // atomic operations
 #include "shared/wire_protocol.h"
 
+#define WIRE_MASTER_VERSION 1
+
 class  WireMaster {
 
-/* ================= CONSTANTS ================= */
+    /* ================= CONSTANTS, STRUCTURES ================= */
 
 private:
     static constexpr  uint8_t I2C_SLAVE_ADDR = 9;
     static constexpr uint32_t I2C_CLOCK = 100000UL;                 // 100 or 400 kHz
 
-    // Ring queue
-    static constexpr uint8_t TX_QUEUE_SIZE = 4;                     // queue depths     
+    static constexpr uint8_t TX_QUEUE_SIZE = 4;                     // SPSC Tx and Rx ring buffer ('queue') depths     
     static constexpr uint8_t RX_QUEUE_SIZE = 4;
 
-    static constexpr uint32_t SLAVE_POLL_INTERVAL_micros = 2000;            // time between two poll operations
+    static constexpr uint32_t SLAVE_DRAIN_INTERVAL_MICROS = 1500;           // time between two drain operations
+    static constexpr uint32_t SLAVE_POLL_INTERVAL_MICROS = 2000;            // time between two poll operations
 
     // minimum spacing between operations: end of send => start polling; start polling => start receive; between end receive => start next send
-    static constexpr uint32_t MIN_CYCLE_PERIOD_MICROS = 10000;              
+    static constexpr uint32_t MIN_CYCLE_PERIOD_MICROS = 10000;
     static constexpr uint32_t POST_ERROR_HOLDOFF_MICROS = 20000;            // applied before next send only if coming out from a receive error
-    static constexpr unsigned long MAX_WAIT_FOR_SLAVE_READY_MICROS = 30000; // MAXIMUM time waiting for a slave reply (from start of polling to slave ready to reply)
+    static constexpr uint32_t MAX_WAIT_FOR_SLAVE_READY_MICROS = 30000; // MAXIMUM time waiting for a slave reply (from start of polling to slave ready to reply)
+
+    static constexpr uint32_t SIGN_OF_LIFE_TO = 30000;             //  milliseconds            
 
     // Retries
     static constexpr uint8_t MAX_TRIES_PER_PACKET = 3;              // max. retries allowed per message (send)
 
+    struct ReSyncFlags {
+        unsigned int requestResync:1;
+        unsigned int resyncInProgress : 1;
+        unsigned int wireCommEnabled : 1;
 
-/* ================= TX: RING BUFFER, RX: RING BUFFER ================= */
+        // default constructor (requestResync will request resync after a reset)
+        ////ReSyncFlags() : requestResync(1), resyncInProgress(0), wireCommEnabled{ 0 } {};  << KEEP
+        ReSyncFlags() : requestResync(0), resyncInProgress(0), wireCommEnabled{ 1 } {};//// weg
+    };
 
-private:
+    uint8_t msgSeqNum{ 0 };                                         // 7-bit sequence number
+
+
+    /* ================= TX: RING BUFFER, RX: RING BUFFER ================= */
+
     volatile uint8_t txQueue[TX_QUEUE_SIZE][HEADER_SIZE + MASTER_PAYLOAD_MAX + 1];  // message header + payload + checksum
     volatile uint8_t txExpReplyMsgType[TX_QUEUE_SIZE];              // paired with txQueue slot index
     volatile uint8_t txExpReplyMsgSize[TX_QUEUE_SIZE];              // paired with txQueue slot index
@@ -159,7 +190,7 @@ private:
 
     /* ================= STATE + WORKING COPIES ================= */
 
-    enum MasterState :uint8_t { MS_IDLE, MS_POST_RX_ERROR_HOLDOFF, MS_SEND, MS_WAIT_BEFORE_POLLING, MS_WAIT_FOR_SLAVE_READY, MS_RECEIVE };
+    enum MasterState :uint8_t { MS_IDLE, MS_POST_RX_ERROR_HOLDOFF, MS_SEND, MS_WAIT_BEFORE_POLLING, MS_POLL_UNTIL_SLAVE_READY, MS_RECEIVE };
     MasterState state = MasterState::MS_IDLE;
 
     uint8_t rxInBuffer[HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];        // message header + payload + checksum
@@ -167,21 +198,26 @@ private:
 
 public:
     // state returned to the calling program
-    enum class WireStatus : uint8_t {
+    enum class returnCode : uint8_t {
         I_idle,
         I_waitForCue,                                               // counting time until next cue
         I_xmitOK,                                                   // sent/receive went OK
         I_rx_backPressure,                                          // wait with pushing a new msg in *tx* buffer until *rx* buffer isn't full any more
         E_tx_wireXmitError,
         E_rx_checksum,
+        E_rx_typeMismatch,
         E_rx_timeOut,
         E_rx_seqMismatch,
-        E_rx_typeMismatch,
+        E_rx_versionsDisagree,
         E_rx_full
     };
 
 private:
     volatile bool& _triggerWireCommLed;
+
+    uint32_t lastSignOfLife{};             // last time slave sent a message without errors. Auto reloaded when it times out
+
+    ReSyncFlags reSyncFlags;
 
     I2C_m_masterSendStats masterSendStats;
     I2C_m_masterReceiveStats masterReceiveStats;
@@ -200,16 +236,20 @@ public:
     bool dequeueRx(uint8_t& msgType, uint8_t& payloadSize, void* payload);
 
     // should be called frequently from application main loop
-    WireStatus sendAndReceiveMessage();
+    returnCode sendAndReceiveMessage();
+
+    void requestResync();
+    bool isWireCommEnabled();
 
     void getAndClearSendStats(I2C_m_masterSendStats& sendStatSnapshot);
     void getAndClearReceiveStats(I2C_m_masterReceiveStats& receiveStatSnapshot);
 
-   // helpers: called from sendAndReceiveMessage()
+    // helpers: called from sendAndReceiveMessage()
     bool copyTXqueueTailToOut(uint8_t* const out, uint8_t& expReplyMsgType, uint8_t& expReplyMsgSize, uint8_t& expReplySeqNum);
+    void copyResyncMsgToOut(uint8_t* const out, uint8_t& expReplyMsgType, uint8_t& expReplyMsgSize, uint8_t& expReplySeqNum);
     bool i2cWriteMessage(const uint8_t* p);
     bool i2cReadMessage(uint8_t* p, uint8_t expReplyMsgSize);
-    WireMaster::WireStatus copyInToRXqueueHead(uint8_t* const in, uint8_t expReplyMsgType, uint8_t expReplyMsgSize, uint8_t expReplySeqNumber);
+    WireMaster::returnCode copyInToRXqueueHead(uint8_t* const in, uint8_t expReplyMsgType, uint8_t expReplyMsgSize, uint8_t expReplySeqNumber);
 };
 
 #endif

@@ -1,7 +1,7 @@
 Init SSL without certificate database
 battery.charge: 100
 battery.charge.low: 50
-battery.runtime: 4320
+battery.runtime: 3840
 battery.runtime.low: -1
 battery.type: PbAc
 device.mfr: EATON
@@ -20,7 +20,7 @@ driver.parameter.port: auto
 driver.parameter.productid: ffff
 driver.parameter.synchronous: auto
 driver.parameter.vendorid: 0463
-driver.state: quiet
+driver.state: updateinfo
 driver.version: 2.8.1
 driver.version.data: MGE HID 1.46
 driver.version.internal: 0.52

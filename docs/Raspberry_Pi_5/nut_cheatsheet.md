@@ -21,6 +21,7 @@
 | 6 | Killpower | (package-provided hook) | `ls …/system-shutdown/` |
 | 7 | Boot persist | `systemctl enable` (already done by pkg) | reboot test |
 | 8 | Validate | mains-pull + `upsmon -c fsd` | logs + physical click |
+| 9 | Monitor over time | `Eaton_ups_status.sh` (§13) | status, health, outage history |
 
 ---
 
@@ -406,10 +407,140 @@ journalctl -b -1 -u nut-monitor --no-pager | tail -n 15          # needs persist
 | 50% threshold has no effect | `ignorelb` missing — NUT still trusting the UPS's 20% hardware flag | add `ignorelb` (§7) |
 | `journalctl -b -1` empty | Volatile (RAM) journal | enable persistent journald (§10) |
 | `nut_libusb_get_interrupt: Connection timed out` | Normal 3S polling behaviour | ignore |
+| `ups.status` never shows `CHRG`, even while recharging | The 3S doesn't report a charging flag — `OL` only | ignore; `Eaton_ups_status.sh` judges by time since the last outage instead (§13) |
+| `ups.realpower` / `ups.load` jump between ~22 W / 4 % and 0 | The Pi's draw is at the bottom of the meter's range | ignore — coarse meter, not a fault |
 
 ---
 
-## 13. Reference
+## 13. Battery status, health & outage history — `Eaton_ups_status.sh`
+
+One read-only command that answers three questions: *what is the UPS doing now*, *how is the battery holding up*, and *when did the power last go out*.
+
+| | |
+|---|---|
+| **On the Pi** | `~/scripts/Eaton_ups_status.sh` |
+| **Backup copy** | `C:\Users\herwi\OneDrive\Documents\myLab\Arduino\spinning_globe\Raspberry_Pi_5\` |
+| **Needs** | nothing — no sudo, no password, no config change |
+| **Sources** | `upsc eaton3s` (live values) + upsmon's lines in the persistent journal (§10) |
+
+### 13.1 Run it
+
+🍓 **THE PI — SSH session**
+```bash
+Eaton_ups_status.sh          # last 10 power events
+Eaton_ups_status.sh 30       # last 30
+```
+
+💻 **WINDOWS — PowerShell** — without logging in (full path needed: `~/scripts` is not on the PATH of a command sent over `ssh`):
+```powershell
+ssh pi "~/scripts/Eaton_ups_status.sh"
+```
+
+### 13.2 Install or update
+
+💻 **WINDOWS — PowerShell**
+```powershell
+scp "C:\Users\herwi\OneDrive\Documents\myLab\Arduino\spinning_globe\Raspberry_Pi_5\Eaton_ups_status.sh" pi:~/scripts/
+```
+
+🍓 **THE PI — SSH session** — strip Windows line endings (harmless if there are none), make it executable:
+```bash
+sed -i 's/\r$//' ~/scripts/Eaton_ups_status.sh && chmod +x ~/scripts/Eaton_ups_status.sh
+```
+
+The one setting inside the script is `BATTERY_INSTALLED` at the top — the date the current battery went into service. **Change it when the battery is replaced** (§13.5).
+
+### 13.3 Example output (18 Oct 2026)
+
+```
+== Battery status  (2026-10-18 15:06) ==
+  Status                 OL  (on mains)
+  Charge                 99 %
+  Shutdown threshold     50 %
+  Runtime estimate       71 min to empty at current load (UPS's own estimate)
+  Load                   0 %
+  Real power             0 W
+  Output voltage         230.0 V
+
+== Battery health ==
+  Replace-battery flag   not set (OK)
+  Charge on mains        99 % — recharging after the outage that ended 18/10 13:44 (normal)
+  Battery type           PbAc
+  Battery in service     since 2026-06-10 (4 months; lead-acid UPS batteries typically last 3-5 years)
+
+== Power events (newest first) ==
+  2026-10-18 13:41:06  outage, 2 min 55 s
+
+  History reaches back to 2026-06-14 16:08:28 (2 boot(s) in the journal).
+  Not seen: outages while the Pi was already off, and blips shorter than ~5 s (upsmon's poll interval).
+```
+
+### 13.4 Reading it
+
+| Line | What it means | Act when |
+|---|---|---|
+| `Status` | `ups.status` in plain words (§14 flags) | anything other than `OL` while mains is present |
+| `Charge` | UPS's own estimate, derived from battery voltage — approximate | — |
+| `Shutdown threshold` | the 50 % trigger from §7 | it isn't 50 → `ignorelb`/override lost (§7) |
+| `Runtime estimate` | UPS's guess to **empty**, not to the 50 % shutdown — real usable time is well under this | — |
+| `Load` / `Real power` | coarse at the Pi's tiny draw; 22 W and 0 W both seen (§12) | — |
+| `Replace-battery flag` | the `RB` flag — the UPS's own verdict on the battery | **SET → replace the battery** |
+| `Charge on mains` | only shown below 100 %. "Normal" within 24 h of an outage or reboot | "worth watching" — below 100 % with no outage or reboot for a day |
+| `Battery in service` | age from `BATTERY_INSTALLED` | beyond ~3 years → start watching the run-down test closely |
+| Power events | each outage with start time and duration; outages that ended in a shutdown; `upsmon -c fsd` tests | frequent short outages → worth knowing, not a UPS fault |
+| `History reaches back to` | oldest entry in the journal — anything older is simply not known | it moves forward suddenly → journal was cleared, or persistence lost (§10) |
+
+**Blind spots of the outage history:**
+- Outages while the Pi was **already off** — nothing was running to log them.
+- Blips **shorter than ~5 s** — upsmon only polls that often. The UPS rides through them anyway.
+- An outage that ended in a **UPS-triggered shutdown** has no logged end — the Pi was off when mains returned. The script says so instead of inventing a duration.
+
+### 13.5 Battery health — what this UPS can and cannot tell you
+
+The 3S is a basic offline UPS. Checked on 18 Oct 2026 (`upsc eaton3s`, `upscmd -l eaton3s`):
+
+| Available | Not available on the 3S |
+|---|---|
+| `RB` replace-battery flag | **No battery self-test** command (`test.battery.*` absent) |
+| `battery.charge`, `battery.runtime` (estimates) | No `battery.voltage`, no `input.voltage` |
+| `ups.load`, `ups.realpower` (coarse) | No `CHRG` / `DISCHRG` flags |
+| | No battery manufacturing date |
+
+So battery health rests on three things, from strongest to weakest:
+
+1. **`RB` flag set** → replace now.
+2. **The yearly run-down test** (§13.6) — the only real measurement of remaining capacity.
+3. **Age.** In service since **10 June 2026**; sealed lead-acid UPS batteries typically last 3–5 years → expect a replacement somewhere **mid-2029 to mid-2031**.
+
+**After replacing the battery:** set `BATTERY_INSTALLED` to the new date in the script (on the Pi *and* the OneDrive copy), and start a new baseline row in the run-down log.
+
+### 13.6 Yearly run-down test
+
+Measures how long the battery holds the real load. Only the *trend* against your own first measurement matters — the UPS's charge figure is a voltage-based estimate, so the absolute number means little, but the same method at the same load each year is comparable.
+
+**Conditions:** UPS on mains for at least 24 h since the last outage, charge at 100 % (or the highest it reaches), same devices on the battery bank as last time. Stay near the UPS. 80 % is far above the 50 % shutdown, so the Pi never goes down.
+
+🍓 **THE PI — SSH session** — log charge and power once a minute:
+```bash
+while true; do echo "$(date +%T)  $(upsc eaton3s battery.charge 2>/dev/null) %  $(upsc eaton3s ups.realpower 2>/dev/null) W"; sleep 60; done
+```
+
+🔧 **PHYSICAL** — pull the UPS plug from the wall. When the log first shows **80 %** or below, plug it back in, then `Ctrl-C`.
+
+The minutes from unplug to the first 80 % line are the result. `Eaton_ups_status.sh` afterwards also shows the outage with its exact duration.
+
+**Log:**
+
+| Date | Start charge | Real power (W) | Minutes to 80 % | Notes |
+|---|---|---|---|---|
+| 2026-__-__ | | | | first measurement — the baseline |
+| | | | | |
+
+**Reading the trend:** a steady, clear decline against the baseline — say a third shorter — means plan a battery replacement. A sudden large drop between two tests means replace soon, whatever the `RB` flag says.
+
+---
+
+## 14. Reference
 
 ### Files
 
@@ -426,11 +557,12 @@ journalctl -b -1 -u nut-monitor --no-pager | tail -n 15          # needs persist
 
 ### `ups.status` flags
 
-`OL` on line · `OB` on battery · `LB` low battery · `OL CHRG` charging · `OB LB` → triggers shutdown.
+`OL` on line · `OB` on battery · `LB` low battery · `RB` replace battery · `OL CHRG` charging (never reported by the 3S) · `OB LB` → triggers shutdown.
 
 ### Everyday commands
 
 ```bash
+Eaton_ups_status.sh                # status, battery health, outage history (§13)
 upsc eaton3s                       # full variable dump
 upsc eaton3s ups.status            # one variable
 systemctl status nut-monitor       # service state
@@ -449,7 +581,8 @@ sudo systemctl restart nut-driver@eaton3s   # reload driver after ups.conf chang
 | Shutdown trigger | 50% charge (`ignorelb` + `override.battery.charge.low = 50`, `runtime.low = -1`) |
 | `ups.delay.shutdown` / `ups.delay.start` | 20 s / 30 s |
 | Monitor role | `primary` |
+| Battery in service since | 10 June 2026 (`BATTERY_INSTALLED` in `Eaton_ups_status.sh`) |
 
 ---
 
-<div style="color:#555555"><i>Cross-refs: health checks for this stack → <code>~/scripts/pi_healthcheck.sh</code> (NUT section — to be added). Config backup → <code>nut_snapshot.sh</code> (to be created). Credentials → Bitwarden.</i></div>
+<div style="color:#555555"><i>Cross-refs: health checks for this stack → <code>~/scripts/pi_healthcheck.sh</code> (NUT section — to be added). Status & outage history → <code>~/scripts/Eaton_ups_status.sh</code> (§13). Config backup → <code>~/scripts/nut_snapshot.sh</code> (see <code>PI-HTA_backup-restore-cheatsheet.md</code>, Part 1 §A). Credentials → Bitwarden.</i></div>

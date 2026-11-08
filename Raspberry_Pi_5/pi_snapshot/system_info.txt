@@ -4,7 +4,7 @@ NAME="Debian GNU/Linux"
 VERSION_ID="13"
 VERSION="13 (trixie)"
 VERSION_CODENAME=trixie
-DEBIAN_VERSION_FULL=13.6
+DEBIAN_VERSION_FULL=13.7
 ID=debian
 HOME_URL="https://www.debian.org/"
 SUPPORT_URL="https://www.debian.org/support"
@@ -17,32 +17,32 @@ Linux PI-HTA 6.18.29+rpt-rpi-2712 #1 SMP PREEMPT Debian 1:6.18.29-1+rpt1 (2026-0
  Static hostname: PI-HTA
        Icon name: computer
       Machine ID: 2c157f0128114c7b9be7a97b9fba05cc
-         Boot ID: a0fa8587b53a4cfe9a79a8ad2d428392
+         Boot ID: 113d5e18ce6e4975b2ba597adabf4e43
 Operating System: Debian GNU/Linux 13 (trixie)
           Kernel: Linux 6.18.29+rpt-rpi-2712
     Architecture: arm64
 
 === Memory (free -h) ===
                total        used        free      shared  buff/cache   available
-Mem:           4.0Gi       1.3Gi       243Mi        26Mi       2.6Gi       2.6Gi
-Swap:          2.0Gi        55Mi       1.9Gi
+Mem:           4.0Gi       1.7Gi       176Mi        51Mi       2.2Gi       2.2Gi
+Swap:          2.0Gi       421Mi       1.6Gi
 
 === Disk (df -h) ===
 Filesystem      Size  Used Avail Use% Mounted on
 udev            2.0G     0  2.0G   0% /dev
-tmpfs           810M  5.9M  804M   1% /run
-/dev/sda2       229G   13G  208G   6% /
-tmpfs           2.0G  400K  2.0G   1% /dev/shm
+tmpfs           810M  6.0M  804M   1% /run
+/dev/sda2       229G   14G  206G   7% /
+tmpfs           2.0G  448K  2.0G   1% /dev/shm
 tmpfs           5.0M   48K  5.0M   1% /run/lock
 tmpfs           1.0M     0  1.0M   0% /run/credentials/systemd-journald.service
-tmpfs           2.0G  1.2M  2.0G   1% /tmp
+tmpfs           2.0G     0  2.0G   0% /tmp
 /dev/sda1       505M   79M  426M  16% /boot/firmware
 tmpfs           405M  256K  405M   1% /run/user/1000
-tmpfs           1.0M     0  1.0M   0% /run/credentials/getty@tty1.service
 tmpfs           1.0M     0  1.0M   0% /run/credentials/serial-getty@ttyAMA10.service
+tmpfs           1.0M     0  1.0M   0% /run/credentials/getty@tty1.service
 
 === Uptime ===
- 12:52:25 up 43 days, 20:44,  4 users,  load average: 0.00, 0.00, 0.00
+ 12:44:33 up 83 days, 21:18,  4 users,  load average: 0.02, 0.04, 0.06
 
 === Docker version ===
 Client: Docker Engine - Community

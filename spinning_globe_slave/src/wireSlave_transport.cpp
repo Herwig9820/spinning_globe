@@ -34,9 +34,48 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
 #include <Wire.h>
 
-// SINGLE global spinlock used by both ISR and main code
-static portMUX_TYPE wireMux = portMUX_INITIALIZER_UNLOCKED;
 
+// ================================================================================================
+// CONCURRENCY RULES — WireSlave
+// ================================================================================================
+//
+// Execution contexts:
+//   - I2C task : onReceive / onRequest callbacks (pushIncomingWireMsg, pop outgoing msg).
+//                Runs in the Arduino core's i2c_slave_task, NOT in an ISR.
+//   - loop task: loop() and everything called from it (popIncomingWireMsg, pushOutgoingWireMsg,
+//                stats evaluation, MQTT).
+//   Both tasks may run on DIFFERENT CORES, truly in parallel. Never assume one cannot
+//   interrupt the other.
+//
+// Only TWO mechanisms may cross the boundary between these tasks:
+//
+// 1. Single-slot SPSC handoff (rxQueue/rxEmpty, txQueue/txEmpty)
+//      Each flag has exactly ONE writer per state transition, alternating via the flag itself.
+//      Producer: read flag (slot free?) -> ACQUIRE_BARRIER -> write data -> RELEASE_BARRIER -> set flag
+//      Consumer: read flag (slot full?) -> ACQUIRE_BARRIER -> read data  -> RELEASE_BARRIER -> clear flag
+//      All packet bytes, header (incl. length) included, are accessed ONLY between the barriers.
+//      Packets are fully validated (length, checksum, header/length consistency) BEFORE publishing.
+//
+// 2. Single-writer statistics counters (wireSlaveCommStats)
+//      Each counter is written by exactly ONE task, and only ever incremented.
+//      Readers NEVER reset counters: evaluate using deltas vs. the previous reading
+//      (wrap-safe unsigned subtraction). Counters are aligned 32-bit: reads are atomic.
+//
+// Everything else is owned by ONE task only. In particular:
+//   - No library calls (MQTT, WiFi, Serial-heavy logging, ...) from the I2C task:
+//     the I2C side only fills/drains the slots and increments its own counters.
+//   - No variable or bitfield written from both tasks. If one is ever needed, protect
+//     all accesses (reads AND writes, both sides) with the same portMUX:
+//     portENTER_CRITICAL(&wireMux);
+//     portEXIT_CRITICAL(&wireMux);
+//
+//   - Nothing wider than 32 bits, and no multi-field struct, shared outside rule 1.
+//
+// ACQUIRE_BARRIER / RELEASE_BARRIER must be real memory fences on ESP32 (cross-core),
+// currently both map to __sync_synchronize() (full fence, memw on Xtensa) — see transport.h.
+//
+// Any new data crossing the task boundary MUST follow rule 1 or rule 2, or be documented here.
+// ================================================================================================
 
 WireSlave* WireSlave::instance = nullptr;
 
@@ -69,7 +108,13 @@ bool WireSlave::pushOutgoingWireMsg(uint8_t messageType, void* payload, uint8_t 
         wireSlaveCommStats.E_stats_tx_full++;   // single writer
         return false;
     }
+    
+    if (payloadSize > SLAVE_PAYLOAD_MAX) {          
+        wireSlaveCommStats.E_stats_tx_msgLength++;    
+        return false;
+    }
 
+    ACQUIRE_BARRIER();
     txQueue[WireFrame::OFFSET_MSG_TYPE] = messageType;               // struct copy
     txQueue[WireFrame::OFFSET_PAYLOAD_SIZE] = payloadSize;
     txQueue[WireFrame::OFFSET_SEQ_NUM] = msgSequenceNumber;
@@ -80,7 +125,6 @@ bool WireSlave::pushOutgoingWireMsg(uint8_t messageType, void* payload, uint8_t 
         sum ^= ((uint8_t*)payload)[i];
     }
     txQueue[HEADER_SIZE + payloadSize] = sum;
-
     RELEASE_BARRIER();                      // Ensure packet bytes are visible BEFORE publishing
 
     txEmpty = false;
@@ -99,22 +143,21 @@ bool WireSlave::popIncomingWireMsg(uint8_t& messageType, void* payload, uint8_t&
     if (empty) { return false; }            // queue empty
 
     ACQUIRE_BARRIER();                      // Ensure we see fully published packet
-
+    // payloadSize is already validated in pushIncomingWireMsg() 
     messageType = rxQueue[WireFrame::OFFSET_MSG_TYPE];
     payloadSize = rxQueue[WireFrame::OFFSET_PAYLOAD_SIZE];
     msgSequenceNumber = rxQueue[WireFrame::OFFSET_SEQ_NUM];
-    // Make sure payloadSize is sane before memcpy
-    if (payloadSize > MASTER_PAYLOAD_MAX) payloadSize = 0;
-    if (payloadSize > 0) {
-        memcpy((uint8_t*)payload, ((uint8_t*)(rxQueue)+HEADER_SIZE), payloadSize);
-    }
-
+    memcpy((uint8_t*)payload, ((uint8_t*)(rxQueue)+HEADER_SIZE), payloadSize);
+    RELEASE_BARRIER();
+    Serial.println(messageType, HEX);////
     rxEmpty = true;
     return true;
 }
 
 
-// ========== ISR: handle (enqueue) message in from wire master: producer ==========
+// ========== Interrupt Service Routines ==========
+
+// ---------- ISR: handle (enqueue) message in from wire master: producer ----------
 
 void WireSlave::pushIncomingWireMsg(int byteCount) {
 
@@ -125,13 +168,15 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
             waitState = SS_WAIT_FOR_POLL_REPLY_REQUEST;             // new state: wait for request (from master) to send poll reply ctrl message            
         }
         else {
-            while (Wire.available()) { Wire.read(); }               // not a M_CTRL_POLL message: invalid message
+            while (Wire.available()) { Wire.read(); }               // not a M_CTRL_POLL message: invalid message, flush
+            wireSlaveCommStats.E_stats_rx_invalidCtrl++;
         }
         return;
     }
 
-    if (byteCount <= 0 || byteCount > PACKET_IN_MAX) {              // within message boundaries ? 
-        while (Wire.available()) { Wire.read(); }
+    if ((byteCount < HEADER_SIZE + 1) || (byteCount > PACKET_IN_MAX)) {            // within message boundaries ? 
+        while (Wire.available()) { Wire.read(); }                                   // flush
+        wireSlaveCommStats.E_stats_rx_msgLength++;
         return;
     }
 
@@ -147,9 +192,13 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
     tmp[byteCount - 1] = Wire.read();           // received checksum
 
     if (tmp[byteCount - 1] != sum) {
-        // increment stats_errors atomically
         wireSlaveCommStats.E_stats_rx_checksum++;
         return;                                 // invalid message
+    }
+
+    if (tmp[WireFrame::OFFSET_PAYLOAD_SIZE] + HEADER_SIZE + 1 != byteCount) {
+        wireSlaveCommStats.E_stats_rx_msgLength++;  // // indicated payload length + header length + 1 disagrees with received length
+        return;
     }
 
     // ---------- 3. Lockstep SPSC with release fence ----------
@@ -157,20 +206,21 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
     bool empty = rxEmpty;
     if (!empty) {                               // Buffer full -> drop packet
         wireSlaveCommStats.E_stats_rx_full++;
+        Serial.write('E');
         return;
     }
 
+    ACQUIRE_BARRIER();
     for (int i = 0; i < byteCount; i++) { rxQueue[i] = tmp[i]; }
-
+    RELEASE_BARRIER();                          // Ensure packet bytes are visible BEFORE publishing
     wireSlaveCommStats.I_stats_received++;
 
-    RELEASE_BARRIER();                          // Ensure packet bytes are visible BEFORE publishing
-
     rxEmpty = false;                            // publish 'buffer full' state
+    return;
 }
 
 
-// ========== ISR: handle (dequeue) message out to wire master: consumer ==========
+// ---------- ISR: handle (dequeue) message out to wire master: consumer ----------
 
 void WireSlave::popOutgoingWireMsg() {
 
@@ -189,28 +239,30 @@ void WireSlave::popOutgoingWireMsg() {
     if (empty) { return; }                      // buffer is empty
 
     ACQUIRE_BARRIER();                          // Ensure we see fully published packet
-
     uint8_t msgSize = txQueue[WireFrame::OFFSET_PAYLOAD_SIZE] + HEADER_SIZE + 1;   
     Wire.write((uint8_t*)(txQueue), msgSize);
-
+    RELEASE_BARRIER();
     wireSlaveCommStats.I_stats_sent++;
 
     txEmpty = true;
-
     return;
 }
 
 
-// ========== GET slave send and receive stats ==========
+// ========== GET wire slave comm. stats within measuring period; then clear all stats ==========
 
 float WireSlave::calculateTxQualityInPeriod() {
-    portENTER_CRITICAL(&wireMux);
-    float tx_quality = 0.;   // init
-    if(wireSlaveCommStats.I_stats_sent > 0){tx_quality =  wireSlaveCommStats.I_stats_sent / (wireSlaveCommStats.I_stats_sent + wireSlaveCommStats.E_stats_tx_full);}
-    
-    // clear
-    wireSlaveCommStats.I_stats_received = wireSlaveCommStats.I_stats_sent = 
-        wireSlaveCommStats.E_stats_rx_checksum = wireSlaveCommStats.E_stats_rx_full = wireSlaveCommStats.E_stats_tx_full = 0;
-    portEXIT_CRITICAL(&wireMux);
-    return tx_quality;
+    // Counters are never cleared (single writer each); quality is computed from deltas vs. previous call
+    static uint32_t prevSent = 0, prevTxFull = 0, prevTxLen = 0;
+
+    uint32_t sent = wireSlaveCommStats.I_stats_sent;
+    uint32_t txFull = wireSlaveCommStats.E_stats_tx_full;
+    uint32_t txLen = wireSlaveCommStats.E_stats_tx_msgLength;
+
+    uint32_t dSent = sent - prevSent;                                   // wrap-safe
+    uint32_t dFail = (txFull - prevTxFull) + (txLen - prevTxLen);
+    prevSent = sent;  prevTxFull = txFull;  prevTxLen = txLen;
+
+    uint32_t total = dSent + dFail;
+    return (total > 0) ? (float)dSent / (float)total : 0.f;
 }

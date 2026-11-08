@@ -85,12 +85,13 @@ Polling does not advance protocol state
 
 #include <arduino.h>
 
+#define WIRE_MASTER_VERSION 1
+
 // Full memory fence for ESP32 / GCC
 #define MEMORY_BARRIER() __sync_synchronize()
 
 #define RELEASE_BARRIER() MEMORY_BARRIER()
 #define ACQUIRE_BARRIER() MEMORY_BARRIER()
-
 
 class  WireSlave {
 
@@ -100,16 +101,16 @@ class  WireSlave {
 
 public:
     // Lockstep SPSC (single producer single consumer) single-slot buffer with time-phased reading & writing 
-    static constexpr uint8_t PACKET_IN_MAX = HEADER_SIZE + MASTER_PAYLOAD_MAX + 1;      // type + len + payload + checksum: length max. 32
-    static constexpr uint8_t PACKET_OUT_MAX = HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1;      // type + len + payload + checksum: length max. 32
+    static constexpr uint8_t PACKET_IN_MAX = HEADER_SIZE + MASTER_PAYLOAD_MAX + 1;      // header + payload + checksum: length max. 32
+    static constexpr uint8_t PACKET_OUT_MAX = HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1;      // header + payload + checksum: length max. 32
 
 
 /* ================= Lockstep SPSC with acquire / release fences ================= */
 
 private:
     // SPSC buffers (single producer single consumer)
-    alignas(4) volatile uint8_t rxQueue[HEADER_SIZE + MASTER_PAYLOAD_MAX + 1];          // type + len + payload + checksum
-    alignas(4) volatile uint8_t txQueue[HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];           // type + len + payload + checksum
+    alignas(4) volatile uint8_t rxQueue[HEADER_SIZE + MASTER_PAYLOAD_MAX + 1];          // header + payload + checksum
+    alignas(4) volatile uint8_t txQueue[HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];           // header + payload + checksum
 
     alignas(4) volatile bool rxEmpty = true;
     alignas(4) volatile bool txEmpty = true;

@@ -1,6 +1,6 @@
 total 84
 drwxr-xr-x   2 root nut   4096 Jun 14 15:20 .
-drwxr-xr-x 137 root root 12288 Jul 23 13:24 ..
+drwxr-xr-x 137 root root 12288 Oct 20 10:37 ..
 -rw-r-----   1 root nut   4162 Jun 13 12:52 nut.conf
 -rw-r-----   1 root nut  10056 Jun 14 10:11 ups.conf
 -rw-r-----   1 root nut   8247 Jun 27  2025 upsd.conf

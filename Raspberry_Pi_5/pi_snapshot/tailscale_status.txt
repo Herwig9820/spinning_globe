@@ -1,8 +1,8 @@
 === tailscale status ===
-100.66.121.78   pi-hta       herwig.taveirne@  linux    -                                                         
-100.75.62.93    herwig-s9    herwig.taveirne@  android  offline, last seen 101d ago                               
-100.124.162.45  herwigs-a36  herwig.taveirne@  android  offline, last seen 12h ago                                
-100.115.32.54   msi          herwig.taveirne@  windows  active; direct 192.168.0.223:41641, tx 1779096 rx 139944  
+100.66.121.78   pi-hta           herwig.taveirne@  linux    -                                                    
+100.124.162.45  herwigs-a36      herwig.taveirne@  android  -                                                    
+100.115.32.54   msi-herwig-2016  herwig.taveirne@  windows  offline, last seen 72d ago                           
+100.113.220.14  msi-herwig-2026  herwig.taveirne@  windows  active; direct 192.168.0.114:41641, tx 5012 rx 3956  
 
 === tailscale ip -4 ===
 100.66.121.78

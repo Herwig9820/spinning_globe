@@ -51,7 +51,7 @@ bool WireSlaveMessages::loop() {
     uint8_t payloadIn[MASTER_PAYLOAD_MAX];
 
 
-    // periodically, calculate wire comm. quality and publish to MQTT (5120 = 40 x 128 ms)
+    // periodically, calculate wire comm. quality and publish to MQTT (2560 = 20 x 128 ms)
     if (millis() - lastCommStatsAt > wireCommQuality_measPeriod) { lastCommStatsAt = millis(); prepareWirecommStatsForMQTT(); }
 
     bool msgAvailable = wireSlave.popIncomingWireMsg(messageTypeIn, payloadIn, payloadSizeIn, msgSequence);
@@ -349,11 +349,32 @@ void WireSlaveMessages::prepareWirecommStatsForMQTT() {
     // - rx: count number of valid pings received in period (master pings each 128 ms, the 8th ping is replaced by a status message which is not counted)
     // - tx: calculate ratio of sent messages without error / all sent attempts
     // multiply the two (valid because of lockstep)
-    constexpr uint32_t expectedPingCount = (wireCommQuality_measPeriod / 128 * 7) / 8;
-    if (pingCount == expectedPingCount - 1) { pingCount++; }
-    else if (pingCount > expectedPingCount) { pingCount = expectedPingCount; } // allow for small jitter
-    float rxQuality = ((float)pingCount) / expectedPingCount;
-    pingCount = 0; // reset
+    
+    // calculate rx quality
+    static uint32_t prevEvalMs{0};
+    static float pingCarry{ 0.f };
+
+    uint32_t now = millis();
+    uint32_t elapsed = now - prevEvalMs;                     // wrap-safe
+    prevEvalMs = now;
+    float expectedPingCount = elapsed * 7.0f / 1024.0f; 
+
+    // edge jitter moves one ping between adjacent windows (-1/+1 pairs): absorb via carry, clipped to ±1
+    // carry reaching -2 = two pings cumulatively unaccounted for; which time windows they belong to cannot be determined
+    float sum = pingCarry + pingCount - expectedPingCount;
+    float rxQuality;
+    if (sum <= -2.f) {
+        rxQuality = pingCount / expectedPingCount;
+        pingCarry = 0.f;
+    }
+    else {
+        rxQuality = 1.0f;
+        pingCarry = (sum > 1.f) ? 1.f : (sum < -1.f ? -1.f : sum);   // clip to [-1, +1]
+    }
+    pingCount = 0;
+
+
+    // calculate tx quality and multiply with rx quality 
     float txQuality = wireSlave.calculateTxQualityInPeriod();       // public slave transport method
     MQTTmsgFromWire msg{};
     snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_WIRE_COMM_QUALITY);
@@ -453,32 +474,34 @@ void WireSlaveMessages::replyAndFlagSlaveDataAvailable(uint8_t msgSequence) {
 Example sequence of events when node-red publishes PID settings:
 ----------------------------------------------------------------
 
-MQTT     esp32     wire         event
-topic    bridge    message
--------------------------------------------------
-     -->                        MQTT publishes PID settings. PID settings record is temporarily stored in the 'pending' stage of the
-                                intermediate PID settings buffer overwriting any previous message stored there.
-                                The pending record will be promoted to 'committed' at the next ACK reply opportunity, provided the committed slot is empty.
-
-               <--              Spinning globe (wire master) transmits a message requiring an ACK response
-
-               -->              Wire slave replies with ACK message, payload is 'wire master must request PID settings'
-                                A next ACK reply 'wire master must publish PID settings' is temporarily stored in intermediate ACK reply queue.
-                                It will be sent at the next ACK reply opportunity.
-                                This ensures the committed settings are confirmed back to MQTT once the master has accepted them.
-
-               <--              Spinning globe requests the PID settings
-
-               -->              The PID settings are sent to the spinning globe
-
-               <--              Spinning globe (wire master) transmits a message requiring an ACK response
-
-               -->              Wire slave replies with ACK message, payload (popped from intermediate buffer) is 'wire master must publish PID settings'
-
-               <--              The spinning globe transmits the PID settings
-
-               -->              An ACK message is sent to the spinning globe
-
-     <--                        Wire slave publishes the received PID settings to MQTT
+MQTT       esp32       wire         event
+topic      bridge      message
+---------------------------------------------------------------------
+      MQTT        WIRE
+---------------------------------------------------------------------
+      -->                           Node-RED publishes PID settings. PID settings record is temporarily stored in the 'pending' stage of the
+                                    intermediate PID settings buffer overwriting any previous message stored there.
+                                    The pending record will be promoted to 'committed' at the next ACK reply opportunity, provided the committed slot is empty.
+                      
+                  <--               Spinning globe (wire master) transmits a message requiring an ACK response
+                      
+                  -->               Wire slave replies with ACK message, payload is 'wire master must request PID settings'
+                                    A next ACK reply 'wire master must publish PID settings' is temporarily stored in intermediate ACK reply queue.
+                                    It will be sent at the next ACK reply opportunity.
+                                    This ensures the committed settings are confirmed back to MQTT once the master has accepted them.
+                      
+                  <--               Spinning globe requests the PID settings
+                      
+                  -->               The PID settings (in the slave's intermediate PID settings buffer) are sent to the spinning globe
+                      
+                  <--               Spinning globe (wire master) transmits a message requiring an ACK response
+                      
+                  -->               Wire slave replies with ACK message, payload (popped from common intermediate buffer) is 'wire master must publish PID settings'
+                      
+                  <--               The spinning globe transmits the PID settings
+                      
+                  -->               An ACK message is sent to the spinning globe
+                      
+      <--                           Wire slave publishes the received PID settings to MQTT
 
 */

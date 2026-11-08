@@ -500,6 +500,61 @@ else
 fi
 
 # ============================================================
+# 8. Network / WiFi watchdog
+# ============================================================
+# Added 20 Oct 2026. On 18 Oct a router restart made a WPA handshake time
+# out; NetworkManager treated it as a wrong password ("no secrets") and
+# never retried — wlan0 stayed down for two days without anything noticing.
+# These checks would have caught it. See PI-HTA_wifi-watchdog_cheatsheet.md.
+section "8. Network / WiFi"
+
+# --- wlan0 associated? ---
+# WARN, not FAIL: in home 1 eth0 can carry the traffic. (In home 2 WiFi is
+# the ONLY link — but then this check couldn't be read remotely anyway.)
+wlan_state=$(nmcli -t -f DEVICE,STATE dev 2>/dev/null | awk -F: '$1=="wlan0"{print $2}')
+if [ "$wlan_state" = "connected" ]; then
+    wlan_conn=$(nmcli -t -f DEVICE,CONNECTION dev 2>/dev/null | awk -F: '$1=="wlan0"{print $2}')
+    wlan_ip=$(ip -4 -br addr show wlan0 2>/dev/null | awk '{print $3}')
+    pass "wlan0 connected to '$wlan_conn' (${wlan_ip:-no IPv4})"
+else
+    warn "wlan0 is ${wlan_state:-<not found>}" \
+         "watchdog retries every 5 min — check: journalctl -t wifi-watchdog --no-pager"
+fi
+
+# --- The watchdog itself: timer active + enabled, script present ---
+check_service wifi-watchdog.timer
+
+# The script must exist, be executable, AND be the file the service actually
+# runs (ExecStart). One check, so a rename that misses one side is caught.
+wd_script=/usr/local/sbin/wifi-watchdog-auto.sh
+wd_exec=$(systemctl cat wifi-watchdog.service 2>/dev/null | awk -F= '/^ExecStart=/{print $2; exit}')
+if [ ! -e "$wd_script" ]; then
+    fail "WiFi watchdog script MISSING ($wd_script)" "timer fires but does nothing"
+elif [ ! -x "$wd_script" ]; then
+    warn "WiFi watchdog script NOT executable ($wd_script)" "fix: sudo chmod 755 $wd_script"
+elif [ "$wd_exec" != "$wd_script" ]; then
+    fail "WiFi watchdog service runs the wrong file" \
+         "ExecStart = ${wd_exec:-<none>}, expected $wd_script — see PI-HTA_wifi-watchdog_cheatsheet.md §5"
+else
+    pass "WiFi watchdog script present, executable and run by the service ($wd_script)"
+fi
+
+# --- WiFi passwords stored in the profiles (config-drift guard) ---
+# psk-flags 0 = password kept in the profile. Anything else means NM expects
+# an agent to supply it — and a headless Pi has none, so it can never join.
+for prof in homeNet1 homeNet2; do
+    flags=$(nmcli -g 802-11-wireless-security.psk-flags con show "$prof" 2>/dev/null)
+    if [ "$flags" = "0" ]; then
+        pass "WiFi profile '$prof' stores its password (psk-flags=0)"
+    elif [ -z "$flags" ]; then
+        fail "WiFi profile '$prof' not found" "without it the Pi cannot join that home's WiFi"
+    else
+        warn "WiFi profile '$prof' does not store its password (psk-flags=$flags)" \
+             "a headless Pi has no agent to supply it — see PI-HTA_wifi-watchdog_cheatsheet.md §8"
+    fi
+done
+
+# ============================================================
 # Summary
 # ============================================================
 echo ""

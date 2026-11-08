@@ -41,7 +41,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include <WiFiMulti.h>
 #include <ESPmDNS.h>
 
-#if MQTT_BROKER_HIVEMQ 
+#if MQTT_USE_TLS 
 #include <WiFiClientSecure.h>
 #else
 #include <WiFiClient.h>
@@ -64,6 +64,9 @@ const IPAddress DNSaddress(195, 130, 130, 5);
 // allowing the nano esp32 not to have a fixed IP¨address (static IP or static DHCP lease not mandatory).
 static constexpr char NANO_ESP32_MQTT_BRIDGE[] = "spinning-globe-mqtt-bridge";
 
+// the esp32 uses mDNS to retrieves the IP of the PC running Mosquitto (to avoid setting a static IP on the PC, 
+// because it (the PC) can connect over ethernet as well as over WiFi
+static constexpr char MQTT_BROKER_HOST[] = "MSI-Herwig-2026";
 
 class WiFiConnection {
 

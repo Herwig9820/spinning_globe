@@ -47,7 +47,7 @@ MQTTmessages* MQTTmessages::_instance = nullptr;
 // ============================================================================
 MQTTmessages::MQTTmessages(SharedContext& sharedContext, Diagnostics* pDiagnostics) :
 
-#if MQTT_BROKER_HIVEMQ
+#if MQTT_USE_TLS
     _pDiagnostics(pDiagnostics), _sharedContext(sharedContext), _MQTTclient(_tlsSocket) {
     _instance = this;
     _tlsSocket.setCACert(ROOT_CA);                      // Set the Root CA for the secure client
@@ -63,6 +63,19 @@ MQTTmessages::MQTTmessages(SharedContext& sharedContext, Diagnostics* pDiagnosti
 #endif
 }
 
+
+// ============================================================================
+// resolve MQTT broker IP using mDNS
+// ============================================================================
+
+bool MQTTmessages::resolveBroker(const char* host, IPAddress & out) {
+    IPAddress ip;
+    if (ip.fromString(host)) { out = ip; return true; }
+    ip = MDNS.queryHost(host, 2000);
+    if (ip == IPAddress(0, 0, 0, 0)) return false;
+    out = ip;
+    return true;
+}
 
 // ============================================================================
 // disconnect the MQTT client now
@@ -114,7 +127,7 @@ MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
             bool ok = _sharedContext.queueToMQTT.push(msg);
             if (ok) {
                 _pDiagnostics->_recycleReportPending = false;
-                DEBUG_PRINTLN("   recycle report: queued"); 
+                DEBUG_PRINTLN("   recycle report: queued");
                 recyclePushWarned = false;
             }
             else if (!recyclePushWarned) {
@@ -126,7 +139,7 @@ MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
         // ----------------------------------------------------------------
         // publish own IP: Node-RED uses it for the local-reachability ping
         // ----------------------------------------------------------------
-        {                                                                   
+        {
             static uint32_t lastPublishedIP{ 0 };
             static bool ipPushWarned{ false };
             uint32_t currentIP = (uint32_t)WiFi.localIP();
@@ -384,7 +397,7 @@ MQTTmessages::ConnectionState MQTTmessages::maintainMQTT(bool WiFiConnected) {
     {
         // time for a next MQTT connection attempt ?
         if (now - _lastMqttMaintenanceTime > MQTT_UP_CHECK_INTERVAL) {
-#if MQTT_BROKER_HIVEMQ
+#if MQTT_USE_TLS
             _tlsSocket.stop();  // force-close any lingering socket before new attempt                
 #else
             _socket.stop();
@@ -404,7 +417,13 @@ MQTTmessages::ConnectionState MQTTmessages::maintainMQTT(bool WiFiConnected) {
                 break;
             }
 
-            _MQTTclient.setServer(loc->mqttServer, loc->mqttPort);
+#if MQTT_USE_TLS
+            _MQTTclient.setServer(loc->mqttServer, loc->mqttPort);  // TLS: name needed for SNI + certificate
+#else
+            IPAddress brokerIp;
+            if (!resolveBroker(loc->mqttServer, brokerIp)) { Serial.print(' '); return _mqttState; }
+            _MQTTclient.setServer(brokerIp, loc->mqttPort);
+#endif
 
             if (DEBUG) {
                 char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {

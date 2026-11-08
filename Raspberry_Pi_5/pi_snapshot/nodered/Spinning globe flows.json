@@ -4,8 +4,7 @@
         "type": "tab",
         "label": "IP test and connection",
         "disabled": false,
-        "info": "",
-        "env": []
+        "info": ""
     },
     {
         "id": "cb6dceeb25cbc3d8",
@@ -86,7 +85,9 @@
             "e75d515615169946",
             "ac66b6ad2cada2d8",
             "5f75578d44616adc",
-            "f70e908e5ba06752"
+            "3f7bb8d185618113",
+            "9dd685ea3e2372c3",
+            "2ece39231ae3bcd0"
         ],
         "x": 94,
         "y": 91.5,
@@ -354,7 +355,8 @@
             "04c9ad0a88c6e701",
             "60c3a78823a22fa2",
             "1805bd067b9557bb",
-            "c77720fb512516c4"
+            "c77720fb512516c4",
+            "f5c0f249e80cf5a3"
         ],
         "x": 54,
         "y": 59,
@@ -442,10 +444,34 @@
         "h": 162
     },
     {
+        "id": "36b847c721afd615",
+        "type": "group",
+        "z": "f59cc94fad2f5bd1",
+        "style": {
+            "stroke": "#999999",
+            "stroke-opacity": "1",
+            "fill": "none",
+            "fill-opacity": "1",
+            "label": true,
+            "label-position": "nw",
+            "color": "#767676"
+        },
+        "nodes": [
+            "8bf1443d8a8c9017",
+            "cae22d333a03fce2",
+            "2bd11a398023d0e6",
+            "3a73f36e6bf2d8f2"
+        ],
+        "x": 134,
+        "y": 659,
+        "w": 752,
+        "h": 142
+    },
+    {
         "id": "fdd710dae9bf6772",
         "type": "mqtt-broker",
-        "name": "PI - Mosquitto",
-        "broker": "localhost",
+        "name": "HiveMQ",
+        "broker": "localHost",
         "port": "1883",
         "tls": "",
         "clientid": "",
@@ -677,7 +703,7 @@
     {
         "id": "efc6475877a45e67",
         "type": "ui-page",
-        "name": "Globe status",
+        "name": "Globe status and settings",
         "ui": "77df2131ac60a5ea",
         "path": "/globe status",
         "icon": "home",
@@ -707,8 +733,8 @@
         ],
         "order": 1,
         "className": "",
-        "visible": true,
-        "disabled": false
+        "visible": "true",
+        "disabled": "false"
     },
     {
         "id": "3efc13ea56e33523",
@@ -755,7 +781,7 @@
     {
         "id": "6248321fba17eec3",
         "type": "ui-group",
-        "name": "Globe wire interface",
+        "name": "Connectivity",
         "page": "efc6475877a45e67",
         "width": "4",
         "height": 1,
@@ -816,24 +842,13 @@
         "group": "6248321fba17eec3",
         "name": "spacer",
         "tooltip": "",
-        "order": 1,
+        "order": 2,
         "width": "0",
         "height": "0",
         "className": ""
     },
     {
         "id": "eec201f40d49d7d4",
-        "type": "ui-spacer",
-        "group": "6248321fba17eec3",
-        "name": "spacer",
-        "tooltip": "",
-        "order": 4,
-        "width": "0",
-        "height": "0",
-        "className": ""
-    },
-    {
-        "id": "1ef60df12c9bc1fc",
         "type": "ui-spacer",
         "group": "6248321fba17eec3",
         "name": "spacer",
@@ -846,12 +861,12 @@
     {
         "id": "0289b6697d7b5866",
         "type": "ui-page",
-        "name": "Zigbee tests",
+        "name": "Globe connectivity log",
         "ui": "77df2131ac60a5ea",
         "path": "/Zigbee",
         "icon": "home",
         "layout": "grid",
-        "theme": "833b4fa7e6bade67",
+        "theme": "a003d8a6049507e3",
         "breakpoints": [
             {
                 "name": "Default",
@@ -885,6 +900,20 @@
         "name": "Zigbee lamp",
         "page": "0289b6697d7b5866",
         "width": 6,
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": false,
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "968448c474700708",
+        "type": "ui-group",
+        "name": "ESP32 connection reports",
+        "page": "0289b6697d7b5866",
+        "width": "10",
         "height": 1,
         "order": 1,
         "showTitle": true,
@@ -952,8 +981,7 @@
         "y": 140,
         "wires": [
             [
-                "1a886f13eacb78d4",
-                "f70e908e5ba06752"
+                "2ece39231ae3bcd0"
             ]
         ]
     },
@@ -962,15 +990,15 @@
         "type": "exec",
         "z": "846c39736bfcf985",
         "g": "7314ee4ec2843587",
-        "command": "ping -c 1 -W 1 spinning_globe_mqtt_bridge.local",
-        "addpay": "",
+        "command": "ping",
+        "addpay": "payload",
         "append": "",
         "useSpawn": "false",
         "timer": "",
         "winHide": false,
         "oldrc": false,
         "name": "ping ESP32",
-        "x": 430,
+        "x": 550,
         "y": 140,
         "wires": [
             [
@@ -986,14 +1014,14 @@
         "z": "846c39736bfcf985",
         "g": "7314ee4ec2843587",
         "name": "check ping result",
-        "func": "// node.warn({rc: msg.rc, payload_first_chars: (msg.payload||\"\").substring(0, 50)});\nlet success = msg.rc && msg.rc.code === 0;\nlet localNetwork = global.get('localNetwork') || false;\nlet failCount = global.get('failCount') || 0;\n\nif (!localNetwork) {\n    // Logic A: not granted — one success is enough to grant\n    if (success) {\n        global.set('localNetwork', true);\n        global.set('failCount', 0);\n    }\n} else {\n    // Logic B: granted — require 3 consecutive failures to revoke\n    if (!success) {\n        failCount++;\n        if (failCount >= 3) {\n            global.set('localNetwork', false);\n            global.set('failCount', 0);\n        } else {\n            global.set('failCount', failCount);\n        }\n    } else {\n        global.set('failCount', 0); // reset on success\n    }\n}\n\nmsg.payload = 'Local network: ' + global.get('localNetwork') + ' (failCount: ' + failCount + ')';\nreturn msg;",
+        "func": "//node.warn(\"localNetwork=\" + global.get('localNetwork') + \" rc=\" + JSON.stringify(msg.rc));\nlet success = msg.rc && msg.rc.code === 0;\nlet localNetwork = global.get('localNetwork') || false;\nlet failCount = global.get('failCount') || 0;\n\nif (!localNetwork) {\n    // Logic A: not granted — one success is enough to grant\n    if (success) {\n        global.set('localNetwork', true);\n        global.set('failCount', 0);\n        node.warn(\"granted, readback=\" + global.get('localNetwork'));\n    } else {\n        node.warn(\"not granted: success is false\");\n    }\n} else {\n    // Logic B: granted — require 3 consecutive failures to revoke\n    if (!success) {\n        failCount++;\n        if (failCount >= 3) {\n            global.set('localNetwork', false);\n            global.set('failCount', 0);\n        } else {\n            global.set('failCount', failCount);\n        }\n    } else {\n        global.set('failCount', 0); // reset on success\n    }\n}\n\nmsg.payload = 'Local network: ' + global.get('localNetwork') + ' (failCount: ' + failCount + ')';\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 630,
+        "x": 750,
         "y": 140,
         "wires": [
             []
@@ -1137,35 +1165,6 @@
         "wires": []
     },
     {
-        "id": "f70e908e5ba06752",
-        "type": "mqtt out",
-        "z": "846c39736bfcf985",
-        "g": "7314ee4ec2843587",
-        "name": "heartbeat out",
-        "topic": "globe/heartbeat/set",
-        "qos": "0",
-        "retain": "false",
-        "respTopic": "",
-        "contentType": "",
-        "userProps": "",
-        "correl": "",
-        "expiry": "",
-        "broker": "fdd710dae9bf6772",
-        "x": 510,
-        "y": 200,
-        "wires": []
-    },
-    {
-        "id": "9e3bfe99db201413",
-        "type": "comment",
-        "z": "846c39736bfcf985",
-        "name": "last edit 18/4/2026",
-        "info": "16/4/2026: spinning globe dashboard final version",
-        "x": 110,
-        "y": 40,
-        "wires": []
-    },
-    {
         "id": "f11f80fa7440ce89",
         "type": "ui-template",
         "z": "846c39736bfcf985",
@@ -1237,20 +1236,89 @@
         ]
     },
     {
+        "id": "3f7bb8d185618113",
+        "type": "mqtt in",
+        "z": "846c39736bfcf985",
+        "g": "7314ee4ec2843587",
+        "name": "",
+        "topic": "globe/ipAddress",
+        "qos": "2",
+        "datatype": "utf8",
+        "broker": "fdd710dae9bf6772",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 200,
+        "wires": [
+            [
+                "9dd685ea3e2372c3"
+            ]
+        ]
+    },
+    {
+        "id": "9dd685ea3e2372c3",
+        "type": "change",
+        "z": "846c39736bfcf985",
+        "g": "7314ee4ec2843587",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "espIP",
+                "pt": "global",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 400,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "2ece39231ae3bcd0",
+        "type": "function",
+        "z": "846c39736bfcf985",
+        "g": "7314ee4ec2843587",
+        "name": "prepare ping",
+        "func": "const ip = global.get('espIP');\nif (!/^\\d{1,3}(\\.\\d{1,3}){3}$/.test(ip || '') || ip === '0.0.0.0') {\n    node.warn('ping: no valid ESP32 IP yet');\n    return null;\n}\nconst isWindows = (global.get('os').platform() === 'win32');\nmsg.payload = isWindows\n    ? `-n 1 -w 1000 ${ip}`\n    : `-c 1 -W 1 ${ip}`;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 140,
+        "wires": [
+            [
+                "1a886f13eacb78d4"
+            ]
+        ]
+    },
+    {
         "id": "3b447212f2fc19a1",
         "type": "function",
         "z": "cb6dceeb25cbc3d8",
         "g": "f84e11031bcc38a1",
         "name": "overall status",
-        "func": "let msg3_overallStatusText = { payload: \"\" };        // pure text, no formatting\n\n// OFFLINE case\nif (msg.topic === \"__offline__\" || msg.topic === \"offline\") {\n    let offline = {\n        text: \"Spinning globe offline [Node-red timeout]\",\n        style: \"color:red\",\n        code: \"0\"\n    };\n    flow.set(\"lastStatus\", offline);\n    flow.set(\"floatingSinceState\", \"none\");\n    flow.set(\"floatingSinceTime\", null);\n    global.set(\"esp32Online\", false);\n\n    msg.payload = `<div style=\"${offline.style}\">${offline.text}</div>`;\n    let msg2 = { payload: \"\" };\n    msg3_overallStatusText.payload = offline.text;\n    return [msg, msg2, msg3_overallStatusText];\n}\n\n// FLASH case\nif (msg.topic === \"flashTrigger\") {\n    let st = flow.get(\"lastStatus\");\n    if (!st) return [null, null, null];\n\n    if (msg.payload === \"__flash__\") {\n        // dot ON\n        msg.payload = `<div><span style=\"color:lime;\">●</span> <span style=\"${st.style}\">${st.text}</span></div>`;\n    } else {\n        // dot OFF\n        msg.payload = `<div style=\"${st.style}\">${st.text}</div>`;\n    }\n    msg3_overallStatusText.payload = st.text;\n    return [msg, null, msg3_overallStatusText];\n}\n\n// Ignore everything except real status messages\nif (msg.topic !== \"globe/status\") {\n    return [null, null, null];\n}\n\n// NORMAL STATUS case\nlet code = (\"\" + msg.payload).trim();\n\nlet statusMap = {\n    \"0\": { text: \"wait for globe position sync\", style: \"color:yellow;\" },\n    \"1\": { text: \"free running\", style: \"color:yellow;\" },\n    \"2\": { text: \"measuring rotation speed\", style: \"color:yellow\" },\n    \"3\": { text: \"rotation not locked to clock\", style: \"color:yellow\" },\n    \"4\": { text: \"rotation locked to clock\", style: \"color:#40ff40\" },\n    \"5\": { text: \"rotation is OFF\", style: \"color:#40ff40;\" },\n    \"6\": { text: \"globe is not floating\", style: \"color:yellow;font-weight:bold;\" },\n    \"17\": { text: \"Error: dropped globe\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"18\": { text: \"Error: sticky globe\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"19\": { text: \"Error: overload\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"20\": { text: \"Error: temp too high\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    // 99: Broker-detected ungraceful disconnect of the ESP32: last will (after 1.5 keepalive = 1.5 x 60 s)\n    \"99\": { text: \"Spinning globe offline [last will]\", style: \"color:red;\" }      \n};\n\nlet mapped = statusMap[code];\n\n// safety only (should never occur)\nif (!mapped) {\n    mapped = { text: \"Error: unknown status code\", style: \"color:red\", code: \"0\" };\n}\n\nmapped.code = code;\nflow.set(\"lastStatus\", mapped);\n\nif (code === \"99\") {\n    global.set(\"esp32Online\", false);\n} else {\n    global.set(\"esp32Online\", true);\n}\n\nmsg.payload = `<div style=\"${mapped.style || \"\"}\">${mapped.text}</div>`;\n\nmsg3_overallStatusText.payload = mapped.text;\nreturn [msg, null, msg3_overallStatusText];",
-        "outputs": 3,
+        "func": "let msg3_overallStatusText = { payload: \"\" };        // pure text, no formatting\nlet msg4_connectedSince = { payload: \"\" };           // \"connected since <time>\", or \"\" when offline\n\nfunction connectedSinceText() {\n    const t = global.get(\"connectedSince\");\n    return t ? `Globe connected since ${t}` : \"Disconnected from globe\";\n}\n\n// OFFLINE case\nif (msg.topic === \"__offline__\" || msg.topic === \"offline\") {\n    let offline = {\n        text: \"Spinning globe offline [Node-red timeout]\",\n        style: \"color:red\",\n        code: \"0\"\n    };\n    flow.set(\"lastStatus\", offline);\n    flow.set(\"floatingSinceState\", \"none\");\n    flow.set(\"floatingSinceTime\", null);\n    global.set(\"esp32Online\", false);\n    global.set(\"connectedSince\", null);\n\n    msg.payload = `<div style=\"${offline.style}\">${offline.text}</div>`;\n    let msg2 = { payload: \"\" };\n    msg3_overallStatusText.payload = offline.text;\n    msg4_connectedSince.payload = \"Disconnected from globe\";\n    return [msg, msg2, msg3_overallStatusText, msg4_connectedSince];\n}\n\n// FLASH case\nif (msg.topic === \"flashTrigger\") {\n    let st = flow.get(\"lastStatus\");\n    if (!st) return [null, null, null, null];\n\n    if (msg.payload === \"__flash__\") {\n        // dot ON\n        msg.payload = `<div><span style=\"color:lime;\">●</span> <span style=\"${st.style}\">${st.text}</span></div>`;\n    } else {\n        // dot OFF\n        msg.payload = `<div style=\"${st.style}\">${st.text}</div>`;\n    }\n    msg3_overallStatusText.payload = st.text;\n    msg4_connectedSince.payload = connectedSinceText();\n    return [msg, null, msg3_overallStatusText, msg4_connectedSince];\n}\n\n// Ignore everything except real status messages\nif (msg.topic !== \"globe/status\") {\n    return [null, null, null, null];\n}\n\n// NORMAL STATUS case\nlet code = (\"\" + msg.payload).trim();\n\nlet statusMap = {\n    \"0\": { text: \"wait for globe position sync\", style: \"color:yellow;\" },\n    \"1\": { text: \"free running\", style: \"color:yellow;\" },\n    \"2\": { text: \"measuring rotation speed\", style: \"color:yellow\" },\n    \"3\": { text: \"rotation not locked to clock\", style: \"color:yellow\" },\n    \"4\": { text: \"rotation locked to clock\", style: \"color:#40ff40\" },\n    \"5\": { text: \"rotation is OFF\", style: \"color:#40ff40;\" },\n    \"6\": { text: \"globe is not floating\", style: \"color:yellow;font-weight:bold;\" },\n    \"17\": { text: \"Error: dropped globe\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"18\": { text: \"Error: sticky globe\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"19\": { text: \"Error: overload\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    \"20\": { text: \"Error: temp too high\", style: \"color:red;font-weight:bold;background:#ffcccc;\" },\n    // 99: Broker-detected ungraceful disconnect of the ESP32: last will (after 1.5 keepalive = 1.5 x 60 s)\n    \"99\": { text: \"Spinning globe offline [last will]\", style: \"color:red;\" }      \n};\n\nlet mapped = statusMap[code];\n\n// safety only (should never occur)\nif (!mapped) {\n    mapped = { text: \"Error: unknown status code\", style: \"color:red\", code: \"0\" };\n}\n\nmapped.code = code;\nflow.set(\"lastStatus\", mapped);\n\nif (code === \"99\") {\n    global.set(\"esp32Online\", false);\n    global.set(\"connectedSince\", null);\n} else {\n    global.set(\"esp32Online\", true);\n}\n\nmsg.payload = `<div style=\"${mapped.style || \"\"}\">${mapped.text}</div>`;\n\nmsg3_overallStatusText.payload = mapped.text;\nmsg4_connectedSince.payload = connectedSinceText(); \nreturn [msg, null, msg3_overallStatusText,msg4_connectedSince];",
+        "outputs": 4,
         "timeout": "10",
         "noerr": 0,
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 610,
-        "y": 320,
+        "x": 590,
+        "y": 260,
         "wires": [
             [
                 "ec3389e411beae7a"
@@ -1260,6 +1328,9 @@
             ],
             [
                 "c77720fb512516c4"
+            ],
+            [
+                "f5c0f249e80cf5a3"
             ]
         ]
     },
@@ -1905,7 +1976,7 @@
         "value": "payload",
         "valueType": "msg",
         "x": 800,
-        "y": 300,
+        "y": 240,
         "wires": []
     },
     {
@@ -2093,6 +2164,31 @@
         "expiry": "",
         "broker": "fdd710dae9bf6772",
         "x": 810,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "f5c0f249e80cf5a3",
+        "type": "ui-text",
+        "z": "cb6dceeb25cbc3d8",
+        "g": "f84e11031bcc38a1",
+        "group": "6248321fba17eec3",
+        "order": 1,
+        "width": 4,
+        "height": 1,
+        "name": "Connected since",
+        "label": "",
+        "format": "{{msg.payload}}",
+        "layout": "row-left",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 790,
         "y": 340,
         "wires": []
     },
@@ -3589,7 +3685,7 @@
         "z": "f59cc94fad2f5bd1",
         "g": "0c027005ac2d7844",
         "group": "6248321fba17eec3",
-        "order": 3,
+        "order": 4,
         "width": "0",
         "height": "0",
         "name": "comm quality label",
@@ -3615,14 +3711,14 @@
         "g": "0c027005ac2d7844",
         "name": "Globe wire comm. quality",
         "group": "6248321fba17eec3",
-        "order": 2,
+        "order": 3,
         "value": "payload",
         "valueType": "msg",
         "width": "4",
         "height": "3",
         "gtype": "gauge-half",
         "gstyle": "needle",
-        "title": "Transmission quality",
+        "title": "Globe wire transmission quality",
         "alwaysShowTitle": false,
         "floatingTitlePosition": "top-left",
         "units": "%",
@@ -3686,6 +3782,96 @@
         "y": 440,
         "wires": [
             []
+        ]
+    },
+    {
+        "id": "8bf1443d8a8c9017",
+        "type": "function",
+        "z": "f59cc94fad2f5bd1",
+        "g": "36b847c721afd615",
+        "name": "boot/recycle report",
+        "func": "// ── Boot / recycle report decoder ─────────────────────────────────────\nconst MAX_LINES = 200;\n\nconst RESET_REASON = {           // esp_reset_reason_t (ESP-IDF 5.x)\n    0: 'UNKNOWN', 1: 'POWERON', 2: 'EXT_PIN', 3: 'SW_RESTART',\n    4: 'PANIC', 5: 'INT_WDT', 6: 'TASK_WDT', 7: 'OTHER_WDT',\n    8: 'DEEPSLEEP', 9: 'BROWNOUT', 10: 'SDIO', 11: 'USB',\n    12: 'JTAG', 13: 'EFUSE', 14: 'PWR_GLITCH', 15: 'CPU_LOCKUP'\n};\n\nconst CAUSE = { 0: 'no action', 1: 'recycle', 2: 'restart' };  // stored record\nconst CAUSE_LIVE = { 0: 'self-healed', 1: 'recycle' };               // live report\n\nconst MQTT_STATE = {             // PubSubClient state()\n    '-4': 'TIMEOUT', '-3': 'CONN_LOST', '-2': 'CONNECT_FAILED',\n    '-1': 'DISCONNECTED', '0': 'CONNECTED', '1': 'BAD_PROTOCOL',\n    '2': 'BAD_CLIENT_ID', '3': 'UNAVAILABLE', '4': 'BAD_CREDENTIALS',\n    '5': 'UNAUTHORIZED'\n};\n\nconst WIFI_STATE = {             // wl_status_t (ESP32 core 3.x)\n    0: 'IDLE', 1: 'NO_SSID', 2: 'SCAN_DONE', 3: 'CONNECTED',\n    4: 'CONNECT_FAILED', 5: 'CONNECTION_LOST', 6: 'DISCONNECTED',\n    254: 'STOPPED', 255: 'NO_SHIELD'\n};\n\nconst STALE_MAX_AGE = 3;\n\nconst decode = (table, code) =>\n    (table[code] !== undefined ? table[code] : 'UNDEFINED') + '(' + code + ')';\n\nfunction pushDetails(f, r, causeTable) {\n    f.push('cause ' + decode(causeTable, r.cause));\n    f.push('unhealthy ' + r.unhealthyTime + 's');\n    f.push('MQTT ' + decode(MQTT_STATE, r.MQTTclientState));\n    f.push('WiFi ' + decode(WIFI_STATE, r.WiFiState));\n    f.push('RSSI ' + r.rssi + ' dBm');\n    f.push(r.when);\n}\n\n// ── Parse ─────────────────────────────────────────────────────────────\nlet r = msg.payload;\nif (typeof r === 'string') {\n    try { r = JSON.parse(r); }\n    catch (e) { node.error('boot log: bad JSON — ' + e.message, msg); return null; }\n}\nif (!r || typeof r !== 'object' || typeof r.bootNumber !== 'number') {\n    node.warn('boot log: unexpected payload, ignored');\n    return null;\n}\n\nconst isBoot = msg.topic.endsWith('bootReport');\n\n// ── Replay / loss guards ──────────────────────────────────────────────\nif (isBoot) {\n    if (global.get('lastBoot') === r.bootNumber) { return null; }\n    global.set('lastBoot', r.bootNumber);\n} else {\n    // not retained → no replay, but QoS 0 can drop; sequence resets each boot\n    const prevBoot = context.get('lastRecycleBoot');\n    const prev = context.get('lastRecycle');\n    if (prevBoot === r.bootNumber && r.recycleCount > prev + 1) {\n        node.warn('boot log: missed ' + (r.recycleCount - prev - 1) +\n            ' recycle report(s) in boot #' + r.bootNumber);\n    }\n    context.set('lastRecycleBoot', r.bootNumber);\n    context.set('lastRecycle', r.recycleCount);\n}\n\n// ── Format ────────────────────────────────────────────────────────────\nconst f = [];\n\nconst now = new Date();\nconst arrived = now.toLocaleString('sv-SE');\nf.push(arrived);                                 // Node-RED arrival time (local)\nglobal.set('connectedSince', now.toLocaleString('en-US', {\n    month: 'short', day: '2-digit', year: 'numeric',\n    hour: '2-digit', minute: '2-digit', hour12: false\n}));\nif (isBoot) {\n    f.push(('#' + r.bootNumber).padEnd(9, ' '));\n    f.push('reset ' + decode(RESET_REASON, r.lastResetReason));\n    const age = r.bootNumber - r.atBootNumber;\n    if (!r.hasBootRecord) {\n        f.push('no supervisor record');\n    } else if (!r.detailsThisBoot && age > STALE_MAX_AGE) {\n        f.push('no recent supervisor record');\n    } else {\n        f.push(r.detailsThisBoot ? 'this boot' : 'from earlier boot #' + r.atBootNumber);\n        pushDetails(f, r, CAUSE);\n    }\n} else {\n    f.push('recycled'.padEnd(9, ' '));\n    f.push('#' + r.bootNumber + '.' + r.recycleCount);\n    pushDetails(f, r, CAUSE_LIVE);\n}\n\n// ── Accumulate, newest first ──────────────────────────────────────────\nconst lines = context.get('lines') || [];\nlines.unshift(f.join(' | '));\nif (lines.length > MAX_LINES) { lines.length = MAX_LINES; }\ncontext.set('lines', lines);\n\nmsg.payload = lines.slice();\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 510,
+        "y": 700,
+        "wires": [
+            [
+                "2bd11a398023d0e6"
+            ]
+        ]
+    },
+    {
+        "id": "cae22d333a03fce2",
+        "type": "mqtt in",
+        "z": "f59cc94fad2f5bd1",
+        "g": "36b847c721afd615",
+        "name": "boot report",
+        "topic": "globe/bootReport",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "fdd710dae9bf6772",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 220,
+        "y": 700,
+        "wires": [
+            [
+                "8bf1443d8a8c9017"
+            ]
+        ]
+    },
+    {
+        "id": "2bd11a398023d0e6",
+        "type": "ui-template",
+        "z": "f59cc94fad2f5bd1",
+        "g": "36b847c721afd615",
+        "group": "968448c474700708",
+        "page": "",
+        "ui": "",
+        "name": "Boot/recycle report",
+        "order": 1,
+        "width": "0",
+        "height": "0",
+        "head": "",
+        "format": "<template>\n    <div class=\"bootlog\">\n        <div v-if=\"!lines.length\" class=\"bootlog__empty\">— no boot reports yet —</div>\n        <div v-for=\"(l, i) in lines\" :key=\"i\">{{ l }}</div>\n    </div>\n</template>\n\n<script>\n    export default {\n    data () {\n        return { lines: [] }\n    },\n    watch: {\n        msg (m) {\n            if (m && Array.isArray(m.payload)) { this.lines = m.payload }\n        }\n    }\n}\n</script>\n\n<style>\n    .bootlog {\n        height: 320px;\n        overflow: auto;\n        padding: 6px 8px;\n        border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));\n        border-radius: 4px;\n        background: rgb(var(--v-theme-surface));\n        font-family: 'Roboto Mono', Consolas, monospace;\n        font-size: 12px;\n        line-height: 1.45;\n        white-space: pre;\n    }\n\n    .bootlog__empty {\n        opacity: 0.5;\n        font-style: italic;\n    }\n</style>",
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 770,
+        "y": 700,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "3a73f36e6bf2d8f2",
+        "type": "mqtt in",
+        "z": "f59cc94fad2f5bd1",
+        "g": "36b847c721afd615",
+        "name": "Recycle report",
+        "topic": "globe/recycleReport",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "fdd710dae9bf6772",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 230,
+        "y": 760,
+        "wires": [
+            [
+                "8bf1443d8a8c9017"
+            ]
         ]
     },
     {

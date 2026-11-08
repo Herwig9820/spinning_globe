@@ -52,7 +52,7 @@ class WireSlaveMessages {
         }
     };
 
-    static constexpr uint32_t wireCommQuality_measPeriod = 2560; // 20 * 128 ms
+    static const uint32_t wireCommQuality_measPeriod = 128UL * 8UL * 2UL; // 16 * 128 ms
     
     uint32_t pingCount{0}; 
     WireSlave wireSlave;

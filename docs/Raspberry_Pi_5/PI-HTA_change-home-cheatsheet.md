@@ -19,10 +19,17 @@ requires only **changing one functional HA server setting** and **two taps in th
 | Node-RED | ESP32 via mDNS, MQTT via localhost | ✅ Nothing |
 | Tailscale | Network-independent by design | ✅ Nothing |
 | Network / IP | Static IPs pre-configured via nmcli for both homes | ✅ Nothing |
-| WiFi credentials | Both `homeNet1` and `homeNet2` pre-configured | ✅ Nothing |
+| WiFi credentials | Both `homeNet1` and `homeNet2` pre-configured, passwords stored in the profiles | ✅ Nothing |
+| WiFi watchdog | `wifi-watchdog.timer` reconnects whichever known WiFi is in range | ✅ Nothing |
 
 Just plug the Pi into the new network (Ethernet at home 1, or power on for WiFi)
 and wait ~60s for full boot. Everything comes up on its own.
+
+> 🔴 **In home 2, WiFi is the Pi's only link — Tailscale included.** If WiFi drops, the
+> Pi is unreachable until someone is next to it. That is exactly the case the WiFi
+> watchdog covers: after a router restart NetworkManager can give up on WiFi for good,
+> and the watchdog reconnects it within 5 minutes. See `PI-HTA_wifi-watchdog_cheatsheet.md`.
+> Never test the watchdog (`nmcli dev disconnect wlan0`) remotely in home 2.
 
 
 ## Update the Home Assistant Home Location (HA server functional setting)
@@ -62,7 +69,7 @@ The app will then automatically use:
 
 - [ ] Pi plugged into home 1 network (Ethernet preferred, or WiFi via `homeNet1`)
 - [ ] Pi powered on — wait ~60s for full boot
-- [ ] Verify via Tailscale SSH: `ssh pi` then `pi_healthcheck.sh`
+- [ ] Verify via Tailscale SSH: `ssh pi` then `pi_healthcheck.sh` — section 8 should show `wlan0 connected to 'homeNet1'`
 - [ ] HA server: update Home Location
 - [ ] Android app: update LAN URL to `http://192.168.0.120:8123`
 - [ ] Android app: update Home network SSID to `homeNet1`
@@ -72,7 +79,7 @@ The app will then automatically use:
 ## Checklist — moving back to home 2
 
 - [ ] Pi powered on (connects to `homeNet2` automatically)
-- [ ] Verify via Tailscale SSH: `ssh pi` then `pi_healthcheck.sh`
+- [ ] Verify via Tailscale SSH: `ssh pi` then `pi_healthcheck.sh` — section 8 should show `wlan0 connected to 'homeNet2'`
 - [ ] HA server: update Home Location
 - [ ] Android app: update LAN URL to `http://192.168.1.120:8123`
 - [ ] Android app: update Home network SSID to `homeNet2`

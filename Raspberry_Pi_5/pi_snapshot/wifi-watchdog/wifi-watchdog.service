@@ -1,0 +1,7 @@
+[Unit]
+Description=Reconnect wlan0 if NetworkManager gave up
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wifi-watchdog-auto.sh

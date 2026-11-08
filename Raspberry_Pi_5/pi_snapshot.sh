@@ -101,7 +101,46 @@ echo "Capturing network config..."
     echo ""
     echo "=== /etc/hosts ==="
     cat /etc/hosts
+    echo ""
+    echo "=== /etc/netplan (listing only — NM stores netplan-eth0 here) ==="
+    ls -l /etc/netplan/ 2>&1
 } > "$OUTDIR/network_config.txt"
+
+# ============================================================
+# WiFi watchdog (reconnects wlan0 when NetworkManager gives up)
+# ============================================================
+# Added 20 Oct 2026 after the 18 Oct incident: a router restart caused a
+# WPA handshake timeout, NM treated it as a wrong password ("no secrets")
+# and never retried. See PI-HTA_wifi-watchdog_cheatsheet.md.
+# All three files are world-readable — no sudo needed. A missing file is
+# reported on screen rather than silently skipped.
+echo "Capturing WiFi watchdog..."
+mkdir -p "$OUTDIR/wifi-watchdog"
+for f in /usr/local/sbin/wifi-watchdog-auto.sh \
+         /etc/systemd/system/wifi-watchdog.service \
+         /etc/systemd/system/wifi-watchdog.timer; do
+    if [ -f "$f" ]; then
+        cp "$f" "$OUTDIR/wifi-watchdog/"
+    else
+        echo "  WARNING: $f not found — not captured"
+    fi
+done
+{
+    echo "=== wifi-watchdog.timer ==="
+    echo "is-enabled: $(systemctl is-enabled wifi-watchdog.timer 2>&1)"
+    echo "is-active:  $(systemctl is-active wifi-watchdog.timer 2>&1)"
+    echo ""
+    echo "=== Last / next run ==="
+    systemctl list-timers wifi-watchdog.timer --no-pager 2>&1
+    echo ""
+    echo "=== Recent watchdog actions (journal, last 20) ==="
+    journalctl -t wifi-watchdog -n 20 --no-pager 2>&1
+    echo ""
+    echo "=== WiFi profiles: password stored in profile? (psk-flags 0 = yes) ==="
+    for prof in homeNet1 homeNet2; do
+        echo "$prof: psk-flags=$(nmcli -g 802-11-wireless-security.psk-flags con show "$prof" 2>&1)"
+    done
+} > "$OUTDIR/wifi-watchdog/status.txt"
 
 # ============================================================
 # Tailscale
@@ -119,7 +158,7 @@ echo "Capturing Tailscale status..."
 # systemd services we care about
 # ============================================================
 echo "Capturing service status..."
-SERVICES="tailscaled mosquitto nodered zigbee2mqtt nut-server nut-monitor nut-driver@eaton3s"
+SERVICES="tailscaled mosquitto nodered zigbee2mqtt nut-server nut-monitor nut-driver@eaton3s wifi-watchdog.timer"
 {
     for svc in $SERVICES; do
         echo "=== $svc ==="

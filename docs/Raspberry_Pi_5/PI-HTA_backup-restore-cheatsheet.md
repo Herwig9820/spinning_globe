@@ -29,8 +29,8 @@ a Linux command prompt in a window, sharing your PC's disks.
 it offers Linux versions of `dd` and `gunzip`. These appear in this document only as
 *optional* alternatives — see the note at the end of this section.
 
-**Your Windows drives appear under `/mnt/`.** So `D:\herwig\...` is reached as
-`/mnt/d/herwig/...`. Same files, Linux-style path.
+**Your Windows drives appear under `/mnt/`.** So `C:\users\herwi\...` is reached as
+`/mnt/c/users/herwi/...`. Same files, Linux-style path.
 
 **Do you have it?**
 
@@ -122,7 +122,7 @@ There are four snapshot scripts, each writing to its own folder on the Pi:
 
 | Script (in `~/scripts/`) | Output folder | Captures |
 |---|---|---|
-| `pi_snapshot.sh` | `~/pi_snapshot` | System baseline: OS, network, services, Mosquitto, Z2M (incl. `coordinator_backup.json`), HA shell |
+| `pi_snapshot.sh` | `~/pi_snapshot` | System baseline: OS, network, services, Mosquitto, Z2M (incl. `coordinator_backup.json`), HA shell, WiFi watchdog (`wifi-watchdog/`) |
 | `nut_snapshot.sh` | `~/nut_snapshot` | NUT/UPS config + live policy + systemd state |
 | `HA_snapshot.sh` | `~/ha_snapshot` | Deep Home Assistant config (`.storage`, custom_components, dashboards) |
 | `Node-RED_snapshot.sh` | `~/nr_snapshot` | All Node-RED flows, context, installed nodes |
@@ -180,12 +180,12 @@ temp folder. Note the folder names differ from the script names (`HA_snapshot.sh
 💻 **WINDOWS — PowerShell**
 ```powershell
 $snaps = "pi_snapshot","nut_snapshot","ha_snapshot","nr_snapshot"
-$dest  = "D:\herwig\cloud\OneDrive\Onedrive Documents\myLab\Arduino\spinning_globe\Raspberry_Pi_5"
+$dest  = "C:\Users\herwi\OneDrive\Documents\myLab\Arduino\spinning_globe\Raspberry_Pi_5"
 foreach ($s in $snaps) {
-    Remove-Item -Recurse -Force "D:\${s}_tmp" -ErrorAction SilentlyContinue
-    scp -r "pi:~/$s" "D:\${s}_tmp"
-    robocopy "D:\${s}_tmp" "$dest\$s" /E /PURGE
-    Remove-Item -Recurse -Force "D:\${s}_tmp"
+    Remove-Item -Recurse -Force "C:\${s}_tmp" -ErrorAction SilentlyContinue
+    scp -r "pi:~/$s" "C:\${s}_tmp"
+    robocopy "C:\${s}_tmp" "$dest\$s" /E /PURGE
+    Remove-Item -Recurse -Force "C:\${s}_tmp"
 }
 ```
 
@@ -194,6 +194,11 @@ delete needed. Each snapshot lands in its own OneDrive subfolder.
 
 > 📋 Paste all the `foreach ($s in $snaps) { … }` lines **in one go** — ignore
 > PowerShell's warning about multi-line statements. Press Enter once after pasting to run.
+
+> 📋 **Four `scp` calls means four authentications.** With Bitwarden's *Ask for
+> authorization* set to **Remember until vault is locked**, you approve once and the loop
+> runs through. Set to prompt every time, you get four popups spread across the loop and it
+> stalls waiting for each — worth knowing before you start it and walk away.
 
 ---
 
@@ -449,15 +454,27 @@ exit
 >
 > `cmd.exe`'s `>` is a genuine raw redirect. Use it.
 
-💻 **WINDOWS — PowerShell** — create the folder:
+> ⚠️ **Unlock Bitwarden before you start.** The SSH key now lives in the Bitwarden vault
+> (see `PI-HTA_SSH-key-management_cheatsheet.md`), so the desktop app must be running and
+> unlocked or this command gets a password prompt instead of connecting. Once the stream
+> is running the vault may lock — the key is only needed at the moment of authentication,
+> not for the hour that follows.
+>
+> 🟢 **The Bitwarden authorization popup does *not* corrupt the image.** It is a separate
+> GUI window, and the whole authentication finishes before `dd` sends its first byte — so
+> nothing it displays can land in the stream. This is the opposite of the Pi's `sudo`
+> password prompt, whose bytes *would* travel back through the same pipe and end up inside
+> the file, which is why Step 2 exists. Click **Authorize** and let it run.
+
+💻 **WINDOWS — PowerShell** — create the folder if it doesn't exist yet:
 ```powershell
-mkdir D:\herwig\pi-backup
+mkdir C:\Users\herwi\too_big_for_oneDrive\pi-backup
 ```
 
 ⌨️ **WINDOWS — Command Prompt** — Windows key → type `cmd` → Enter. Confirm the prompt
 reads `C:\Users\herwi>` with **no** `PS` in front, then:
 ```
-ssh pi-eth "sudo dd if=/dev/sda bs=4M status=none | gzip" > "D:\herwig\pi-backup\YYYYMMDD-pi-hta-LABEL.img.gz"
+ssh pi-eth "sudo dd if=/dev/sda bs=4M status=none | gzip" > "C:\Users\herwi\too_big_for_oneDrive\pi-backup\YYYYMMDD-pi-hta-LABEL.img.gz"
 ```
 
 - Replace `YYYYMMDD` with today's date and `LABEL` with what this image represents
@@ -467,12 +484,12 @@ ssh pi-eth "sudo dd if=/dev/sda bs=4M status=none | gzip" > "D:\herwig\pi-backup
 - On the home 1 LAN, `ssh pi-eth` (Ethernet) is fastest. `ssh pi-lan1` or `ssh pi` also
   work.
 
-> 📋 **Naming convention:** all images live in the single folder `D:\herwig\pi-backup\`,
+> 📋 **Naming convention:** all images live in the single folder `C:\Users\herwi\too_big_for_oneDrive\pi-backup`,
 > with the date **inside the filename**: `YYYYMMDD-pi-hta-LABEL.img.gz`. Date first means
 > they sort chronologically, so the newest is always at the bottom of the list. The label
 > after it is the only thing telling you *what* the image represents — don't skip it.
 >
-> Example: `D:\herwig\pi-backup\20260727-pi-hta-periodic.img.gz`
+> Example: `C:\Users\herwi\too_big_for_oneDrive\pi-backup\20260727-pi-hta-periodic.img.gz`
 
 ### Check for read errors — before you do anything else
 
@@ -485,7 +502,7 @@ all**.
 
 A pass looks like this — command, then straight back to the prompt:
 ```
-C:\Users\herwi>ssh pi-eth "sudo dd if=/dev/sda bs=4M status=none | gzip" > "D:\herwig\pi-backup\20260727-pi-hta-periodic.img.gz"
+C:\Users\herwi>ssh pi-eth "sudo dd if=/dev/sda bs=4M status=none | gzip" > "C:\Users\herwi\too_big_for_oneDrive\pi-backup\20260727-pi-hta-periodic.img.gz"
 
 C:\Users\herwi>
 ```
@@ -531,7 +548,7 @@ pi_healthcheck.sh
 
 💻 **WINDOWS — PowerShell**
 ```powershell
-Get-Item "D:\herwig\pi-backup\YYYYMMDD-pi-hta-LABEL.img.gz" | Select-Object Length, LastWriteTime
+Get-Item "C:\Users\herwi\too_big_for_oneDrive\pi-backup\YYYYMMDD-pi-hta-LABEL.img.gz" | Select-Object Length, LastWriteTime
 ```
 
 Example of a good result:
@@ -599,7 +616,7 @@ bytes:
 
 💻 **WINDOWS — PowerShell** (edit the path first):
 ```powershell
-$p = "D:\herwig\pi-backup\YYYYMMDD-pi-hta-LABEL.img.gz"
+$p = "C:\Users\herwi\too_big_for_oneDrive\pi-backup\YYYYMMDD-pi-hta-LABEL.img.gz"
 $fs = [System.IO.File]::OpenRead($p); $b = New-Object byte[] 8
 $fs.Read($b,0,8) | Out-Null; $fs.Dispose()
 ($b | ForEach-Object { $_.ToString("X2") }) -join ' '
@@ -635,7 +652,7 @@ and nothing to install.
 💻 **WINDOWS — PowerShell** — paste the whole block in one go, after editing the first
 line:
 ```powershell
-$path = "D:\herwig\pi-backup\YYYYMMDD-pi-hta-LABEL.img.gz"
+$path = "C:\Users\herwi\too_big_for_oneDrive\pi-backup\YYYYMMDD-pi-hta-LABEL.img.gz"
 $fs = [System.IO.File]::OpenRead($path)
 $gz = New-Object System.IO.Compression.GZipStream($fs, [System.IO.Compression.CompressionMode]::Decompress)
 $buf = New-Object byte[] 4194304
@@ -735,6 +752,9 @@ PC, not the Pi. Only power the Pi down when you're ready to swap.
 5. 🔧 **PHYSICAL** — connect the clone to the Pi — **and only that one**. Power on, wait
    ~60 seconds.
 6. 💻 **WINDOWS — PowerShell** — `ssh pi`
+   ⚠️ Refused? If the image predates 13 Oct 2026 its `authorized_keys` still lists the
+   retired key — get in via Termius or the Pi password and re-add the Bitwarden public key.
+   See Part 2 Scenario 2 (Full disaster), Step 3. **Not** a failed boot test.
 7. 🍓 **THE PI** — `cat /etc/pi-image-info` — confirms which image booted, and whether it
    was quiesced.
 8. 🍓 **THE PI** — recreate the Home Assistant container, then wait ~60 seconds:
@@ -792,14 +812,15 @@ broke.
 pi_healthcheck.sh
 ```
 
-Compare against your normal result (29 PASS / 0 FAIL / 1 WARN). Whatever moved tells you
+Compare against your normal result — **57 PASS / 0 FAIL / 1 WARN / 0 SKIP** since
+20 Oct 2026 (the one WARN is the journal error-count line). Whatever moved tells you
 which service and which config file to look at in the map below.
 
 ### Step 2 — Copy the snapshot back from OneDrive to the Pi
 
 💻 **WINDOWS — PowerShell**
 ```powershell
-scp -r "D:\herwig\cloud\OneDrive\Onedrive Documents\myLab\Arduino\spinning_globe\Raspberry_Pi_5\pi_snapshot" pi:~/pi_snapshot_restore
+scp -r "C:\Users\herwi\OneDrive\Documents\myLab\Arduino\spinning_globe\Raspberry_Pi_5\pi_snapshot" pi:~/pi_snapshot_restore
 ```
 
 > Spaces in the *source* path are fine — the `scp` limitation only affects the
@@ -835,6 +856,8 @@ Same pattern for anything else — adjust the source and destination using the m
 | `pi_snapshot/zigbee2mqtt/coordinator_backup.json` | `/opt/zigbee2mqtt/data/coordinator_backup.json` | `sudo systemctl restart zigbee2mqtt` |
 | `pi_snapshot/zigbee2mqtt/database.db` | `/opt/zigbee2mqtt/data/database.db` | `sudo systemctl restart zigbee2mqtt` |
 | `pi_snapshot/homeassistant/docker-compose.yml` | `/opt/homeassistant/docker-compose.yml` | `cd /opt/homeassistant && docker compose restart` |
+| `pi_snapshot/wifi-watchdog/wifi-watchdog-auto.sh` | `/usr/local/sbin/` then `sudo chmod 755 /usr/local/sbin/wifi-watchdog-auto.sh` | — (run by the timer) |
+| `pi_snapshot/wifi-watchdog/wifi-watchdog.service` + `.timer` | `/etc/systemd/system/` | `sudo systemctl daemon-reload && sudo systemctl enable --now wifi-watchdog.timer` |
 | `nut_snapshot/etc-nut/nut.conf` | `/etc/nut/nut.conf` | `sudo systemctl restart nut-server` |
 | `nut_snapshot/etc-nut/ups.conf` | `/etc/nut/ups.conf` | `sudo systemctl restart nut-driver@eaton3s` |
 | `nut_snapshot/etc-nut/upsd.conf` | `/etc/nut/upsd.conf` | `sudo systemctl reload nut-server` |
@@ -854,6 +877,10 @@ Same pattern for anything else — adjust the source and destination using the m
 > 🔴 `coordinator_backup.json` contains the **Zigbee network key**. Without it, every
 > paired device must be re-paired from scratch. This is the single most valuable file in
 > your snapshots.
+
+> 📋 **WiFi watchdog:** copy-paste version of the two watchdog rows in
+> `PI-HTA_wifi-watchdog_cheatsheet.md` §5.2. `wifi-watchdog/status.txt` in the snapshot
+> also records whether both WiFi profiles stored their password at capture time.
 
 ### Step 4 — If a plain restart isn't enough
 
@@ -986,6 +1013,29 @@ wait ~60 seconds.
 ssh pi
 ```
 
+> 🔴 **If the image predates 13 Oct 2026, `ssh pi` will be refused — and the image is
+> fine.** The Pi's `~/.ssh/authorized_keys` travels *inside* the image, so restoring an
+> older one rolls that file back to the state it had at capture time. Images taken before
+> the Bitwarden switch list the **retired `herwig@MSI` key**, not the Bitwarden one, so this
+> PC is no longer on the guest list.
+>
+> **Get in by one of the other two routes** — both are in every image from May 2026 onward:
+> Termius on the phone, or the `herwig` Linux password. Then re-authorize this PC:
+>
+> 🍓 **THE PI** — paste the **Public key** field from the Bitwarden item between the quotes:
+> ```bash
+> echo 'PASTE-PUBLIC-KEY-HERE' >> ~/.ssh/authorized_keys
+> ```
+>
+> Check it landed as one line, then `exit` and retry `ssh pi` from Windows:
+> ```bash
+> cut -c1-50 ~/.ssh/authorized_keys
+> ```
+>
+> 💡 **This disappears once you take a fresh image.** Any image captured after 13 Oct 2026
+> already contains the Bitwarden key, and `ssh pi` works immediately on restore. Until then,
+> treat every stored `.img.gz` as carrying the old allow-list.
+
 **Step 4** — 🍓 **THE PI** — check which image this system came from:
 ```bash
 cat /etc/pi-image-info
@@ -1071,8 +1121,11 @@ offline for about an hour — no presence detection, no outlet control, no Zigbe
 
 > 🔴 **Only one of the two drives powered on at a time, ever.** The clone is an identical
 > twin: same hostname, same SSH host keys, same Tailscale node identity. That's convenient
-> (`ssh pi` just works, no host-key warnings) but two machines claiming the same Tailscale
-> identity is a mess you don't need.
+> (no host-key warnings — `known_hosts` on Windows still matches) but two machines claiming
+> the same Tailscale identity is a mess you don't need.
+>
+> What the clone does **not** necessarily share is the *guest list*: `authorized_keys` is
+> whatever it was when the image was captured. See item 11 below.
 
 ## The run sheet
 
@@ -1102,7 +1155,8 @@ Tick these off as you go.
 - [ ] **10. Power up.** Wait ~60 seconds.
 - [ ] **11. `ssh pi` → `cd /opt/homeassistant && docker compose up -d` → wait 60 s →
       `pi_healthcheck.sh`** — the moment of truth. The HA container step is expected if you
-      quiesced at item 3.
+      quiesced at item 3. If `ssh pi` is refused and the image predates 13 Oct 2026, that's
+      the old `authorized_keys` travelling in the image, not a failure — see *If it fails*.
 - [ ] **12. If the clone is larger** — expand the filesystem: Part 2 Scenario 2 (Full
       disaster), Steps 8 and 9.
 - [ ] **13. Put the drive you chose in step 2 back in service.**
@@ -1111,7 +1165,7 @@ Tick these off as you go.
 
 | Check | Expected |
 |---|---|
-| Pi boots, `ssh pi` connects | Within ~60 s |
+| Pi boots, `ssh pi` connects | Within ~60 s — unless the image predates 13 Oct 2026, in which case expect `Permission denied (publickey)` and see the fail table below |
 | `pi_healthcheck.sh` | Same PASS/FAIL/WARN counts as your original system |
 | HA reachable, entities present | `switch.niko_power_outlet_1` responds |
 | Z2M devices paired | No re-pairing needed — the network key travels in the image |
@@ -1132,6 +1186,7 @@ Note *how* it failed before you wipe anything:
 | Symptom | Likely cause |
 |---|---|
 | No boot at all, no SSH | Image truncated, or written to the wrong device |
+| Boots, but `ssh pi` says `Permission denied (publickey)` | **Expected** on any image captured before 13 Oct 2026 — its `authorized_keys` lists the retired key. Get in via Termius or the Pi password and re-add the Bitwarden public key: Part 2 Scenario 2 (Full disaster), Step 3 |
 | Boots, but HA container missing (`Home Assistant container not found`) | **Expected** if you quiesced. Run `cd /opt/homeassistant && docker compose up -d` |
 | Boots, but HA/Z2M misbehave | Torn database — you skipped the quiesce step |
 | Boots, but disk is the old size | Normal on a larger drive — just needs expanding |
@@ -1159,10 +1214,10 @@ config snapshots as the third.
 | `...\Raspberry_Pi_5\nut_snapshot\` | 💻 Windows (OneDrive) | NUT/UPS snapshot | Medium |
 | `...\Raspberry_Pi_5\ha_snapshot\` | 💻 Windows (OneDrive) | Home Assistant snapshot | Medium |
 | `...\Raspberry_Pi_5\nr_snapshot\` | 💻 Windows (OneDrive) | Node-RED snapshot | Medium |
-| `D:\herwig\pi-backup\*.img.gz` | 💻 Windows (local D: only) | Full SSD image | 🔴 High — contains all secrets |
+| `C:\Users\herwi\too_big_for_oneDrive\pi-backup\*.img.gz` | 💻 Windows (local C: only) | Full SSD image | 🔴 High — contains all secrets |
 
 Full OneDrive path:
-`D:\herwig\cloud\OneDrive\Onedrive Documents\myLab\Arduino\spinning_globe\Raspberry_Pi_5\`
+`C:\Users\herwi\OneDrive\Documents\myLab\Arduino\spinning_globe\Raspberry_Pi_5\`
 
 ## SSH access reminder
 
@@ -1175,9 +1230,17 @@ Full OneDrive path:
 | `ssh pi-lan1` | When on same LAN as Pi (homeNet1, Belgium) | 192.168.0.120 |
 | `ssh pi-lan2` | When on same LAN as Pi (homeNet2, France) | 192.168.1.120 |
 
-- Key-based auth only — **password login is disabled**
-- Private key lives on Windows at the default SSH key location
+
+- **Private key:** not on this PC. It lives in the Bitwarden vault and is served by
+  Bitwarden's SSH agent — the Bitwarden desktop app must be **running and unlocked**
+  before any alias above will authenticate. See `PI-HTA_SSH-key-management_cheatsheet.md`.
 - `scp` uses the same aliases: `scp myfile.txt pi:~/destination/`
+
+> 💡 **Long transfers are unaffected by the vault locking.** The key is only needed at
+> the moment the connection is authenticated. Once the hour-long `dd` stream in Part 1 §B
+> Step 6 (Stream the image) is running, Bitwarden can lock, or even be closed, without
+> interrupting it. Just make sure the vault is unlocked **before** you start — with
+> Bitwarden shut, the Pi falls back to asking for the `herwig` Linux password instead.
 
 ## Quick reference — useful commands
 

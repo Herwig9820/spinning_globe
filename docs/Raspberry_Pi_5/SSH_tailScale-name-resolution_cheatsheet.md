@@ -14,10 +14,12 @@ This folder lives **entirely on the Windows machine**, which acts purely as an S
 
 | File | Contains | Used by | Notes |
 |------|----------|---------|-------|
-| `config` | SSH aliases — `Host` / `HostName` / `User` / `IdentityFile` blocks | SSH & SCP client on Windows | Defines the `pi`, `pi-lan1`, `pi-lan2` (and `pi-eth`) shortcuts. Accepts `#` comments. |
-| `id_ed25519` | 🔴 **Your private key** | SSH & SCP client on Windows | Never share, never copy to cloud. Created during the Niko-pairing session. |
-| `id_ed25519.pub` | The matching **public key** | Copied into the Pi's `~/.ssh/authorized_keys` | Safe to share. This is the half that lives on the Pi. |
-| `known_hosts` | Fingerprints of servers you've connected to | SSH client on Windows | Lets SSH detect if a host's identity unexpectedly changes. |
+| `config` | SSH aliases — `Host` / `HostName` / `User` / `IdentityFile` blocks | SSH & SCP client on Windows | Defines the `pi`, `pi-lan1`, `pi-lan2` (and `pi-eth`) shortcuts. Accepts `#` comments. **The one file here worth backing up** — keep a copy in the `spinning_globe` repo (GitHub + OneDrive). |
+| `id_ed25519` | — | — | 🗑️ **Gone since 13 Oct 2026.** The private key now lives encrypted in the Bitwarden vault and is served by Bitwarden's SSH agent. See `PI-HTA_SSH-key-management_cheatsheet.md`. |
+| `id_ed25519.pub` | The **public half** of the Bitwarden-held key | SSH client on Windows | Tells SSH *which* key to request from the agent — see the `IdentityFile` lines in §2. Not a backup: recoverable any time from the **Public key** field of the Bitwarden item. |
+| `known_hosts` | Fingerprints of servers you've connected to | SSH client on Windows | Lets SSH detect if a host's identity unexpectedly changes. Deliberately **not** backed up — it's a trust record, and rebuilds itself on first connect. |
+
+> **Note — the private key is no longer in this folder.** Since 13 Oct 2026 it lives encrypted in the Bitwarden vault, and the Bitwarden desktop app does the signing on its behalf. Everything else here is unchanged, and `config` still names `id_ed25519` by path — deliberately, see §2.
 
 > **Note — no `authorized_keys` here (removed).** A file named `authorized_keys` was once present in this folder — a leftover from the May 2026 Termius key setup, most likely a staged copy of a public key or a diagnostic pull of the Pi's own `authorized_keys`. It was **inert** (no Windows `sshd` was running) and has since been **deleted**. `authorized_keys` is a **server-side** file (see §1b); it only does anything on a machine running an SSH server, which this Windows box is not.
 
@@ -42,19 +44,21 @@ Both files hold public keys, so they look alike. The difference is **role, locat
 | | `id_ed25519.pub` | `authorized_keys` |
 |--|------------------|-------------------|
 | **Holds** | *one* key — this device's public half | a *list* — every client allowed in |
-| **Lives on** | the **client** (next to its private key) | the **server** (the Pi) |
+| **Lives on** | the **client** — on disk, whether or not the private half is there too | the **server** (the Pi) |
 | **Role** | the key you hand out (source) | the guest list the server checks (destination) |
 
 Granting a device access = **copying that device's `.pub` text into a new line of the server's `authorized_keys`**. Afterwards the same key-string exists in both files, each doing its own job — one as your personal copy to distribute, one as a line in the Pi's accept-list.
 
 ### Current entries on the Pi
 
-The Pi's `authorized_keys` holds **two entries** (two authorized clients). The trailing text on each line — e.g. `herwig@MSI` — is just a **human label** SSH ignores, not the key itself:
+The Pi's `authorized_keys` holds **two entries** (two authorized clients). The trailing text on each line is just a **human label** SSH ignores, not the key itself:
 
-- the entry **labelled `herwig@MSI`** → this Windows PC (its public half; private partner is `id_ed25519` above)
+- the **Bitwarden-held key** → this Windows PC. Its private half is in the vault, not on disk; the `id_ed25519.pub` in §1 is only a pointer for SSH. *(Replaced the old `herwig@MSI` entry on 13 Oct 2026; that key was retired and deleted.)*
 - the entry for the **Termius Android key** → the phone
 
-<div style="color:#555555">The flow: your <b>private</b> key stays on the client (Windows / phone); its matching <b>public</b> key is copied into <code>authorized_keys</code> on the Pi. On connect, the Pi challenges the client to prove it holds the private half — the private key never leaves your machine.</div>
+> 💡 **Two independent clients, on purpose.** The phone holds its own key in its own vault, so a problem with Bitwarden on the PC never costs you both. Password login to the Pi is enabled as a third route — see `PI-HTA_SSH-key-management_cheatsheet.md` §5.
+
+<div style="color:#555555">The flow: your <b>private</b> key never travels — on the phone it stays inside Termius's vault, on Windows inside Bitwarden's. Its matching <b>public</b> key is copied into <code>authorized_keys</code> on the Pi. On connect, the Pi challenges the client to prove it holds the private half; that proof is computed locally and the key itself is never sent.</div>
 
 ---
 
@@ -90,6 +94,8 @@ Host pi-eth                           # carries NO VNC tunnel — see PI-HTA_VNC
 **Notes**
 - Use **spaces** (not tabs) for indentation to keep entries consistent — functionally both work.
 - Adding or renaming a `Host` block changes **nothing on the Pi**; it's purely a client-side shortcut.
+- `IdentityFile` names `id_ed25519`, **a file that no longer exists** — and that is intentional. SSH reads `id_ed25519.pub` beside it and asks the Bitwarden agent for that key. **Leave these lines unchanged.**
+- The Bitwarden desktop app must be **running and unlocked** for these aliases to authenticate by key; with it closed, the Pi falls back to asking for the `herwig` Linux password.
 
 ---
 
@@ -172,7 +178,7 @@ The Pi is reachable three different ways depending on where you are:
 
 A router normally learns a device's name from its **DHCP request**, which carries a hostname option ("I'm called pi-hta, please give me an address"), and feeds that pairing into its own DNS server.
 
-**The Pi never sends that request.** Both LAN interfaces use static addresses configured on the Pi itself (`home1-eth`, `homeNet1` via nmcli), so the router never learns the name and cannot answer for it.
+**The Pi never sends that request.** Both LAN interfaces use static addresses configured on the Pi itself (`netplan-eth0`, `homeNet1` via nmcli), so the router never learns the name and cannot answer for it.
 
 Verified with Tailscale **disconnected** — if router DNS were active, it would have answered here:
 
@@ -220,7 +226,7 @@ The practical application of §5: four ways to open a shell on the Pi, from most
 
 | From | Command | When to use |
 |------|---------|-------------|
-| Anywhere, via Tailscale (alias) | `ssh pi` | Everyday default — shortest to type. The `config` alias supplies user + key + Tailscale IP, so it works anywhere on the tailnet (same reach as `ssh herwig@pi-hta`). Defined in `C:\Users\herwi\.ssh\`. |
+| Anywhere, via Tailscale (alias) | `ssh pi` | Everyday default — shortest to type. The `config` alias supplies user + which key to use + Tailscale IP, so it works anywhere on the tailnet (same reach as `ssh herwig@pi-hta`). Defined in `C:\Users\herwi\.ssh\`. |
 | Anywhere, via Tailscale | `ssh herwig@pi-hta` | Works from anywhere — home, second home, mobile data. Both endpoints must be on the tailnet. Uses the Pi's machine name (MagicDNS). |
 | LAN, by mDNS hostname | `ssh herwig@pi-hta.local` | Same LAN, IP-independent. Useful if the Pi's IP changed. |
 | LAN, by IP | `ssh herwig@192.168.0.119` (home 1, eth0)<br>`ssh herwig@192.168.0.120` (home 1, WiFi)<br>`ssh herwig@192.168.1.120` (home 2, WiFi) | Most direct, fastest. Works only on same LAN. |
@@ -241,3 +247,5 @@ The practical application of §5: four ways to open a shell on the Pi, from most
 ## Cross-references
 - `PI-HTA_addresses-ports_cheatsheet.md` — full IP / port table for both homes
 - `PI-HTA_change-home-cheatsheet.md` — what to touch when moving between home 1 and home 2
+- `PI-HTA_SSH-key-management_cheatsheet.md` — where the private key lives, the Bitwarden agent, and the three ways into the Pi
+- `PI-HTA_wifi-watchdog_cheatsheet.md` — why `pi-lan1` / `.120` can silently stop answering, and the fix

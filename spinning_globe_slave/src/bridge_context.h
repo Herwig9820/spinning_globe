@@ -144,9 +144,13 @@ inline constexpr char PL_KEY_START_ALARM[] = "start alarm";
 
 struct I2C_wireSlaveCommStats {
     uint32_t I_stats_sent = 0;              // send: msg from tx queue -> wire out
-    uint32_t I_stats_received = 0;          // receive: msg from wire in -> rx queue
     uint32_t E_stats_tx_full = 0;           // send: tx queue full (enqueue failed)
+    uint32_t E_stats_tx_msgLength = 0;      // send: msg is too long (enqueue failed)
+    
+    uint32_t I_stats_received = 0;          // receive: msg from wire in -> rx queue
     uint32_t E_stats_rx_full = 0;           // receive: rx queue full (copy from wire failed)
+    uint32_t E_stats_rx_msgLength = 0;      // receive: msg either too long, too short or msg length byte disagrees with wire length
+    uint32_t E_stats_rx_invalidCtrl = 0;    // this is not a valid ctrl message
     uint32_t E_stats_rx_checksum = 0;       // receive: checksum error
 };
 

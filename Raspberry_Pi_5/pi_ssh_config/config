@@ -1,0 +1,23 @@
+Host pi
+    HostName 100.66.121.78            # Tailscale — works anywhere
+    User herwig
+    IdentityFile C:\Users\herwi\.ssh\id_ed25519
+    LocalForward 5901 127.0.0.1:5900  # for TigerVNC secure connection
+
+Host pi-lan1
+    HostName 192.168.0.120            # Home 1 (Merelbeke): SSID homeNet1 — static IP via nmcli
+    User herwig
+    IdentityFile C:\Users\herwi\.ssh\id_ed25519
+    LocalForward 5901 127.0.0.1:5900  # for TigerVNC secure connection
+
+Host pi-lan2
+    HostName 192.168.1.120            # Home 2 (Vaison): SSID homeNet2 — static DHCP lease
+    User herwig
+    IdentityFile C:\Users\herwi\.ssh\id_ed25519
+    LocalForward 5901 127.0.0.1:5900  # for TigerVNC secure connection
+
+Host pi-eth                           # carries NO VNC tunnel — see PI-HTA_VNC_cheatsheet.md 
+    HostName 192.168.0.119            # Home 1 (Merelbeke): ethernet (wired) — static IP via nmcli
+    User herwig
+    IdentityFile C:\Users\herwi\.ssh\id_ed25519
+	

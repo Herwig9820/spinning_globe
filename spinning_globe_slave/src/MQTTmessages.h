@@ -45,7 +45,7 @@ class Diagnostics;              // forward declaration
 class MQTTmessages {
 
     // Certificate is only used if broker is hiveMQ
-#if MQTT_BROKER_HIVEMQ 
+#if MQTT_USE_TLS 
     const char* const ROOT_CA = R"EOF(
 -----BEGIN CERTIFICATE-----
 MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
@@ -124,7 +124,7 @@ private:
 
     SharedContext& _sharedContext;
 
-#if MQTT_BROKER_HIVEMQ 
+#if MQTT_USE_TLS 
     WiFiClientSecure _tlsSocket;
 #else
     WiFiClient _socket;
@@ -136,6 +136,7 @@ private:
     // ========== methods ==========
     const LocationConfig* findCurrentLocation();
 
+    bool resolveBroker(const char* host, IPAddress& out);
     ConnectionState maintainMQTT(bool WiFiConnected);
 
     // --- Callback plumbing ---

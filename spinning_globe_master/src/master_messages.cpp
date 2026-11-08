@@ -72,14 +72,20 @@ uint8_t MessageHandling::sendAndReceiveMessage() {
     return (uint8_t)_wireMaster.sendAndReceiveMessage();                                    // return master or slave message in error
 }
 
+// ========== request wire transport resync ==========
+
+void MessageHandling::requestResync(){_wireMaster.requestResync(); }
+
+
 // ========== enqueue data to send buffer ==========
 
 void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
+    ////if(!_wireMaster.isWireCommEnabled()) {return; }
 
     if (msgTypeOut == MsgType::M_MSG_NONE) { return; }
 
     // note: if tx buffer full, message is silently dropped but error counter is incremented
-
+    
     switch (msgTypeOut) {
 
         // ========== message type requesting a hello acknowledge from slave ==========
@@ -267,6 +273,8 @@ bool MessageHandling::dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action
     uint8_t msgTypeIn{ MsgType::M_MSG_NONE };                   // message type received from slave
     uint8_t i2cPayloadSizeIn{ 0 };                              // payload size as reported by slave
     uint8_t plIn[SLAVE_PAYLOAD_MAX];
+
+    ////if (!_wireMaster.isWireCommEnabled()) { return false; }
 
     // message available  ?
     bool msgAvailable = _wireMaster.dequeueRx(msgTypeIn, i2cPayloadSizeIn, &plIn);

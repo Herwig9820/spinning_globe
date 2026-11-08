@@ -48,8 +48,8 @@ WireSlaveMessages wireSlaveMessages(sharedContext);
 WiFiConnection* pWiFiConnection = nullptr;
 MQTTmessages* pMqttMessages = nullptr;
 
-Diagnostics*            pDiagnostics = nullptr;
-ConnectivitySupervisor* pSupervisor  = nullptr;
+Diagnostics* pDiagnostics = nullptr;
+ConnectivitySupervisor* pSupervisor = nullptr;
 
 void setCommLeds(WiFiConnection::ConnectionState, MQTTmessages::ConnectionState);
 void printWelcome();
@@ -63,7 +63,7 @@ void setup()
     delay(5000);
     printWelcome();
 
-    setenv("TZ", timeHelpers::TZ_BELGIUM, 1);        
+    setenv("TZ", timeHelpers::TZ_BELGIUM, 1);
     tzset();
     pDiagnostics = new Diagnostics();
     pDiagnostics->reportBoot();
@@ -93,15 +93,15 @@ void loop()
 {
     // this nano esp32 acts as a bridge between MQTT and the spinning globe classic nano
 
-    // maintain WiFi and MQTT; capture the live states for the status LED
+    // maintain WiFi and MQTT; monitor WiFi and MQTT states, intervenes after an 'unhealthy' timeout
     WiFiConnection::ConnectionState wifiConnectionState = pWiFiConnection->maintainWiFi();
     bool wifiUp = (wifiConnectionState == WiFiConnection::WiFi_connected);
     MQTTmessages::ConnectionState mqttConnectionState = pMqttMessages->loop(wifiUp);
+    pSupervisor->supervise();          
 
-    pSupervisor->supervise();          // unconditional, every iteration
     wireSlaveMessages.loop();
 
-    // on-board leds indicate wire and WiFi/MQTT state
+    // on-board LEDs indicate wire and WiFi/MQTT state
     setCommLeds(wifiConnectionState, mqttConnectionState);
 
     esp_task_wdt_reset();           // reset the watchdog
@@ -155,33 +155,33 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
 
     // 3. set RGB led according to state calculated above
     switch (comm_state) {
-        case LED_WiFiNotConnected:
-            red = green = blue = false;                             // RGB led: off
-            break;
+    case LED_WiFiNotConnected:
+        red = green = blue = false;                             // RGB led: off
+        break;
 
-        case LED_WiFiConnecting:
-            red = green = (bool)(now & LED_CONN_BLINK_PERIOD);      // RGB led: yellow, blinking
-            blue = false;
-            break;
+    case LED_WiFiConnecting:
+        red = green = (bool)(now & LED_CONN_BLINK_PERIOD);      // RGB led: yellow, blinking
+        blue = false;
+        break;
 
-        case LED_WiFiConnected:                                     // RGB led: yellow 
-            red = green = true;
-            blue = false;
-            break;
+    case LED_WiFiConnected:                                     // RGB led: yellow 
+        red = green = true;
+        blue = false;
+        break;
 
-        case LED_MQTTconnecting:
-            green = (bool)(now & LED_CONN_BLINK_PERIOD);            // RGB led: green, blinking
-            red = blue = false;
-            break;
+    case LED_MQTTconnecting:
+        green = (bool)(now & LED_CONN_BLINK_PERIOD);            // RGB led: green, blinking
+        red = blue = false;
+        break;
 
-        case LED_MQTTconnectedIdle:                                 // RGB led: green                               
-            green = true;
-            red = blue = false;
-            break;
+    case LED_MQTTconnectedIdle:                                 // RGB led: green                               
+        green = true;
+        red = blue = false;
+        break;
 
-        case LED_MQTTconnectedNewMessage:                           // RGB led: white
-            red = green = blue = true;
-            break;
+    case LED_MQTTconnectedNewMessage:                           // RGB led: white
+        red = green = blue = true;
+        break;
     }
 
     // 4. reduce brightness 
@@ -225,14 +225,19 @@ void printWelcome() {
 
     for (int i = 0; i < 46; i++) { Serial.print('*'); }; Serial.println();
 
-    Serial.print("Spinning Globe Wire Slave/MQTT bridge - v "); Serial.print(SPINNING_GLOBE_BRIDGE_VERSION); Serial.println();
+    Serial.print("Spinning Globe Wire Slave/MQTT bridge - v "); Serial.println(SPINNING_GLOBE_BRIDGE_VERSION);
 
-#if MQTT_BROKER_HIVEMQ
-    Serial.println("MQTT broker: HiveMQ Serverless Cloud Cluster");
+#if MQTT_PRODUCTION                                         // Production system (Mosquitto and node-Red on Pi 5)
+    Serial.println("Production system. MQTT broker: Mosquitto on Raspberry Pi 5");
 #else
-    Serial.println("MQTT broker: Mosquitto on Raspberry Pi 5");
+#if MQTT_USE_TLS
+    Serial.println("Test system. MQTT broker: HiveMQ Serverless Cloud Cluster");
+#else
+    Serial.println("Test system. MQTT broker: Mosquitto on local PC"); 
+#endif
 #endif
 
+    Serial.println();
     Serial.print("Copyright 2026 "); Serial.println("Herwig Taveirne");
 
     Serial.print("Build date and time:    "); Serial.print(__DATE__); Serial.print(F("  ")); Serial.print(__TIME__); Serial.println();

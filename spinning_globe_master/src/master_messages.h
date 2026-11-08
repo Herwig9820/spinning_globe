@@ -75,6 +75,7 @@ public:
 
     ~MessageHandling();
 
+    void requestResync();
     uint8_t sendAndReceiveMessage();
     void enqueueI2CmessageToSlave(MsgType& msgTypeOut);
     bool dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action& nextAction, uint32_t& dashboardIsAliveAt);

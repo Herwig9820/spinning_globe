@@ -1,0 +1,17 @@
+=== wifi-watchdog.timer ===
+is-enabled: enabled
+is-active:  active
+
+=== Last / next run ===
+NEXT                             LEFT LAST                              PASSED UNIT                ACTIVATES
+Tue 2026-10-20 12:47:25 CEST 2min 52s Tue 2026-10-20 12:42:25 CEST 2min 7s ago wifi-watchdog.timer wifi-watchdog.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+
+=== Recent watchdog actions (journal, last 20) ===
+Oct 20 10:37:18 PI-HTA wifi-watchdog[187422]: wlan0 disconnected - asking NetworkManager to reconnect
+
+=== WiFi profiles: password stored in profile? (psk-flags 0 = yes) ===
+homeNet1: psk-flags=0
+homeNet2: psk-flags=0

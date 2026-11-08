@@ -1,5 +1,5 @@
-total 181256
-drwxr-xr-x 9 root   root        4096 Jul 27 20:26 .
+total 202628
+drwxr-xr-x 9 root   root        4096 Jul 28 14:44 .
 drwxr-xr-x 3 herwig herwig      4096 May 13 13:54 ..
 -rw-r--r-- 1 root   root        4252 Jul 26 14:13 automations.yaml
 drwxr-xr-x 5 root   root        4096 Jun  4 17:25 blueprints
@@ -8,16 +8,16 @@ drwxr-xr-x 2 root   root        4096 May 13 13:56 .cloud
 -rw-r--r-- 1 root   root         631 Jun  4 18:09 configuration.yaml
 drwxr-xr-x 4 root   root        4096 Jun  4 18:50 custom_components
 drwxr-xr-x 2 root   root        4096 May 13 13:56 deps
--rw-r--r-- 1 root   root          83 Jul 27 20:26 .ha_run.lock
+-rw-r--r-- 1 root   root          83 Jul 28 14:44 .ha_run.lock
 -rw-r--r-- 1 root   root           8 May 13 13:56 .HA_VERSION
--rw-r--r-- 1 root   root      242700 Jul 28 12:52 home-assistant.log
--rw-r--r-- 1 root   root    15151001 Jul 27 18:13 home-assistant.log.1
--rw-r--r-- 1 root   root           0 Jun 14 16:08 home-assistant.log.fault
--rw-r--r-- 1 root   root   165826560 Jul 28 12:51 home-assistant_v2.db
--rw-r--r-- 1 root   root       65536 Jul 28 12:52 home-assistant_v2.db-shm
--rw-r--r-- 1 root   root     4235392 Jul 28 12:52 home-assistant_v2.db-wal
+-rw-r--r-- 1 root   root    29510483 Oct 20 12:43 home-assistant.log
+-rw-r--r-- 1 root   root      270714 Jul 28 14:44 home-assistant.log.1
+-rw-r--r-- 1 root   root           0 Jul 28 14:44 home-assistant.log.fault
+-rw-r--r-- 1 root   root   173010944 Oct 20 12:41 home-assistant_v2.db
+-rw-r--r-- 1 root   root      327680 Oct 20 12:44 home-assistant_v2.db-shm
+-rw-r--r-- 1 root   root     4284832 Oct 20 12:44 home-assistant_v2.db-wal
 -rw-r--r-- 1 root   root           0 May 13 13:56 scenes.yaml
 -rw-r--r-- 1 root   root         179 May 14 18:29 scripts.yaml
 -rw-r--r-- 1 root   root         161 May 13 13:56 secrets.yaml
-drwxr-xr-x 2 root   root        4096 Jul 28 12:52 .storage
+drwxr-xr-x 2 root   root        4096 Oct 20 12:43 .storage
 drwxr-xr-x 2 root   root        4096 May 13 13:56 tts

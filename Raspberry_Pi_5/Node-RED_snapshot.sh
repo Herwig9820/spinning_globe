@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================
-# nr_snapshot.sh — capture Node-RED application state
+# Node-RED_snapshot.sh — capture Node-RED application state
 # ============================================================
 # PURPOSE: Back up all Node-RED application-level config:
 #   - All flow files (*.json) — the actual logic/wiring
@@ -12,13 +12,16 @@
 # SCOPE: Application config only — NOT the OS, NOT the nodered
 #   systemd service itself (that's in pi_snapshot.sh).
 #
-# SENSITIVITY: Flow files may contain MQTT credentials embedded
-#   in node configs. Treat the snapshot folder as sensitive.
-#   Full settings.js is NOT exported (contains secrets).
-#
+# SENSITIVITY: The credentials file (*_cred.json) contains all
+#   node credentials (MQTT, HA token, ...), encrypted with the
+#   credentialSecret from settings.js. The secret itself is NOT
+#   in this snapshot (redacted in settings_excerpts.txt), so the
+#   snapshot is safe to store off-Pi. Keep the credentialSecret
+#   in Bitwarden — without it, the credentials can't be restored.
+#   Full settings.js is NOT exported (contains secrets).#
 # Usage:
-#   ./scripts/nr_snapshot.sh           → saves to ~/nr_snapshot/
-#   ./scripts/nr_snapshot.sh /tmp/foo  → saves to /tmp/foo/
+#   ./scripts/Node-RED_snapshot.sh           → saves to ~/nr_snapshot/
+#   ./scripts/Node-RED_snapshot.sh /tmp/foo  → saves to /tmp/foo/
 #
 # Designed to be re-run before any flow change. Each run
 # overwrites the previous snapshot in the same folder.
@@ -68,11 +71,11 @@ mkdir -p "$OUTDIR/flows"
 for f in "$NR_DIR"/*.json; do
     [ -f "$f" ] || continue
     fname=$(basename "$f")
-    # Redact credential files (contain encrypted secrets)
-    if echo "$fname" | grep -qiE "cred"; then
-        echo "  skipped (credentials): $fname"
+	case "$fname" in package.json|package-lock.json) continue ;; esac
+    cp "$f" "$OUTDIR/flows/"
+    if echo "$fname" | grep -qi "cred"; then
+        echo "  captured (encrypted credentials): $fname"
     else
-        cp "$f" "$OUTDIR/flows/"
         echo "  captured: $fname"
     fi
 done

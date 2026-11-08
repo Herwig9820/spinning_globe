@@ -81,7 +81,7 @@ constexpr uint8_t B2_LCDenablePin{ 13 };                        // port B bit 5 
 
 constexpr uint8_t portB_IOchannelSelectBitMask{ B00011100 };    // port B bits 432: I/O channel select (74HCT138 decoder)
 
-constexpr uint8_t portB_coilFlipFlopSelect{ 0 << 2 };           // decoder select lines: bits 432 = 000, 001, 010, 011              
+constexpr uint8_t portB_coilFlipFlopSelect{ 0 << 2 };           // decoder select lines: bits ---432-- = 000, 001, 010, 011              
 constexpr uint8_t portB_auxFlipFlopSelect{ 1 << 2 };
 constexpr uint8_t portB_switchesBufferSelect{ 2 << 2 };
 constexpr uint8_t portB_ledstripSelect{ 3 << 2 };
@@ -90,7 +90,7 @@ constexpr  uint8_t B2_LCDenablePin{ 10 };                       // port B bit 2 
 
 constexpr uint8_t portB_IOchannelSelectBitMask{ B00110001 };    // port B bits 540: I/O channel select (74HCT138 decoder)
 
-constexpr uint8_t portB_coilFlipFlopSelect{ B00000000 };        // decoder select lines: bits 540 = 000, 001, 010, 011              
+constexpr uint8_t portB_coilFlipFlopSelect{ B00000000 };        // decoder select lines: bits --54---0 = 000, 001, 010, 011              
 constexpr uint8_t portB_auxFlipFlopSelect{ B00000001 };
 constexpr uint8_t portB_switchesBufferSelect{ B00010000 };
 constexpr uint8_t portB_ledstripSelect{ B00010001 };
@@ -196,10 +196,10 @@ constexpr char str_programMode[] PROGMEM = "PROGRAM MODE";
 
 constexpr const char* const globeMetricsLabels[] PROGMEM = { str_rotTimeSet, str_rotTimeAct, str_syncError, str_tLocked, str_tFloat, str_tempAct, str_avgDutyC,
     str_vertPos, str_errSigVar, str_intTerm, str_avgPhase, str_isrTime, str_procLoad, str_eventsMissed, str_maxEventsPending, str_maxBufferUse, str_gain, str_intTimeCst, str_difTimeCst, str_phaseAdj };
-static_assert(sizeof(globeMetricsCount) <= sizeof(globeMetricsLabels) / sizeof(globeMetricsLabels[0]), "review globe metrics count");
+static_assert(globeMetricsCount == sizeof(globeMetricsLabels) / sizeof(globeMetricsLabels[0]), "review globe metrics count");
 
 // globe attributes: '1': editable setting / '0': calculated value
-constexpr long const globeMetrics_editableFlags{ 0b11110000000010000001 };                         // LSB: first globe selectedAttribute in list
+constexpr long const globeMetrics_editableFlags{ 0b11110000000010000001 };                         // LSB: first globe selGlobeAttribute in list
 
 
 constexpr uint8_t eepromByteIndex_rotTime{ 0 };
@@ -250,6 +250,7 @@ int userCommand{ uNoCmd }, commandParam1, commandParam2;
 volatile bool resetHWwatchDog{ false };                                             // periodic reset of hardware watchdog (disabling magnets)
 volatile bool forceStatusEvent{ false };
 volatile bool ISRoccurred{ false };                                                 // for idle time counting
+volatile bool ledstripBusy{ false };
 volatile bool highLoad{ false };
 volatile bool ADCisTemp{ false };                                                   // comm. between timer 1 overflow ISR and ADC conversion complete ISR
 volatile bool programMode{ false };
@@ -308,9 +309,9 @@ volatile uint32_t firstFullAccIntTerm{};                                        
 volatile uint16_t printPIDtimeCounter{ printPIDperiod + 1 };                        // for step response measurement; printPIDperiod + 1 : 'printing stopped'   
 volatile bool applyStep{ false };                                                   // apply step when measuring (step) response
 
-// -1 if display only (no changeable globe selectedAttribute); otherwise default value - needed in case the eeprom is not used 
+// -1 if display only (no changeable globe selGlobeAttribute); otherwise default value - needed in case the eeprom is not used 
 int globeMetrics[] = { 2, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1,-1, -1, -1,  0, 0, 0, 0 };
-static_assert(sizeof(globeMetricsCount) <= sizeof(globeMetrics) / sizeof(globeMetrics[0]), "review globe metrics count");
+static_assert(globeMetricsCount <= sizeof(globeMetrics) / sizeof(globeMetrics[0]), "review globe metrics count");
 
 
 // ========== globe rotation controller ==========
@@ -365,7 +366,7 @@ constexpr long stepCount{ 12L };                                                
 
 // interface between ISR and main
 volatile int rotationTimerSamplePeriod{};
-volatile int phaseAdjustSteps{ 0 };                                                 // adjustment to cater for hall detector position changes (stored in eeprom, 0 to 179 2-degree steps)
+volatile uint8_t phaseAdjustSteps{ 0 };                                             // adjustment to cater for hall detector position changes (stored in eeprom, 0 to 179 2-degree steps)
 
 volatile long targetStepTime{ defaultStepTime }, targetGlobeRotationTime{ targetStepTime * stepCount };
 volatile long slowDown_maxGlobeRotationTime{};                                      // if rotation time lower than limit, then slow down 
@@ -375,45 +376,10 @@ volatile long autoLock_maxGlobeRotationTime{};                                  
 volatile long stepTimeNewRotation{ targetStepTime };
 
 
-// ========== led strip effects ==========
-
-// interface between ISR and main
-volatile bool LSlongTimeUnit{ false };                                              // 128 ms instead of 1 ms
-volatile uint8_t LScolor[LSbrightnessItemCount];                                    // brightness levels (not yet assigned to specific colors or leds)
-volatile uint8_t colorGammaCorrected[LSbrightnessItemCount + 1]{ 0xFF, 0x00, 0x00, 0x00 };    // ledstrip: for each led color 4 bytes: 0xFF and 3 8-bit RGB values, gamma corrected. Main led: first byte is not used 
-
-volatile uint8_t LStransitionStops;                                                 // MUST be > 0 => set LSbrightnessFreezeTime = 0 if no transition stops desired
-
-volatile long LSbrightnessTransitionTime;                                           // total brightness transition time (in a complete color cycle), in milliseconds - excludes 'frozen brightness' times                                           
-volatile long LSbrightnessFreezeTime;                                               // total 'frozen brightness' time (summed up constant brightness time between all transitions), in milliseconds (minimum = 0)
-volatile long LSbrightnessCycleTime;                                                // COMPLETE color cycle in milliseconds
-
-volatile long LSminBrightnessTime;                                                  // if 3 colors: 1/3 of cycle time (only two primary colors at the same time - no white)
-volatile long LSmaxBrightnessTime;                                                  // min 0: primary stronger than CMY), max 1/(no of colors) of cycle time (CMY stronger than primary) 
-volatile long LSbrightnessDelay;                                                    // delay between brightness cycles (here: between to or three brightness values)
-
-// number of brightness steps, including steps of min / max brightness (but excluding 'frozen brightness' time)
-volatile long LSbrightnessUpDownSteps;
-volatile long LSbrightnessMinLvlSteps;
-volatile long LSbrightnessMaxLvlSteps;
-volatile long LSbrightnessTransitionSteps;
-
-volatile long LSscaledDelay;                                                        // delay between brightness cycles, scaled by total no of brightness steps
-
-// initial values per brightness change counter: step size and delay between brightness cycle, scaled by total no of brightness steps (step size x no of brightness steps = total transition time)
-volatile long LSbrightnessStepTimer[LSbrightnessItemCount];
-volatile long LSbrightnessFreezeTimer;                                              // optional: skip first 'frozen brightness' step because a brightness is still missing (is starting from 'all brightness values OFF')
-volatile long LSminBrightnessStepNo[LSbrightnessItemCount], LSmaxBrightnessStepNo[LSbrightnessItemCount];   // for counting min / max level steps
-
-volatile uint8_t LSupdate;                                                          // update flag for leds per led group 
-volatile uint8_t LSup;                                                              // initial dimming direction up for all brightness items (true if initially counting up OR in a max. brightness period)
-volatile uint8_t LSminReached, LSmaxReached;
-
-// wire interface: trigger wire communication LED
+// ========== wire interface: trigger wire communication LED ==========
 volatile bool triggerWireCommLed{ false };
 
 // ========== for testing purposes ==========
-
 constexpr bool enableSafety{ true };                                                // enable safety checks lifting magnet ? (Note: temperature check lifting magnet is always ON)
 
 
@@ -434,10 +400,13 @@ StatusData statusData;
 SecondData secondData;
 
 // globe settings and calculated values
-GlobeAttribute selectedAttribute;
+GlobeAttribute selGlobeAttribute;
 SmoothedMeasurements smoothedMeasurements{};
 PIDsettings pidSettings{};
 LedStripSettings ledStripSettings{};
+
+LedStripCtrl ledStripCtrl{};                                                // led strip control 
+uint8_t colorGammaCorrected[LSbrightnessItemCount + 1]{ 0xFF, 0x00, 0x00, 0x00 };    // ledstrip: for each led color 4 bytes: 0xFF and 3 8-bit RGB values, gamma corrected. Main led: first byte is not used 
 
 // pointers into event message buffer
 FastRateData* fastRateDataPtr;
@@ -445,7 +414,8 @@ LedstripData* ledstripDataPtr;
 StepResponseData* stepResponseDataPtr;
 
 #if WITH_WIRE_COMM
-MessageHandling messageHandling(greenwichData, statusData, secondData, smoothedMeasurements, pidSettings, globeMetrics, ledStripSettings, globeEventSnapshot, visualRing,
+MessageHandling messageHandling(greenwichData, statusData, secondData, smoothedMeasurements, pidSettings,
+    globeMetrics, ledStripSettings, globeEventSnapshot, visualRing,
     triggerWireCommLed);
 #endif
 
@@ -498,7 +468,7 @@ void setup()
 
     wdt_disable();                                              // disable watchdog during setup
 
-    bool isPowerOn = (magic != 0xDEADBEEF);
+    bool isPowerOn = (magic != 0xDEADBEEF);                     // magic: kept during reset (.noinit area)
     if (isPowerOn) {
         magic = 0xDEADBEEF;
         resetCount = 0;
@@ -559,81 +529,79 @@ void setup()
     uint8_t eepromValue{ 0 };
     uint8_t ledstripCycle{}, ledstripTiming{};
 
-    ATOMIC_BLOCK(ATOMIC_FORCEON) {
-
-        // read rotation time from eeprom and set
-        eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_rotTime);              // restore globe rotation time from eeprom
-        cnt = pgm_read_byte(&globeMetrics_listLengths[attributeIndex_rotTimes]);        // No of defined rotation times 
-        eepromValue = ((eepromValue < 0) || (eepromValue >= cnt)) ? 0 : eepromValue;
-        globeMetrics[attributeIndex_rotTimes] = eepromValue;
-        setRotationTime(eepromValue);                                                   // set rotation time and store in eeprom
+    // read rotation time from eeprom and set
+    eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_rotTime);              // restore globe rotation time from eeprom
+    cnt = pgm_read_byte(&globeMetrics_listLengths[attributeIndex_rotTimes]);        // No of defined rotation times 
+    eepromValue = ((eepromValue < 0) || (eepromValue >= cnt)) ? 0 : eepromValue;
+    globeMetrics[attributeIndex_rotTimes] = eepromValue;
+    setRotationTime(eepromValue);                                                   // set rotation time and store in eeprom
 
 
-        // read globe vertical position setpoint from eeprom 
-        eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_vertSetPoint);
-        cnt = pgm_read_byte(&globeMetrics_listLengths[attributeIndex_hallmVoltRefs]);   // No of defined hall setpoints in millivolt
-        eepromValue = ((eepromValue < 0) || (eepromValue >= cnt)) ? 0 : eepromValue;
-        globeMetrics[attributeIndex_hallmVoltRefs] = eepromValue;
-        long hallmVoltRef = (long)(pgm_read_word(&hallMilliVolts[eepromValue]));        // globe vertical position ref in mVolt (after analog amplification)
-        targetHallRef_ADCsteps = ((float)(ADCsteps * hallmVoltRef)) / ADCvolt;          // globe vertical position ref in ADC steps
-        hallRef_ADCsteps = targetHallRef_ADCsteps;
+    // read globe vertical position setpoint from eeprom 
+    eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_vertSetPoint);
+    cnt = pgm_read_byte(&globeMetrics_listLengths[attributeIndex_hallmVoltRefs]);   // No of defined hall setpoints in millivolt
+    eepromValue = ((eepromValue < 0) || (eepromValue >= cnt)) ? 0 : eepromValue;
+    globeMetrics[attributeIndex_hallmVoltRefs] = eepromValue;
+    long hallmVoltRef = (long)(pgm_read_word(&hallMilliVolts[eepromValue]));        // globe vertical position ref in mVolt (after analog amplification)
+    targetHallRef_ADCsteps = ((float)(ADCsteps * hallmVoltRef)) / ADCvolt;          // globe vertical position ref in ADC steps
+    hallRef_ADCsteps = targetHallRef_ADCsteps;
 
-        // NEW version 1.0.3: read gain, integration & differentiation time constants from eeprom
-        // set PID controller
-        eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_gain);
-        pidSettings.gainAdjustSteps = (eepromValue >= settingSteps - 1) ? settingSteps - 1 : eepromValue;           // preset gain corresponds to gainAdjustSteps mid value   
-        globeMetrics[attributeIndex_gainAdjust] = pidSettings.gainAdjustSteps;
+    // NEW version 1.0.3: read gain, integration & differentiation time constants from eeprom
+    // set PID controller
+    eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_gain);
+    pidSettings.gainAdjustSteps = (eepromValue >= settingSteps - 1) ? settingSteps - 1 : eepromValue;           // preset gain corresponds to gainAdjustSteps mid value   
+    globeMetrics[attributeIndex_gainAdjust] = pidSettings.gainAdjustSteps;
 
-        eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_intTimeConst);
-        pidSettings.intTimeCstAdjustSteps = (eepromValue >= settingSteps - 1) ? settingSteps - 1 : eepromValue;     // preset time constant corresponds to intTimeCstAdjustSteps mid value 
-        globeMetrics[attributeIndex_intTimeConstAdjust] = pidSettings.intTimeCstAdjustSteps;
+    eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_intTimeConst);
+    pidSettings.intTimeCstAdjustSteps = (eepromValue >= settingSteps - 1) ? settingSteps - 1 : eepromValue;     // preset time constant corresponds to intTimeCstAdjustSteps mid value 
+    globeMetrics[attributeIndex_intTimeConstAdjust] = pidSettings.intTimeCstAdjustSteps;
 
-        eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_difTimeConst);
-        pidSettings.difTimeCstAdjustSteps = (eepromValue >= settingSteps - 1) ? settingSteps - 1 : eepromValue;     // preset time constant corresponds to difTimeCstAdjustSteps mid value 
-        globeMetrics[attributeIndex_difTimeConstAdjust] = pidSettings.difTimeCstAdjustSteps;
+    eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_difTimeConst);
+    pidSettings.difTimeCstAdjustSteps = (eepromValue >= settingSteps - 1) ? settingSteps - 1 : eepromValue;     // preset time constant corresponds to difTimeCstAdjustSteps mid value 
+    globeMetrics[attributeIndex_difTimeConstAdjust] = pidSettings.difTimeCstAdjustSteps;
 
-        setPIDcontroller();
-
-
-        // NEW version 1.0.3: read phase adjustment for coils rotation start delay (non-locked rotation) from eeprom and store in memory     
-        eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_coilPhaseAdjust);
-        phaseAdjustSteps = (eepromValue >= 179) ? 179 : eepromValue;                        // phase adjustment in 2-degree increments (0 to 358 degrees)                                 
-        globeMetrics[attributeIndex_coilPhaseAdjust] = phaseAdjustSteps;
+    setPIDcontroller();
 
 
-        // read led strip cycle & timing from eeprom and set 
-        eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_ledStripSetting);          // b7654 = led strip cycle time, b3210 = led strip cycle
-        ledstripCycle = eepromValue & (uint8_t)0x0F;
-        ledstripTiming = eepromValue >> 4;
-        ledstripCycle = ((ledstripCycle < cLedstripOff) || (ledstripCycle > cRedGreenBlue)) ? cLedstripOff : ledstripCycle;
-        ledstripTiming = ((ledstripTiming < cLedstripVeryFast) || (ledstripTiming > cLedStripVerySlow)) ? cLedstripVeryFast : ledstripTiming;
+    // NEW version 1.0.3: read phase adjustment for coils rotation start delay (non-locked rotation) from eeprom and store in memory     
+    eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_coilPhaseAdjust);
+    phaseAdjustSteps = (eepromValue >= 179) ? 179u : eepromValue;                        // phase adjustment in 2-degree increments (0 to 358 degrees)                                 
+    globeMetrics[attributeIndex_coilPhaseAdjust] = (int)phaseAdjustSteps;
 
-        // wait a little before accessing ports (not sure why, but writing initial ledstrip data may not work)
-        delay(100);
-        setColorCycle(ledstripCycle, ledstripTiming, true);                                 // set led strip cycle and timing and store in eeprom
 
-        /* not used but could be used for a 3-second cue
-        eepromValue = eepromValue + (eeprom_read_byte((uint8_t*)eepromByteIndex_3secondCue) & (uint8_t)0x01);   // if running time after previous reset was small: switch to next led strip color cycle
-        */
+    // read led strip cycle & timing from eeprom and set 
+    eepromValue = eeprom_read_byte((uint8_t*)eepromByteIndex_ledStripSetting);          // b7654 = led strip cycle time, b3210 = led strip cycle
+    ledstripCycle = eepromValue & (uint8_t)0x0F;
+    ledstripTiming = eepromValue >> 4;
+    ledstripCycle = ((ledstripCycle < cLedstripOff) || (ledstripCycle > cRedGreenBlue)) ? cLedstripOff : ledstripCycle;
+    ledstripTiming = ((ledstripTiming < cLedstripVeryFast) || (ledstripTiming > cLedStripVerySlow)) ? cLedstripVeryFast : ledstripTiming;
 
-        // DIP switches 2 to 5 (signals SW3 to SW0): interpret as buttons if ALL 4 switches OFF (= 'HIGH') after reset. 
-        // If NOT all OFF, then interpret as switches and enter program mode (do not connect buttons then)
-        // if in program mode, a selected setting restored from eeprom will be overridden 
-        programMode = (switchStates & pinD_keyBits) != pinD_keyBits;
-        switchesSetLedstrip = (switchStates & pinD_keyBits) == (uint8_t)0x00;               // signals SW3 to SW0: interpret as switches and use to program led strip
-        switchesSetRotationTime = ((switchStates & pinD_keyBits) >> 2) == (uint8_t)0x01;    // signals SW3 to SW0: interpret as switches and use to program rotation time
-        switchesSetHallmVoltRef = ((switchStates & pinD_keyBits) >> 2) == (uint8_t)0x02;    // signals SW3 to SW0: interpret as switches and use to program globe vertical position reference
-        // if Wire communication is enabled, connected hardware buttons and/or LCD (connector SV2) are NOT operational
-        checkSwitches(true);                                                                // adapt settings according to switch states - note that switch 1 (signal SW4) is currently not used
+    // wait a little before accessing ports (not sure why, but writing initial ledstrip data may not work)
+    delay(100);
 
-        /* not used but could be used for a 3-second cue
-        eeprom_update_byte((uint8_t*)eepromByteIndex_3secondCue, (uint8_t)1);               // flag that reset took place
-        */
-    }
+    setColorCycle(ledstripCycle, ledstripTiming, true);                                 // set led strip cycle and timing and store in eeprom
+
+    /* not used but could be used for a 3-second cue
+    eepromValue = eepromValue + (eeprom_read_byte((uint8_t*)eepromByteIndex_3secondCue) & (uint8_t)0x01);   // if running time after previous reset was small: switch to next led strip color cycle
+    */
+
+    // DIP switches 2 to 5 (signals SW3 to SW0): interpret as buttons if ALL 4 switches OFF (= 'HIGH') after reset. 
+    // If NOT all OFF, then interpret as switches and enter program mode (do not connect buttons then)
+    // if in program mode, a selected setting restored from eeprom will be overridden 
+    programMode = (switchStates & pinD_keyBits) != pinD_keyBits;
+    switchesSetLedstrip = (switchStates & pinD_keyBits) == (uint8_t)0x00;               // signals SW3 to SW0: interpret as switches and use to program led strip
+    switchesSetRotationTime = ((switchStates & pinD_keyBits) >> 2) == (uint8_t)0x01;    // signals SW3 to SW0: interpret as switches and use to program rotation time
+    switchesSetHallmVoltRef = ((switchStates & pinD_keyBits) >> 2) == (uint8_t)0x02;    // signals SW3 to SW0: interpret as switches and use to program globe vertical position reference
+    // if Wire communication is enabled, connected hardware buttons and/or LCD (connector SV2) are NOT operational
+    checkSwitches(true);                                                                // adapt settings according to switch states - note that switch 1 (signal SW4) is currently not used
+
+    /* not used but could be used for a 3-second cue
+    eeprom_update_byte((uint8_t*)eepromByteIndex_3secondCue, (uint8_t)1);               // flag that reset took place
+    */
 
     // initial setting to display: rotation time, except if currently in program mode
-    selectedAttribute.attributeIndex = switchesSetHallmVoltRef ? attributeIndex_hallmVoltRefs : attributeIndex_rotTimes;
-    selectedAttribute.attributeValue = globeMetrics[selectedAttribute.attributeIndex];
+    selGlobeAttribute.attributeIndex = switchesSetHallmVoltRef ? attributeIndex_hallmVoltRefs : attributeIndex_rotTimes;
+    selGlobeAttribute.attributeValue = globeMetrics[selGlobeAttribute.attributeIndex];
 
 
     // ========== do a first temp reading here and assign it to temperature filter output, to avoid slow temperature ramp up ==========
@@ -663,6 +631,8 @@ void setup()
 
 #if WITH_WIRE_COMM
     Serial.println(F("Control over I2C enabled. Hardware buttons, USB input and LCD disabled.\r\nUse on-board switches to change settings locally.\r\n"));
+    messageHandling.requestResync();            // after reset//// waarom niet als deel van de 'master init' messages ? 
+
 #else
     Serial.println(F("Local mode. Control over I2C disabled."));
     Serial.println(strcpy_P(longText, str_help1));
@@ -744,11 +714,12 @@ void loop()
     processEvent();
     processCommand();                               // process command, if available
     writeStatus();                                  // print status to Serial and LCD (if connected)
-    writeAttributeLabelAndValue();                  // print selectedAttribute label and value to Serial and LCD (if connected)
+    writeAttributeLabelAndValue();                  // print selGlobeAttribute label and value to Serial and LCD (if connected)
 #endif   // #if WITH_WIRE_COM
 
     writeLedStrip();                                // write led strip on event      
     globeEvents.removeOldestChunk(ISRevent != eNoEvent);   // has an event been processed now ? remove from message queue
+    ISRevent = eNoEvent;
 
     wdt_reset();                                    // reset watchdog timer
     resetHWwatchDog = true;                         // allow ISR to set ISR-IN-EXEC signal high then low (set low again in ISR). Tmax around 400mS                                                  
@@ -777,7 +748,6 @@ void getEventOrUserCommand() {
 // ========== process a single ISR event ==========
 
 void getISRevent() {
-
     // select an ISR event (greenwich, status change, second cue, blink, fast rate data events, ...) for processing
     // note that pressing and releasing HW buttons results in updating a character buffer, NOT in setting an event
 
@@ -899,7 +869,7 @@ void getCommand() {
 
                 if ((commandBuffer == uPrevious) || (commandBuffer == uNext) || (commandBuffer == uDown) || (commandBuffer == uUp)
                     || (commandBuffer == uReset) || (commandBuffer == uEdit) || (commandBuffer == uCancel)) {
-                    commandBuffer = commandBuffer + (selectedAttribute.attributeChangeMode ? uAttributeChangeMode : 0);
+                    commandBuffer = commandBuffer + (selGlobeAttribute.attributeChangeMode ? uAttributeChangeMode : 0);
                 }
 
                 if ((commandBuffer >= 0) && (commandBuffer <= 99)) { commandState = 9; }                // these command take no parameter: signal 'command complete' if command detected
@@ -962,21 +932,21 @@ void processCommand() {
     switch (userCommand) {
         // zero-parameter commands
     case uEdit:                                                     // edit item
-        selectedAttribute.attributeChangeMode = (globeMetrics_editableFlags & (1L << selectedAttribute.attributeIndex));
-        if (!selectedAttribute.attributeChangeMode) { break; }      // item is not editable
+        selGlobeAttribute.attributeChangeMode = (globeMetrics_editableFlags & (1L << selGlobeAttribute.attributeIndex));
+        if (!selGlobeAttribute.attributeChangeMode) { break; }      // item is not editable
 
     case uPrevious:                                                 // previous item
     case uNext:                                                     // next item
-        if (userCommand == uPrevious) { selectedAttribute.attributeIndex--; }
-        else if (userCommand == uNext) { selectedAttribute.attributeIndex++; }
-        selectedAttribute.attributeIndex = (selectedAttribute.attributeIndex + globeMetricsCount) % globeMetricsCount;
+        if (userCommand == uPrevious) { selGlobeAttribute.attributeIndex--; }
+        else if (userCommand == uNext) { selGlobeAttribute.attributeIndex++; }
+        selGlobeAttribute.attributeIndex = (selGlobeAttribute.attributeIndex + globeMetricsCount) % globeMetricsCount;
 
-        switch (selectedAttribute.attributeIndex) {
-        case attributeIndex_gainAdjust: selectedAttribute.attributeValue = pidSettings.gainAdjustSteps; break;
-        case attributeIndex_intTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.intTimeCstAdjustSteps; break;
-        case attributeIndex_difTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.difTimeCstAdjustSteps; break;
-        case attributeIndex_coilPhaseAdjust: selectedAttribute.attributeValue = phaseAdjustSteps; break;
-        default: selectedAttribute.attributeValue = globeMetrics[selectedAttribute.attributeIndex]; break;
+        switch (selGlobeAttribute.attributeIndex) {
+        case attributeIndex_gainAdjust: selGlobeAttribute.attributeValue = pidSettings.gainAdjustSteps; break;
+        case attributeIndex_intTimeConstAdjust: selGlobeAttribute.attributeValue = pidSettings.intTimeCstAdjustSteps; break;
+        case attributeIndex_difTimeConstAdjust: selGlobeAttribute.attributeValue = pidSettings.difTimeCstAdjustSteps; break;
+        case attributeIndex_coilPhaseAdjust: selGlobeAttribute.attributeValue = (int)phaseAdjustSteps; break;
+        default: selGlobeAttribute.attributeValue = globeMetrics[selGlobeAttribute.attributeIndex]; break;
         }
         break;
 
@@ -998,13 +968,13 @@ void processCommand() {
 
     case uReset + uAttributeChangeMode:                 // select default value (not for rotation time)
     {
-        switch (selectedAttribute.attributeIndex) {
+        switch (selGlobeAttribute.attributeIndex) {
         case attributeIndex_gainAdjust:
         case attributeIndex_intTimeConstAdjust:
         case attributeIndex_difTimeConstAdjust:
-            selectedAttribute.attributeValue = centerPointStep; break;
+            selGlobeAttribute.attributeValue = centerPointStep; break;
         case attributeIndex_coilPhaseAdjust:
-            selectedAttribute.attributeValue = 0; break;
+            selGlobeAttribute.attributeValue = 0; break;
         }
     }
     break;
@@ -1020,72 +990,72 @@ void processCommand() {
         bool down = (userCommand == uDown) || (userCommand == (uDown + uAttributeChangeMode)) || (userCommand == (uPrevious + uAttributeChangeMode));
         bool immediateSave = ((userCommand == uDown) || (userCommand == uUp));
 
-        if (!(globeMetrics_editableFlags & (1L << selectedAttribute.attributeIndex))) { break; }; // if item is not editable, break
+        if (!(globeMetrics_editableFlags & (1L << selGlobeAttribute.attributeIndex))) { break; }; // if item is not editable, break
 
         // only for seleced settings (PID & rotation controller)
-        switch (selectedAttribute.attributeIndex) {
+        switch (selGlobeAttribute.attributeIndex) {
         case attributeIndex_gainAdjust:
         case attributeIndex_intTimeConstAdjust:
         case attributeIndex_difTimeConstAdjust:
         {
-            if (down) { if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; } }
-            else { if (selectedAttribute.attributeValue < settingSteps) { selectedAttribute.attributeValue++; } }
+            if (down) { if (selGlobeAttribute.attributeValue > 0) { selGlobeAttribute.attributeValue--; } }
+            else { if (selGlobeAttribute.attributeValue < settingSteps) { selGlobeAttribute.attributeValue++; } }
         }
         break;
 
         case attributeIndex_coilPhaseAdjust:
         {
-            if (down) { if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; } else { selectedAttribute.attributeValue = 179; } }    // max. is 179 (x2 = 358 degrees)
-            else { if (selectedAttribute.attributeValue < 179) { selectedAttribute.attributeValue++; } else { selectedAttribute.attributeValue = 0; } }
+            if (down) { if (selGlobeAttribute.attributeValue > 0) { selGlobeAttribute.attributeValue--; } else { selGlobeAttribute.attributeValue = 179; } }    // max. is 179 (x2 = 358 degrees)
+            else { if (selGlobeAttribute.attributeValue < 179) { selGlobeAttribute.attributeValue++; } else { selGlobeAttribute.attributeValue = 0; } }
         }
         break;
 
         default:
-            const int attributeListLength = (int)pgm_read_byte(&globeMetrics_listLengths[selectedAttribute.attributeIndex]);
+            const int attributeListLength = (int)pgm_read_byte(&globeMetrics_listLengths[selGlobeAttribute.attributeIndex]);
 
             // sanitize
-            if (selectedAttribute.attributeValue < 0) { selectedAttribute.attributeValue = 0; }
-            else if (selectedAttribute.attributeValue >= attributeListLength) { selectedAttribute.attributeValue = attributeListLength - 1; }
+            if (selGlobeAttribute.attributeValue < 0) { selGlobeAttribute.attributeValue = 0; }
+            else if (selGlobeAttribute.attributeValue >= attributeListLength) { selGlobeAttribute.attributeValue = attributeListLength - 1; }
 
-            if (down) { if (selectedAttribute.attributeValue > 0) { selectedAttribute.attributeValue--; } }
-            else { if (selectedAttribute.attributeValue < attributeListLength - 1) { selectedAttribute.attributeValue++; } }
+            if (down) { if (selGlobeAttribute.attributeValue > 0) { selGlobeAttribute.attributeValue--; } }
+            else { if (selGlobeAttribute.attributeValue < attributeListLength - 1) { selGlobeAttribute.attributeValue++; } }
             break;
         }
 
         if (immediateSave) {
-            switch (selectedAttribute.attributeIndex) {
-            case attributeIndex_gainAdjust:         pidSettings.gainAdjustSteps = selectedAttribute.attributeValue; break;
-            case attributeIndex_intTimeConstAdjust: pidSettings.intTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
-            case attributeIndex_difTimeConstAdjust: pidSettings.difTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
-            case attributeIndex_coilPhaseAdjust:    phaseAdjustSteps = selectedAttribute.attributeValue; break;
+            switch (selGlobeAttribute.attributeIndex) {
+            case attributeIndex_gainAdjust:         pidSettings.gainAdjustSteps = selGlobeAttribute.attributeValue; break;
+            case attributeIndex_intTimeConstAdjust: pidSettings.intTimeCstAdjustSteps = selGlobeAttribute.attributeValue; break;
+            case attributeIndex_difTimeConstAdjust: pidSettings.difTimeCstAdjustSteps = selGlobeAttribute.attributeValue; break;
+            case attributeIndex_coilPhaseAdjust:    phaseAdjustSteps = (uint8_t)selGlobeAttribute.attributeValue; break;
             }
-            globeMetrics[selectedAttribute.attributeIndex] = selectedAttribute.attributeValue;
+            globeMetrics[selGlobeAttribute.attributeIndex] = selGlobeAttribute.attributeValue;
             doSaveParams = true;
         }
     }
     break;
 
     case uEdit + uAttributeChangeMode:                                    // exit edit mode (and save)
-        switch (selectedAttribute.attributeIndex) {
-        case attributeIndex_gainAdjust:         pidSettings.gainAdjustSteps = selectedAttribute.attributeValue; break;
-        case attributeIndex_intTimeConstAdjust: pidSettings.intTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
-        case attributeIndex_difTimeConstAdjust: pidSettings.difTimeCstAdjustSteps = selectedAttribute.attributeValue; break;
-        case attributeIndex_coilPhaseAdjust:    phaseAdjustSteps = selectedAttribute.attributeValue; break;
+        switch (selGlobeAttribute.attributeIndex) {
+        case attributeIndex_gainAdjust:         pidSettings.gainAdjustSteps = selGlobeAttribute.attributeValue; break;
+        case attributeIndex_intTimeConstAdjust: pidSettings.intTimeCstAdjustSteps = selGlobeAttribute.attributeValue; break;
+        case attributeIndex_difTimeConstAdjust: pidSettings.difTimeCstAdjustSteps = selGlobeAttribute.attributeValue; break;
+        case attributeIndex_coilPhaseAdjust:    phaseAdjustSteps = (uint8_t)selGlobeAttribute.attributeValue; break;
         }
-        globeMetrics[selectedAttribute.attributeIndex] = selectedAttribute.attributeValue;
-        selectedAttribute.attributeChangeMode = false;
+        globeMetrics[selGlobeAttribute.attributeIndex] = selGlobeAttribute.attributeValue;
+        selGlobeAttribute.attributeChangeMode = false;
         doSaveParams = true;
         break;
 
     case uCancel + uAttributeChangeMode:                                  // cancel edit mode 
-        switch (selectedAttribute.attributeIndex) {
-        case attributeIndex_gainAdjust: selectedAttribute.attributeValue = pidSettings.gainAdjustSteps; break;
-        case attributeIndex_intTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.intTimeCstAdjustSteps; break;
-        case attributeIndex_difTimeConstAdjust: selectedAttribute.attributeValue = pidSettings.difTimeCstAdjustSteps; break;
-        case attributeIndex_coilPhaseAdjust: selectedAttribute.attributeValue = phaseAdjustSteps; break;
+        switch (selGlobeAttribute.attributeIndex) {
+        case attributeIndex_gainAdjust: selGlobeAttribute.attributeValue = pidSettings.gainAdjustSteps; break;
+        case attributeIndex_intTimeConstAdjust: selGlobeAttribute.attributeValue = pidSettings.intTimeCstAdjustSteps; break;
+        case attributeIndex_difTimeConstAdjust: selGlobeAttribute.attributeValue = pidSettings.difTimeCstAdjustSteps; break;
+        case attributeIndex_coilPhaseAdjust: selGlobeAttribute.attributeValue = (int)phaseAdjustSteps; break;
         }
-        selectedAttribute.attributeValue = globeMetrics[selectedAttribute.attributeIndex];
-        selectedAttribute.attributeChangeMode = false;
+        selGlobeAttribute.attributeValue = globeMetrics[selGlobeAttribute.attributeIndex];
+        selGlobeAttribute.attributeChangeMode = false;
         break;
 
         // one-parameter commands
@@ -1114,7 +1084,7 @@ void processCommand() {
         break;
     } // switch
 
-    if (doSaveParams) { saveAndUseGlobeAttribute(selectedAttribute.attributeIndex, selectedAttribute.attributeValue); }
+    if (doSaveParams) { saveAndUseGlobeAttribute(selGlobeAttribute.attributeIndex, selGlobeAttribute.attributeValue); }
 
     if (commandParamError) { userCommand = uUnknownCmd; }               // command parameter error
 }
@@ -1149,15 +1119,14 @@ void processEvent() {
     // y(k)   =   sampling period / time constant * sigma(x(k) - y(k-1))   =   y(k-1) + sampling period / time constant * (x(k) - y(k-1))
     // sampling period expressed in seconds / time constant 1 second (5 seconds for vertical position error signal and temp. reading)
 
-    
     switch (ISRevent) {
-    
-    // ========== event fires when a status change occurs ==========
+
+        // ========== event fires when a status change occurs ==========
     case eStatusChange:
     {
         if (!statusData.isFloating) { smoothedMeasurements.errSignalMagnitudeSmooth = 0.f; }    // globe currently not floating ? reset smoothed error value immediately
 #if WITH_WIRE_COMM
-        msgTypeOut = MsgType::M_MSG_STATUS;                                 // status change ? Send status mesage immediately
+        msgTypeOut = MsgType::M_MSG_STATUS;                                 // status change ? Send status message immediately
 #endif
     }
     break;
@@ -1189,10 +1158,11 @@ void processEvent() {
         // TMP36 sensor: 10 mV per °C, 750 mV at 25 °C : 1 ADC step * 5000 mV / 1024 steps *  1 °C / 10 mV = 0.488 °C which gives sufficient accuracy for safety purposes
         // tempSmooth: in °C * 100
         long temp = ((fastRateDataPtr->sumADCtemp * 500/*mV at 0°C*/ * 100L /*in °C x 100*/ - ((long)ADCvolt << 10)/*mV/step*/) >> 10);     // convert to degrees Celsius x 100 (multiply or divide by 1024 = ADC resolution: shift 10 bits)
+        long tempSm = tempSmooth + ((((temp - tempSmooth) * tempTimeCst1024) / 5L) >> tempTimeCst_BinaryFractionDigits);
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                         // note that (volatile) 'tempSmooth' is read back to ISR for safety check high temperature
-            smoothedMeasurements.tempSmooth =
-                tempSmooth = tempSmooth + ((((temp - tempSmooth) * tempTimeCst1024) / 5L) >> tempTimeCst_BinaryFractionDigits);
+            tempSmooth = tempSm;
         }
+        smoothedMeasurements.tempSmooth = tempSm;
 
         partialSumMagnetOnCycles += fastRateDataPtr->sumMagnetOnCycles;
         fastRateDataEventCounter++;                                 // overflows at 255 idle events = 255 * 128 mS, period = 32768 milliseconds
@@ -1211,7 +1181,7 @@ void processEvent() {
 
 #if WITH_WIRE_COMM
         // send ping (early detection of slave request to send data) every 128 ms (... >> 7), except when status is sent
-        if (((fastRateDataPtr->eventMillis >> 7) & clockDivider8_bitMask)) { msgTypeOut = MsgType::M_MSG_PING; } 
+        if (((fastRateDataPtr->eventMillis >> 7) & clockDivider8_bitMask)) { msgTypeOut = MsgType::M_MSG_PING; }
         else { msgTypeOut = MsgType::M_MSG_STATUS; }                // send status every second (every 8th 128ms cue)
 #endif    
     }
@@ -1238,17 +1208,15 @@ void processEvent() {
         }
 #endif
         /*
-        // 3 seconds after reset
-        if (secondData.eventSecond == 3) {
-            cli();                                                                  // interrupts off: interface with ISR and eeprom write
+        // capture two resets in sequence
+        if (secondData.eventSecond == 3) {    // 3 seconds after reset
             eeprom_update_byte((uint8_t*)eepromByteIndex_3secondCue, (uint8_t)0);    // time after reset is longer than 3 seconds
-            sei();
         }
         */
     }
     break;
 
-    
+
     // ========== no event ==========
     default:        // including eNoEvent
     {
@@ -1305,10 +1273,10 @@ void checkSwitches(bool forceSwitchCheck /* = false */) {               // if SW
         else if (switchesSetRotationTime || switchesSetHallmVoltRef) {  // set rotation time or vertical position setpoint
             // signal SW3 to SW0: set rotation time according to values stored
             uint8_t sw = (currentSwitchStates >> 2) & (uint8_t)0x0F;
-            selectedAttribute.attributeIndex = switchesSetRotationTime ? attributeIndex_rotTimes : attributeIndex_hallmVoltRefs;    // parameter = rotation time or hall mV ref ?
-            int cnt = (int)pgm_read_byte(&globeMetrics_listLengths[selectedAttribute.attributeIndex]);                                                   // No of defined rotation times 
-            selectedAttribute.attributeValue = (sw >= cnt) ? 0 : sw;                                                                // if not in valid range, take first in list
-            saveAndUseGlobeAttribute(selectedAttribute.attributeIndex, selectedAttribute.attributeValue);
+            selGlobeAttribute.attributeIndex = switchesSetRotationTime ? attributeIndex_rotTimes : attributeIndex_hallmVoltRefs;    // parameter = rotation time or hall mV ref ?
+            int cnt = (int)pgm_read_byte(&globeMetrics_listLengths[selGlobeAttribute.attributeIndex]);                                                   // No of defined rotation times 
+            selGlobeAttribute.attributeValue = (sw >= cnt) ? 0 : sw;                                                                // if not in valid range, take first in list
+            saveAndUseGlobeAttribute(selGlobeAttribute.attributeIndex, selGlobeAttribute.attributeValue);
         }
     }
 }
@@ -1453,7 +1421,7 @@ void writeStatus() {
     if (userCommand == uShowAll) {                                                          // Print all attributes to Serial
         for (long attributeIndex = 0; attributeIndex < globeMetricsCount; attributeIndex++) {
             int attributeValue = globeMetrics[attributeIndex];
-            strcpy_P(longText, (char*)pgm_read_word(&(globeMetricsLabels[attributeIndex]))); // selectedAttribute label
+            strcpy_P(longText, (char*)pgm_read_word(&(globeMetricsLabels[attributeIndex]))); // selGlobeAttribute label
             Serial.print(longText);
             printAttributeValue(Serial, attributeIndex, attributeValue); Serial.println();
         }
@@ -1516,7 +1484,7 @@ void writeStatus() {
 }
 
 
-// ========== write a 'selectedAttribute' label and its value to LCD and Serial ==========
+// ========== write a 'selGlobeAttribute' label and its value to LCD and Serial ==========
 
 void writeAttributeLabelAndValue() {
 
@@ -1524,11 +1492,11 @@ void writeAttributeLabelAndValue() {
 
     if (ISRevent == eBlink) { blinkingTextNowOn = false; }
     else if (ISRevent == eSecond) { blinkingTextNowOn = true; }
-    blinkEnabled = selectedAttribute.attributeChangeMode;                                   // blink if user is changing values
+    blinkEnabled = selGlobeAttribute.attributeChangeMode;                                   // blink if user is changing values
 
-    // selectedAttribute value type ?
-    bool isSetValue = (globeMetrics_editableFlags & (1L << selectedAttribute.attributeIndex));// setting that can be changed by user  
-    bool isRotationValue = ((selectedAttribute.attributeIndex == 1) || (selectedAttribute.attributeIndex == 2) || (selectedAttribute.attributeIndex == 10)); // value to print is provided by last Greenwich event
+    // selGlobeAttribute value type ?
+    bool isSetValue = (globeMetrics_editableFlags & (1L << selGlobeAttribute.attributeIndex));// setting that can be changed by user  
+    bool isRotationValue = ((selGlobeAttribute.attributeIndex == 1) || (selGlobeAttribute.attributeIndex == 2) || (selGlobeAttribute.attributeIndex == 10)); // value to print is provided by last Greenwich event
     bool isLiveValue = !(isSetValue || isRotationValue);                                    // all other values
 
     // refresh LCD ?
@@ -1549,7 +1517,7 @@ void writeAttributeLabelAndValue() {
 
     if (!(LCDeraseValue || LCDwriteValue || SerialWriteValue)) { return; }
 
-    strcpy_P(longText, (char*)pgm_read_word(&(globeMetricsLabels[selectedAttribute.attributeIndex])));                              // selectedAttribute label
+    strcpy_P(longText, (char*)pgm_read_word(&(globeMetricsLabels[selGlobeAttribute.attributeIndex])));                              // selGlobeAttribute label
 
     if (LCDeraseValue) {                                                                    // blink
         lcd.setCursor(0, 1);
@@ -1559,22 +1527,22 @@ void writeAttributeLabelAndValue() {
         lcd.setCursor(0, 1);
         lcd.print(longText);
         //// !!!! new version of printAttributeValue(...) not yet tested for LCD !!!!
-        printAttributeValue(lcd, selectedAttribute.attributeIndex, selectedAttribute.attributeValue);
+        printAttributeValue(lcd, selGlobeAttribute.attributeIndex, selGlobeAttribute.attributeValue);
     }
 
     if (SerialWriteValue) {
         Serial.print(longText);
-        printAttributeValue(Serial, selectedAttribute.attributeIndex, selectedAttribute.attributeValue);          // selectedAttribute value
+        printAttributeValue(Serial, selGlobeAttribute.attributeIndex, selGlobeAttribute.attributeValue);          // selGlobeAttribute value
 
         // adjusting values ? print help text
-        strcpy_P(longText, (selectedAttribute.attributeIndex > attributeIndex_gainAdjust) ? str_editValueWithDefault : str_editValue);
-        Serial.println(selectedAttribute.attributeChangeMode ? longText : "");
+        strcpy_P(longText, (selGlobeAttribute.attributeIndex > attributeIndex_gainAdjust) ? str_editValueWithDefault : str_editValue);
+        Serial.println(selGlobeAttribute.attributeChangeMode ? longText : "");
     }
 }
 #endif    // #if WITH_WIRE_COMM
 
 
-// ========== fetch a 'selectedAttribute' value ==========
+// ========== fetch a 'selGlobeAttribute' value ==========
 
 void printAttributeValue(Print & print, long attributeIndex, int attributeValue) {
     long paramValue{ 0 };                                   // !!! do not define variables within a case clause unless you put the case clause in curly brackets
@@ -1798,6 +1766,7 @@ void LSout(uint8_t * led, uint8_t * ledstripMasks) {                            
 
     // NOTE: only Port C 'IO disable' and, if applicable, 'led strip data' bits, should be written to (changed) by led strip routines
     uint8_t holdPortC = PORTC;                                                                  // read current PORTC bits only once (speed)
+    ledstripBusy = true;                         // before selecting the strip
     PORTB = ((PORTB & ~portB_IOchannelSelectBitMask) | portB_ledstripSelect);                   // PORT B: select led strip
 
     LSoneLedOut(holdPortC, startFrame);                                                         // Start-frame marker
@@ -1805,7 +1774,9 @@ void LSout(uint8_t * led, uint8_t * ledstripMasks) {                            
         LSoneLedOut(holdPortC, led, (ledstripMasks[2] & B1) | ((ledstripMasks[1] & B1) << 1) | ((ledstripMasks[0] & B1) << 2));
     }
     LSoneLedOut(holdPortC, colorOffAndEndFrame);
-    // (port B does not need to be restored: )
+    ledstripBusy = false;                                                                       // after the last clock pulse
+
+    // (port B does not need to be restored)
 }
 
 
@@ -1916,7 +1887,7 @@ void readKey(char* keyAscii) {                                  // from Serial i
 }
 
 
-// ========== save an selectedAttribute value changed by user ==========
+// ========== save an selGlobeAttribute value changed by user ==========
 
 void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue)
 {
@@ -1930,34 +1901,33 @@ void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue)
         // set rotation time
     case attributeIndex_rotTimes:
     {
-        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
-            setRotationTime(attributeValue);
-            forceStatusEvent = true;                                    // 'not floating', 'no position sync' and 'rotation OFF' share same status, so force status re-write
-            eeprom_update_byte((uint8_t*)eepromByteIndex_rotTime, (uint8_t)attributeValue);   // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold
-        }
+        setRotationTime(attributeValue);
+        forceStatusEvent = true;                                    // 'not floating', 'no position sync' and 'rotation OFF' share same status, so force status re-write
+        eeprom_update_byte((uint8_t*)eepromByteIndex_rotTime, (uint8_t)attributeValue);   // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold
     }
     break;
 
     // vertical setpoint
     case attributeIndex_hallmVoltRefs:
     {
-        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
-            long hallmVoltRef = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex] + attributeValue); // globe vertical position ref in mVolt read by Arduino ADC
-            targetHallRef_ADCsteps = ((float)(ADCsteps * hallmVoltRef)) / ADCvolt;
+        long hallmVoltRef = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex] + attributeValue); // globe vertical position ref in mVolt read by Arduino ADC
+        long targetHaRe_ADCst = ((float)(ADCsteps * hallmVoltRef)) / ADCvolt;
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             
+            targetHallRef_ADCsteps = targetHaRe_ADCst;
             forceStatusEvent = true;                                    // will force rewriting serial and LCD
-            eeprom_update_byte((uint8_t*)eepromByteIndex_vertSetPoint, (uint8_t)attributeValue);   // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold
         }
+        eeprom_update_byte((uint8_t*)eepromByteIndex_vertSetPoint, (uint8_t)attributeValue);   // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold
     }
     break;
 
     // coil phase
     case attributeIndex_coilPhaseAdjust:
     {
-        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             
             phaseAdjustSteps = attributeValue;
-            eeprom_update_byte((uint8_t*)eepromByteIndex_coilPhaseAdjust, (uint8_t)attributeValue);   // update eeprom for the selected ('1') attribute
             forceStatusEvent = true;                                    // will force rewriting serial and LCD
         }
+        eeprom_update_byte((uint8_t*)eepromByteIndex_coilPhaseAdjust, (uint8_t)attributeValue);   // update eeprom for the selected ('1') attribute
     }
     break;
 
@@ -1969,11 +1939,9 @@ void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue)
         uint8_t* eepromByteIndex = (uint8_t*)((attributeIndex == attributeIndex_gainAdjust) ? ((uint32_t)eepromByteIndex_gain) :
             (attributeIndex == attributeIndex_difTimeConstAdjust) ? ((uint32_t)eepromByteIndex_difTimeConst) : ((uint32_t)eepromByteIndex_intTimeConst));                                                   // byte 4: gain adjust step
         // update eeprom for specified characteristic (gain, int.tc or diff.tc) AND update PID settings (pidSettings)
-        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             // interrupts off: interface with ISR and eeprom write
-            setPIDcontroller();
-            eeprom_update_byte((uint8_t*)eepromByteIndex, (uint8_t)attributeValue);  // update eeprom for the selected ('1') attribute
-            forceStatusEvent = true;                                    // will force rewriting serial and LCD
-        }
+        setPIDcontroller();
+        eeprom_update_byte((uint8_t*)eepromByteIndex, (uint8_t)attributeValue);  // update eeprom for the selected ('1') attribute
+        forceStatusEvent = true;                                    // will force rewriting serial and LCD
     }
     break;
     }
@@ -1984,20 +1952,24 @@ void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue)
 
 void setPIDcontroller()
 {
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                                 // interrupts off: interface with ISR and eeprom write
-        // multiplication factors must be chosen in relation to order of magnitude of the presets
-        pidSettings.gain = presetGain + gainStepSize * (pidSettings.gainAdjustSteps - centerPointStep);
-        pidSettings.intTimeCst = presetIntTimeCst + intTimeCstStepSize * (pidSettings.intTimeCstAdjustSteps - centerPointStep);
-        pidSettings.difTimeCst = presetDifTimeCst + difTimeStepSize * (pidSettings.difTimeCstAdjustSteps - centerPointStep);
+    PIDsettings newPIDsettings{ pidSettings };    // no critical section: no writer in other context (ISR)
 
-        pidSettings.TTTintTimeCst = (pidSettings.intTimeCst * (1 + pidSettings.difTimeCst / pidSettings.intTimeCst));               // TTT integrator time constant
-        pidSettings.TTTdifTimeCst = (pidSettings.difTimeCst / (1 + pidSettings.difTimeCst / pidSettings.intTimeCst));               // TTT differentiator time constant
+    // multiplication factors must be chosen in relation to order of magnitude of the presets
+    newPIDsettings.gain = presetGain + gainStepSize * (newPIDsettings.gainAdjustSteps - centerPointStep);
+    newPIDsettings.intTimeCst = presetIntTimeCst + intTimeCstStepSize * (newPIDsettings.intTimeCstAdjustSteps - centerPointStep);
+    newPIDsettings.difTimeCst = presetDifTimeCst + difTimeStepSize * (newPIDsettings.difTimeCstAdjustSteps - centerPointStep);
 
-        pidSettings.TTTgain = (long)(pidSettings.gain * (1. + pidSettings.difTimeCst / pidSettings.intTimeCst) * (1L << gain_BinaryFractionDigits));     // TTT gain
-        pidSettings.TTTintFactor = (long)(samplingPeriod / pidSettings.TTTintTimeCst * (1L << TTTintFactor_BinaryFractionDigits));
-        pidSettings.TTTdifFactor = (long)(pidSettings.TTTdifTimeCst / samplingPeriod * (1L << TTTdifFactor_BinaryFractionDigits));
+    newPIDsettings.TTTintTimeCst = (newPIDsettings.intTimeCst * (1 + newPIDsettings.difTimeCst / newPIDsettings.intTimeCst));               // TTT integrator time constant
+    newPIDsettings.TTTdifTimeCst = (newPIDsettings.difTimeCst / (1 + newPIDsettings.difTimeCst / newPIDsettings.intTimeCst));               // TTT differentiator time constant
 
-        pidSettings.maxTTTallTerms = LONG_MAX / 2 / pidSettings.TTTgain;    // for check to prevent overflow after multiplication (factor 1/2: keep 1 extra bit for safety)
+    newPIDsettings.TTTgain = (long)(newPIDsettings.gain * (1. + newPIDsettings.difTimeCst / newPIDsettings.intTimeCst) * (1L << gain_BinaryFractionDigits));     // TTT gain
+    newPIDsettings.TTTintFactor = (long)(samplingPeriod / newPIDsettings.TTTintTimeCst * (1L << TTTintFactor_BinaryFractionDigits));
+    newPIDsettings.TTTdifFactor = (long)(newPIDsettings.TTTdifTimeCst / samplingPeriod * (1L << TTTdifFactor_BinaryFractionDigits));
+
+    newPIDsettings.maxTTTallTerms = LONG_MAX / 2 / newPIDsettings.TTTgain;    // for check to prevent overflow after multiplication (factor 1/2: keep 1 extra bit for safety)
+
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        pidSettings = newPIDsettings;          // critical section: reader in other context (ISR)
     }
 }
 
@@ -2006,29 +1978,36 @@ void setPIDcontroller()
 
 void setRotationTime(int attributeValue)
 {
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                                     // interrupts off: interface with ISR and eeprom write
-        long newTargetGlobeRotationTime = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex_rotTimes] + attributeValue);
-        if (newTargetGlobeRotationTime == targetGlobeRotationTime) { return; }
+    long  targetStTim, slowDown_maxGlRotTim, speedUp_minGlRotTim, autoLock_minGlRotTim, autoLock_maxGlRotTim;
 
+    long newTargetGlobeRotationTime = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex_rotTimes] + attributeValue);
+    if (newTargetGlobeRotationTime == targetGlobeRotationTime) { return; }
+
+    targetStTim = newTargetGlobeRotationTime / stepCount;
+    const int speedIndex = (newTargetGlobeRotationTime >= 3000) ? 1 : 0;
+
+    // slow down and speed up: OUTSIDE a range of rotation times -> max, min globe rotation times, respectively
+    slowDown_maxGlRotTim = newTargetGlobeRotationTime * speedAdjustCenterRange_low[speedIndex];   // if current globe rotation time is smaller than this value (speed is higher), slow down
+    speedUp_minGlRotTim = newTargetGlobeRotationTime * speedAdjustCenterRange_high[speedIndex];
+
+    // autolock: INSIDE a range of rotation times -> min, max globe rotation times, respectively
+    autoLock_minGlRotTim = newTargetGlobeRotationTime * autoLockRange_low[speedIndex];            // if globe rotation time is within this range, rotation will try to lock on to rotating magnetic field
+    autoLock_maxGlRotTim = newTargetGlobeRotationTime * autoLockRange_high[speedIndex];
+
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        // adapt magnetic field rotation now
         targetGlobeRotationTime = newTargetGlobeRotationTime;
+        targetStepTime = targetStTim;
 
-        // adapt magnetic field rotation immediately
-        targetStepTime = targetGlobeRotationTime / stepCount;
+        slowDown_maxGlobeRotationTime = slowDown_maxGlRotTim;
+        speedUp_minGlobeRotationTime = speedUp_minGlRotTim;
+        autoLock_minGlobeRotationTime = autoLock_minGlRotTim;
+        autoLock_maxGlobeRotationTime = autoLock_maxGlRotTim;
 
-        const int speedIndex = (targetGlobeRotationTime >= 3000) ? 1 : 0;
-
-        // slow down and speed up: OUTSIDE a range of rotation times -> max, min globe rotation times, respectively
-        slowDown_maxGlobeRotationTime = targetGlobeRotationTime * speedAdjustCenterRange_low[speedIndex];   // if current globe rotation time is smaller than this value (speed is higher), slow down
-        speedUp_minGlobeRotationTime = targetGlobeRotationTime * speedAdjustCenterRange_high[speedIndex];
-
-        // autolock: INSIDE a range of rotation times -> min, max globe rotation times, respectively
-        autoLock_minGlobeRotationTime = targetGlobeRotationTime * autoLockRange_low[speedIndex];            // if globe rotation time is within this range, rotation will try to lock on to rotating magnetic field
-        autoLock_maxGlobeRotationTime = targetGlobeRotationTime * autoLockRange_high[speedIndex];
-
-        rotationStatus = rotNoPosSync;                                      // change of rotation speed: no position sync yet; waiting to start measuring
-
-        stepTimeNewRotation = targetStepTime;
-        rotationTimerSamplePeriod = stepTimeNewRotation;
+        // change of rotation speed: no position sync yet; waiting to start measuring
+        rotationStatus = rotNoPosSync;                                   // rotationStatus: also written in other context (ISR)                                     
+        stepTimeNewRotation = targetStTim;                               // stepTimeNewRotation: also written in other context (ISR)
+        rotationTimerSamplePeriod = (int)targetStTim;                    // rotationTimerSamplePeriod: also written in other context (ISR)
     }
 }
 
@@ -2046,51 +2025,58 @@ void setColorCycle(uint8_t newColorCycle, uint8_t newColorTiming, bool initColor
     constexpr long ledstripTimings[2][4] = { { 150 * 1000L, 600 * 1000L, 1781 * 1000L + 250L, 6900 * 1000L },
         { 180 * 1000L, 900 * 1000L, 3575 * 1000L, 14000 * 1000L } }; // in seconds
 
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                                                                 // interrupts off: interface with ISR and eeprom write
-        bool updateLedSettings = initColorCycle || (newColorCycle != ledStripSettings.ledEffect) || (newColorTiming != ledStripSettings.ledCycleSpeed);
-        if (!updateLedSettings) { return; }
+    bool updateLedSettings = initColorCycle || (newColorCycle != ledStripSettings.ledEffect) || (newColorTiming != ledStripSettings.ledCycleSpeed);
+    if (!updateLedSettings) { return; }
 
+    LedStripCtrl lsCtrl;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        lsCtrl = ledStripCtrl;
+    }
+
+    lsCtrl.LStransitionStops = (newColorCycle <= cWhiteBlue) ? 2L : 6L;                       // no of 'frozen brightness' stops within a brightness cycle: MUST be > 0 => set LSbrightnessFreezeTime = 0 if no transition stops desired
+    int8_t cycleType = (newColorCycle <= cWhiteBlue) ? 0 : 1;
+    lsCtrl.LSbrightnessTransitionTime = ledstripTimings[cycleType][newColorTiming];                        // total brightness transition time (in a complete color cycle), in milliseconds - excludes 'frozen brightness' times                                           
+    lsCtrl.LSlongTimeUnit = lsCtrl.LSbrightnessTransitionTime >= 3600 * 1000L;                                    // prevent overflow LSscaledDelay variable for long cycle times: time unit is now 128 milliseconds instead of 1 ms
+    if (lsCtrl.LSlongTimeUnit) { lsCtrl.LSbrightnessTransitionTime >>= 7; }                                       // will introduce small cumulative timing error if led strip cycle time not a multiple of 128 ms
+
+    lsCtrl.LSbrightnessFreezeTime = ((newColorCycle <= cWhiteBlue) ? 0L : 0L) * 1000L;        // total 'frozen brightness' time (summed up constant brightness time between all transitions), in milliseconds (minimum = 0)
+    lsCtrl.LSbrightnessCycleTime = lsCtrl.LSbrightnessFreezeTime + lsCtrl.LSbrightnessTransitionTime;                    // COMPLETE color cycle in milliseconds
+
+    lsCtrl.LSminBrightnessTime = (newColorCycle <= cWhiteBlue) ? 0 : lsCtrl.LSbrightnessTransitionTime / 3;        // if 3 colors: 1/3 of cycle time (only two primary colors at the same time - no white)
+    lsCtrl.LSmaxBrightnessTime = 0.6 * lsCtrl.LSbrightnessTransitionTime / ((newColorCycle <= cWhiteBlue) ? 2 : 3);// min 0: primary stronger than CMY), max 1/(no of colors) of cycle time (CMY stronger than primary) 
+    lsCtrl.LSbrightnessDelay = lsCtrl.LSbrightnessTransitionTime / ((newColorCycle <= cWhiteBlue) ? 2 : 3);        // delay between brightness cycles (here: between to or three brightness values)
+
+    // number of brightness steps, including steps of min / max brightness (but excluding 'frozen brightness' time)
+    long LSbrightnessUpDownSteps = (LSmaxBrightnessLevel - LSminBrightnessLevel) * 2;
+    lsCtrl.LSbrightnessMinLvlSteps = (LSbrightnessUpDownSteps * lsCtrl.LSminBrightnessTime) / (lsCtrl.LSbrightnessTransitionTime - lsCtrl.LSminBrightnessTime - lsCtrl.LSmaxBrightnessTime);
+    lsCtrl.LSbrightnessMaxLvlSteps = (LSbrightnessUpDownSteps * lsCtrl.LSmaxBrightnessTime) / (lsCtrl.LSbrightnessTransitionTime - lsCtrl.LSminBrightnessTime - lsCtrl.LSmaxBrightnessTime);
+    lsCtrl.LSbrightnessTransitionSteps = (LSbrightnessUpDownSteps + lsCtrl.LSbrightnessMinLvlSteps + lsCtrl.LSbrightnessMaxLvlSteps);
+
+    long LSscaledDelay = lsCtrl.LSbrightnessDelay * lsCtrl.LSbrightnessTransitionSteps;                                // delay between brightness cycles, scaled by total no of brightness steps
+
+    lsCtrl.LSbrightnessFreezeTimer = -lsCtrl.LSbrightnessCycleTime - 0 * lsCtrl.LSbrightnessTransitionTime;              // optional: skip first 'frozen brightness' step if a brightness is still missing (if starting from 'all brightness values OFF')
+
+    for (uint8_t i = 0; i < LSbrightnessItemCount; i++) {
+        lsCtrl.LScolor[i] = ((i == 0) && (newColorCycle > cLedstripOff)) ? LSmaxBrightnessLevel : LSminBrightnessLevel;    // initial brightness levels (not yet assigned to specific colors or leds)
+        lsCtrl.LSminBrightnessStepNo[i] = 0;
+        lsCtrl.LSmaxBrightnessStepNo[i] = (i == 0) ? lsCtrl.LSbrightnessMaxLvlSteps >> 1 : 0;
+        // initial values per brightness step timer: step size and delay between brightness cycle, scaled by total no of brightness steps (step size x no of brightness steps = total transition time)
+        lsCtrl.LSbrightnessStepTimer[i] = -lsCtrl.LSbrightnessTransitionTime - ((i == 2) ? LSscaledDelay : 0);
+    }
+
+    lsCtrl.LSup = B111;                                         // flags for each color (RGB): color brightness up/down, update color now, min & max color reached flags         
+    lsCtrl.LSupdate = B111;
+    lsCtrl.LSminReached = B000;
+    lsCtrl.LSmaxReached = B000;
+
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                                                                 
         ledStripSettings.ledEffect = newColorCycle;                                                     // color cycle
         ledStripSettings.ledCycleSpeed = newColorTiming;                                                // color cycle timing
-        LStransitionStops = (ledStripSettings.ledEffect <= cWhiteBlue) ? 2L : 6L;                       // no of 'frozen brightness' stops within a brightness cycle: MUST be > 0 => set LSbrightnessFreezeTime = 0 if no transition stops desired
-        int8_t cycleType = (ledStripSettings.ledEffect <= cWhiteBlue) ? 0 : 1;
-        LSbrightnessTransitionTime = ledstripTimings[cycleType][newColorTiming];                        // total brightness transition time (in a complete color cycle), in milliseconds - excludes 'frozen brightness' times                                           
-        LSlongTimeUnit = LSbrightnessTransitionTime >= 3600 * 1000L;                                    // prevent overflow LSscaledDelay variable for long cycle times: time unit is now 128 milliseconds instead of 1 ms
-        if (LSlongTimeUnit) { LSbrightnessTransitionTime >>= 7; }                                       // will introduce small cumulative timing error if led strip cycle time not a multiple of 128 ms
+        ledStripCtrl = lsCtrl;
+ }
 
-        LSbrightnessFreezeTime = ((ledStripSettings.ledEffect <= cWhiteBlue) ? 0L : 0L) * 1000L;        // total 'frozen brightness' time (summed up constant brightness time between all transitions), in milliseconds (minimum = 0)
-        LSbrightnessCycleTime = LSbrightnessFreezeTime + LSbrightnessTransitionTime;                    // COMPLETE color cycle in milliseconds
-
-        LSminBrightnessTime = (ledStripSettings.ledEffect <= cWhiteBlue) ? 0 : LSbrightnessTransitionTime / 3;        // if 3 colors: 1/3 of cycle time (only two primary colors at the same time - no white)
-        LSmaxBrightnessTime = 0.6 * LSbrightnessTransitionTime / ((ledStripSettings.ledEffect <= cWhiteBlue) ? 2 : 3);// min 0: primary stronger than CMY), max 1/(no of colors) of cycle time (CMY stronger than primary) 
-        LSbrightnessDelay = LSbrightnessTransitionTime / ((ledStripSettings.ledEffect <= cWhiteBlue) ? 2 : 3);        // delay between brightness cycles (here: between to or three brightness values)
-
-        // number of brightness steps, including steps of min / max brightness (but excluding 'frozen brightness' time)
-        LSbrightnessUpDownSteps = (LSmaxBrightnessLevel - LSminBrightnessLevel) * 2;
-        LSbrightnessMinLvlSteps = (LSbrightnessUpDownSteps * LSminBrightnessTime) / (LSbrightnessTransitionTime - LSminBrightnessTime - LSmaxBrightnessTime);
-        LSbrightnessMaxLvlSteps = (LSbrightnessUpDownSteps * LSmaxBrightnessTime) / (LSbrightnessTransitionTime - LSminBrightnessTime - LSmaxBrightnessTime);
-        LSbrightnessTransitionSteps = (LSbrightnessUpDownSteps + LSbrightnessMinLvlSteps + LSbrightnessMaxLvlSteps);
-
-        LSscaledDelay = LSbrightnessDelay * LSbrightnessTransitionSteps;                                // delay between brightness cycles, scaled by total no of brightness steps
-
-        LSbrightnessFreezeTimer = -LSbrightnessCycleTime - 0 * LSbrightnessTransitionTime;              // optional: skip first 'frozen brightness' step if a brightness is still missing (if starting from 'all brightness values OFF')
-
-        for (uint8_t i = 0; i < LSbrightnessItemCount; i++) {
-            LScolor[i] = ((i == 0) && (ledStripSettings.ledEffect > cLedstripOff)) ? LSmaxBrightnessLevel : LSminBrightnessLevel;    // initial brightness levels (not yet assigned to specific colors or leds)
-            LSminBrightnessStepNo[i] = 0;
-            LSmaxBrightnessStepNo[i] = (i == 0) ? LSbrightnessMaxLvlSteps >> 1 : 0;
-            // initial values per brightness step timer: step size and delay between brightness cycle, scaled by total no of brightness steps (step size x no of brightness steps = total transition time)
-            LSbrightnessStepTimer[i] = -LSbrightnessTransitionTime - ((i == 2) ? LSscaledDelay : 0);
-        }
-
-        LSupdate = B111;                                                                                // update flags per brightness 
-        LSup = B111;                                                                                    // initial dimming direction up for all brightness items (true if initially counting up OR in a max. brightness period)
-        LSminReached = B000;
-        LSmaxReached = B000;
-
-        // initial color settings are READ from eeprom 
-        eeprom_update_byte((uint8_t*)eepromByteIndex_ledStripSetting, (uint8_t)(ledStripSettings.ledEffect | (ledStripSettings.ledCycleSpeed << 4)));    // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold        
-    }
+    // initial color settings are READ from eeprom 
+    eeprom_update_byte((uint8_t*)eepromByteIndex_ledStripSetting, (uint8_t)(newColorCycle | (newColorTiming << 4)));    // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold        
 }
 
 // =====================================================================================
@@ -2159,9 +2145,11 @@ SIGNAL(TIMER1_OVF_vect) {
     static uint32_t wireCommStartTime{};
     uint32_t now = millis();
     if (triggerWireCommLed) { wireCommStartTime = now; triggerWireCommLed = false; }
-    // led ON (1/16 brightness) for a full second each time a trigger occurs (prevents blinking)
-    if ((now - wireCommStartTime < 150) && !(millis16bits & 0xf)) { PORTB |= portB_D13ledSelect; }
-    else { PORTB &= ~portB_D13ledSelect; }
+    if (!ledstripBusy) {
+        // led ON (0xf: 1/16 brightness) for a fixed time each time a trigger occurs
+        if ((now - wireCommStartTime < 20) && !(millis16bits & 0xf)) { PORTB |= portB_D13ledSelect; }
+        else { PORTB &= ~portB_D13ledSelect; }
+    }
 
     // debounce switches / keys and produce (1) switch states and (2) key codes for pressed / released keys
     if ((millis16bits & B1111) == 0) {                                                      // 16 mS debounce time
@@ -2489,7 +2477,7 @@ SIGNAL(ADC_vect) {
                     const long constantTerm = globeRotationLag_1s[index];      // offset    
 
                     // phaseAdjustSteps: 0 to 179: angle in 2-degree units (1: 2 degrees, ... 179: 358 degrees = -2 degrees)
-                    long phaseToSet = (firstDegreeTerm * 1000) / globeRotationTime + constantTerm + (((phaseAdjustSteps << 1)) % 360);      // degrees 
+                    long phaseToSet = (firstDegreeTerm * 1000L) / globeRotationTime + constantTerm + ((((long)phaseAdjustSteps) << 1) % 360);      // degrees 
                     stepNo = phaseToSet * stepCount / 360;                                                                                  // integer division: 0 to step count - 1
                     rotationTimerSamplePeriod = (phaseToSet * stepTimeNewRotation * stepCount) / 360 - stepNo * stepTimeNewRotation;        // integer division: accuracy !
                 }
@@ -2687,12 +2675,12 @@ SIGNAL(ADC_vect) {
     // brightness values are assigned to leds / colors in main loop, and led strip is written to in main loop as well (because time consuming)
 
     if ((LSminBrightnessLevel < LSmaxBrightnessLevel) && (ledStripSettings.ledEffect >= cWhiteBlue)) {  // brightness changing over time ?
-        if ((!LSlongTimeUnit) || ((millis16bits & 0b1111111) == 0)) {
+        if ((!ledStripCtrl.LSlongTimeUnit) || ((millis16bits & 0b1111111) == 0)) {
             // handle 'brightness freeze' time
 
-            LSbrightnessFreezeTimer += LStransitionStops;                                               // count brightness freeze time, scaled by no of freeze intervals in a cycle 
-            if (LSbrightnessFreezeTimer >= 0) { LSbrightnessFreezeTimer -= LSbrightnessCycleTime; }     // reset timer (LSbrightnessCycleTime = dim/freeze cycle time scaled by no of freeze intervals in a cycle) 
-            bool LSdimStopped = (LSbrightnessFreezeTimer >= -LSbrightnessFreezeTime);                   // dimming currently stopped ? (brightness freeze)
+            ledStripCtrl.LSbrightnessFreezeTimer += ledStripCtrl.LStransitionStops;                                               // count brightness freeze time, scaled by no of freeze intervals in a cycle 
+            if (ledStripCtrl.LSbrightnessFreezeTimer >= 0) { ledStripCtrl.LSbrightnessFreezeTimer -= ledStripCtrl.LSbrightnessCycleTime; }     // reset timer (LSbrightnessCycleTime = dim/freeze cycle time scaled by no of freeze intervals in a cycle) 
+            bool LSdimStopped = (ledStripCtrl.LSbrightnessFreezeTimer >= -ledStripCtrl.LSbrightnessFreezeTime);                   // dimming currently stopped ? (brightness freeze)
             if (!LSdimStopped) {
 
                 // brightness step timer triggers move to a next brightness step
@@ -2712,28 +2700,28 @@ SIGNAL(ADC_vect) {
                 for (uint8_t i = 0; i < LSbrightnessItemCount; i++) {
                     if ((ledStripSettings.ledEffect == cWhiteBlue) && (i > 0)) { continue; }            // brightness values either fixed or adapted outside this loop ? skip 
 
-                    LSbrightnessStepTimer[i] += LSbrightnessTransitionSteps;                            // count step time, scaled by no of brightness steps 
-                    if (LSbrightnessStepTimer[i] > 0) {                                                 // time to start next brightness step ?
-                        LSbrightnessStepTimer[i] -= LSbrightnessTransitionTime;                         // reset step timer (transition time = brightness step time scaled by total no of brightness steps)
+                    ledStripCtrl.LSbrightnessStepTimer[i] += ledStripCtrl.LSbrightnessTransitionSteps;                            // count step time, scaled by no of brightness steps 
+                    if (ledStripCtrl.LSbrightnessStepTimer[i] > 0) {                                                 // time to start next brightness step ?
+                        ledStripCtrl.LSbrightnessStepTimer[i] -= ledStripCtrl.LSbrightnessTransitionTime;                         // reset step timer (transition time = brightness step time scaled by total no of brightness steps)
 
-                        if ((LScolor[i] == LSminBrightnessLevel) && !(LSup & (1 << i))) {               // min. brightness and counting down ?
-                            if (LSminBrightnessStepNo[i]++ == LSbrightnessMinLvlSteps) {                // if specified, keep this brightness cst for a number of brightness steps
-                                LSminBrightnessStepNo[i] = 0;                                           // min. brightness period reached: reset constant brightness step counter
-                                LSup = LSup | (1 << i);                                                 // now counting up again
-                                LSminReached = LSminReached | (1 >> i);
+                        if ((ledStripCtrl.LScolor[i] == LSminBrightnessLevel) && !(ledStripCtrl.LSup & (1 << i))) {               // min. brightness and counting down ?
+                            if (ledStripCtrl.LSminBrightnessStepNo[i]++ == ledStripCtrl.LSbrightnessMinLvlSteps) {                // if specified, keep this brightness cst for a number of brightness steps
+                                ledStripCtrl.LSminBrightnessStepNo[i] = 0;                                           // min. brightness period reached: reset constant brightness step counter
+                                ledStripCtrl.LSup = ledStripCtrl.LSup | (1 << i);                                                 // now counting up again
+                                ledStripCtrl.LSminReached = ledStripCtrl.LSminReached | (1 << i);                                 // adjust flag for this color
                             }
                         }
-                        else if ((LScolor[i] == LSmaxBrightnessLevel) && (LSup & (1 << i))) {           // max. brightness and counting up ?
-                            if (LSmaxBrightnessStepNo[i]++ == LSbrightnessMaxLvlSteps) {                // if specified, keep this brightness cst for a number of brightness steps
-                                LSmaxBrightnessStepNo[i] = 0;                                           // max. brightness period reached: reset constant brightness step counter
-                                LSup = LSup & ~(1 << i);                                                // now counting down again
-                                LSmaxReached = LSmaxReached | (1 >> i);
+                        else if ((ledStripCtrl.LScolor[i] == LSmaxBrightnessLevel) && (ledStripCtrl.LSup & (1 << i))) {           // max. brightness and counting up ?
+                            if (ledStripCtrl.LSmaxBrightnessStepNo[i]++ == ledStripCtrl.LSbrightnessMaxLvlSteps) {                // if specified, keep this brightness cst for a number of brightness steps
+                                ledStripCtrl.LSmaxBrightnessStepNo[i] = 0;                                           // max. brightness period reached: reset constant brightness step counter
+                                ledStripCtrl.LSup = ledStripCtrl.LSup & ~(1 << i);                                                // now counting down again
+                                ledStripCtrl.LSmaxReached = ledStripCtrl.LSmaxReached | (1 << i);                                 // adjust flag for this color
                             }
                         }
 
-                        if ((LSminBrightnessStepNo[i] == 0) && (LSmaxBrightnessStepNo[i] == 0)) {       // not in a period of constant (min or max) brightness
-                            (LSup & (1 << i)) ? LScolor[i]++ : LScolor[i]--;                            // increase or decrease brightness ?
-                            LSupdate = LSupdate | (1 << i);                                             // flag that a brightness is changed: leds need to be re-written
+                        if ((ledStripCtrl.LSminBrightnessStepNo[i] == 0) && (ledStripCtrl.LSmaxBrightnessStepNo[i] == 0)) {       // not in a period of constant (min or max) brightness
+                            (ledStripCtrl.LSup & (1 << i)) ? ledStripCtrl.LScolor[i]++ : ledStripCtrl.LScolor[i]--;                            // increase or decrease brightness ?
+                            ledStripCtrl.LSupdate = ledStripCtrl.LSupdate | (1 << i);                                             // flag that a brightness is changed: leds need to be re-written
                         }
                     }
                 }
@@ -2909,16 +2897,16 @@ SIGNAL(ADC_vect) {
     }
 
     // led strip brightness change events
-    if (LSupdate) {
+    if (ledStripCtrl.LSupdate) {
         if (globeEvents.addChunk(eLedstripData, sizeof(LedstripData), &messagePtr)) {
-            ((LedstripData*)messagePtr)->LSupdate = LSupdate;
-            ((LedstripData*)messagePtr)->LSminReached = LSminReached;
-            ((LedstripData*)messagePtr)->LSmaxReached = LSmaxReached;
-            for (uint8_t i = 0; i <= 2; i++) { ((LedstripData*)messagePtr)->LScolor[i] = LScolor[i]; }
+            ((LedstripData*)messagePtr)->LSupdate = ledStripCtrl.LSupdate;
+            ((LedstripData*)messagePtr)->LSminReached = ledStripCtrl.LSminReached;
+            ((LedstripData*)messagePtr)->LSmaxReached = ledStripCtrl.LSmaxReached;
+            for (uint8_t i = 0; i <= 2; i++) { ((LedstripData*)messagePtr)->LScolor[i] = ledStripCtrl.LScolor[i]; }
 
-            LSupdate = B000;                            // reset
-            LSminReached = B000;
-            LSmaxReached = B000;
+            ledStripCtrl.LSupdate = B000;                            // reset flags for each color (RGB): update color now, min & max color reached flags  
+            ledStripCtrl.LSminReached = B000;
+            ledStripCtrl.LSmaxReached = B000;
         }
     }
 

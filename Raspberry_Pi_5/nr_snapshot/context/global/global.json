@@ -3,5 +3,8 @@
     "ringActive": false,
     "alarmActive": false,
     "localNetwork": true,
-    "failCount": 0
+    "failCount": 0,
+    "espIP": "192.168.0.133",
+    "lastBoot": 398,
+    "connectedSince": null
 }

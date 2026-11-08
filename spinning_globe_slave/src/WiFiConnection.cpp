@@ -168,8 +168,11 @@ void WiFiConnection::onWiFiConnected(unsigned long now) {
     // last Sunday of March, at 2:00 AM clocks go forward to 3:00 AM; last Sunday of October, at 3:00 AM clocks go back to 2:00 AM
     configTzTime(timeHelpers::TZ_BELGIUM, "pool.ntp.org");
 
-    // The 'ping esp32' exec node in node-red uses the 'ping -n 1 -w 1000 spinning-globe-mqtt-bridge.local' value + .local to ping the nano esp32 (mDNS),
-    // allowing the nano esp32 not to have a fixed IP¨address (static IP or static DHCP lease not mandatory).
+    // mDNS: (re)start responder and querier on every WiFi connect.
+    //  - responder: makes the ESP32 reachable as NANO_ESP32_MQTT_BRIDGE + ".local" (manual access)
+    //  - querier:   used by resolveBroker() to find the MQTT broker by name (test build: laptop)
+    // Note: Node-RED does not use mDNS to find the ESP32. It pings the IP from retained globe/ipAddress,
+    //       which it needs at least to determine whether it sits on the same LAN as the ESP32.
     MDNS.end();
     bool mDNSsuccess = MDNS.begin(NANO_ESP32_MQTT_BRIDGE);
 

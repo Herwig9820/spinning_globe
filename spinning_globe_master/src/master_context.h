@@ -56,7 +56,7 @@ Spinning globe declarations shared with messageHandling library
 
 // use for debugging
 #define PRINT_STATUS_IN_WIRE_COMM_MODE 0                    // report status to Serial once per second in wire comm mode
-#define PRINT_UNTOUCHED_RAM 1                               // report untouched RAM since power on to Serial
+#define PRINT_UNTOUCHED_RAM 0                               // report untouched RAM since power on to Serial
 
 constexpr uint8_t globeMetricsCount PROGMEM{ 20 };          // count of globe metrics
 
@@ -93,10 +93,10 @@ extern const uint16_t hallMilliVolts[5] PROGMEM;
 extern const uint8_t globeMetrics_listLengths[globeMetricsCount] PROGMEM;
 
 
-// globe selectedAttribute: pointers to value lists for individual attributes
+// globe selGlobeAttribute: pointers to value lists for individual attributes
 const uint16_t* const globeMetrics_valueListsPointers[] = { rotationTimes, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-    hallMilliVolts, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };  // nullptr if no value list for globe selectedAttribute
-static_assert(sizeof(globeMetricsCount) <= sizeof(globeMetrics_valueListsPointers) / sizeof(globeMetrics_valueListsPointers[0]), "review globe metrics count");
+    hallMilliVolts, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };  // nullptr if no value list for globe selGlobeAttribute
+static_assert(globeMetricsCount == sizeof(globeMetrics_valueListsPointers) / sizeof(globeMetrics_valueListsPointers[0]), "review globe metrics count");
 
 
 // ========== communication between (1) ISR and main, and (2) between main and message handling ==========
@@ -132,8 +132,8 @@ struct FastRateData {
 };
 
 struct LedstripData {
-    uint8_t LSupdate, LSmaxReached, LSminReached;                                   // operational data
-    uint8_t LScolor[LSbrightnessItemCount];
+    uint8_t LSupdate, LSmaxReached, LSminReached;                                   // flags for each color (RGB): update color now, min & max color reached
+    uint8_t LScolor[LSbrightnessItemCount];                                         // counting towards next color change
 };
 
 struct EventData {
@@ -171,10 +171,41 @@ struct PIDsettings {
     long maxTTTallTerms = 0;
 };
 
+struct LedStripCtrl {
+    // interface between ISR and main
+    bool LSlongTimeUnit{ false };                                              // 128 ms instead of 1 ms
+    uint8_t LScolor[LSbrightnessItemCount];                                    // brightness levels (not yet assigned to specific colors or leds)
+
+    uint8_t LStransitionStops;                                                 // MUST be > 0 => set LSbrightnessFreezeTime = 0 if no transition stops desired
+    long LSbrightnessTransitionTime;                                           // total brightness transition time (in a complete color cycle), in milliseconds - excludes 'frozen brightness' times                                           
+    long LSbrightnessFreezeTime;                                               // total 'frozen brightness' time (summed up constant brightness time between all transitions), in milliseconds (minimum = 0)
+    long LSbrightnessCycleTime;                                                // COMPLETE color cycle in milliseconds
+
+    long LSminBrightnessTime;                                                  // if 3 colors: 1/3 of cycle time (only two primary colors at the same time - no white)
+    long LSmaxBrightnessTime;                                                  // min 0: primary stronger than CMY), max 1/(no of colors) of cycle time (CMY stronger than primary) 
+    long LSbrightnessDelay;                                                    // delay between brightness cycles (here: between to or three brightness values)
+
+    // number of brightness steps, including steps of min / max brightness (but excluding 'frozen brightness' time)
+    long LSbrightnessMinLvlSteps;
+    long LSbrightnessMaxLvlSteps;
+    long LSbrightnessTransitionSteps;
+    
+    long LSbrightnessFreezeTimer;                                              // optional: skip first 'frozen brightness' step because a brightness is still missing (is starting from 'all brightness values OFF')
+
+    // flags for each color (RGB): color brightness up/down, update color now, min & max color reached flags
+    uint8_t LSup;
+    uint8_t LSupdate;
+    uint8_t LSminReached, LSmaxReached;
+
+    // initial values per brightness change counter: step size and delay between brightness cycle, scaled by total no of brightness steps (step size x no of brightness steps = total transition time)
+    long LSbrightnessStepTimer[LSbrightnessItemCount];
+    long LSminBrightnessStepNo[LSbrightnessItemCount], LSmaxBrightnessStepNo[LSbrightnessItemCount];   // for counting min / max level steps
+};
+
 struct GlobeAttribute {
     bool attributeChangeMode{ false };
-    long attributeIndex{ 0 };                                   // index of a particular selectedAttribute
-    int attributeValue{ 0 };                                    // value of that same selectedAttribute
+    long attributeIndex{ 0 };                                   // index of a particular selGlobeAttribute
+    int attributeValue{ 0 };                                    // value of that same selGlobeAttribute
 };
 
 struct SmoothedMeasurements {
@@ -282,24 +313,30 @@ public:
     uint32_t inline getMicros(uint32_t* secondsPtr);
 
     uint32_t inline incrementMillis999() {
+        uint32_t ms;
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             milliSecond++;            // total
             if (milliSecond == oneSecondCount) { milliSecond = 0; second++; }
+            ms = milliSecond;
         }
-        return milliSecond;
+        return ms;
     }
 
     uint32_t inline getSecond() {
+        uint32_t sec;
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+            sec = second;
         }
-        return second;
+        return sec;
     }
 
     uint32_t inline getMillis(uint32_t* secondsPtr = nullptr) {             // return millis in current second & seconds as well (run time in micros = seconds * 1E6 + micros)
+        uint32_t ms;
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             if (secondsPtr != nullptr) { *secondsPtr = second; }            // total
+            ms= milliSecond;
         }
-        return milliSecond;
+        return ms;
     }
 };
 
