@@ -134,7 +134,7 @@ incoming wire data in method 'i2cReadMessage()'.
 
 #define WIRE_MASTER_VERSION 1
 
-class  WireMaster {
+class  TransportMaster {
 
     /* ================= CONSTANTS, STRUCTURES ================= */
 
@@ -159,13 +159,18 @@ private:
     static constexpr uint8_t MAX_TRIES_PER_PACKET = 3;              // max. retries allowed per message (send)
 
     struct ReSyncFlags {
+        // The master starts a handshake on any of :
+        // (1) its own reset                                        (here)
+        // (3) no sign of life from the slave within the timeout    (TransportMaster::sendAndReceiveMessage()): beginning)
+        // (2) a sequence number mismatch                           (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_RECEIVE)
+        // (4) S_MSG_HELLO receipt with wrong version               (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_RECEIVE)
+        // (5) S_WAIT_HELLO received in answer to a poll            (TransportMaster::sendAndReceiveMessage(): tate == MasterState::MS_POLL_UNTIL_SLAVE_READY)
+
         unsigned int requestResync:1;
-        unsigned int resyncInProgress : 1;
-        unsigned int wireCommEnabled : 1;
+        unsigned int synced_wireCommEnabled : 1;
 
         // default constructor (requestResync will request resync after a reset)
-        ////ReSyncFlags() : requestResync(1), resyncInProgress(0), wireCommEnabled{ 0 } {};  << KEEP
-        ReSyncFlags() : requestResync(0), resyncInProgress(0), wireCommEnabled{ 1 } {};//// weg
+        ReSyncFlags() : requestResync(1), synced_wireCommEnabled{ 0 } {};  
     };
 
     uint8_t msgSeqNum{ 0 };                                         // 7-bit sequence number
@@ -203,6 +208,7 @@ public:
         I_waitForCue,                                               // counting time until next cue
         I_xmitOK,                                                   // sent/receive went OK
         I_rx_backPressure,                                          // wait with pushing a new msg in *tx* buffer until *rx* buffer isn't full any more
+        I_slaverequestsVersion,
         E_tx_wireXmitError,
         E_rx_checksum,
         E_rx_typeMismatch,
@@ -213,7 +219,7 @@ public:
     };
 
 private:
-    volatile bool& _triggerWireCommLed;
+    bool& _triggerWireCommLed;
 
     uint32_t lastSignOfLife{};             // last time slave sent a message without errors. Auto reloaded when it times out
 
@@ -227,8 +233,8 @@ public:
 
     /* ========== METHODS ========== */
 
-    WireMaster(volatile bool& triggerWireCommLed);
-    ~WireMaster();
+    TransportMaster(bool& triggerWireCommLed);
+    ~TransportMaster();
 
     // safe to call from ISR
     // enqueue with expReplyPayloadSize = 0xff: no return message requested, = 0x00: requested, without payload
@@ -238,8 +244,7 @@ public:
     // should be called frequently from application main loop
     returnCode sendAndReceiveMessage();
 
-    void requestResync();
-    bool isWireCommEnabled();
+    bool applCommEnabled();
 
     void getAndClearSendStats(I2C_m_masterSendStats& sendStatSnapshot);
     void getAndClearReceiveStats(I2C_m_masterReceiveStats& receiveStatSnapshot);
@@ -249,7 +254,7 @@ public:
     void copyResyncMsgToOut(uint8_t* const out, uint8_t& expReplyMsgType, uint8_t& expReplyMsgSize, uint8_t& expReplySeqNum);
     bool i2cWriteMessage(const uint8_t* p);
     bool i2cReadMessage(uint8_t* p, uint8_t expReplyMsgSize);
-    WireMaster::returnCode copyInToRXqueueHead(uint8_t* const in, uint8_t expReplyMsgType, uint8_t expReplyMsgSize, uint8_t expReplySeqNumber);
+    TransportMaster::returnCode copyInToRXqueueHead(uint8_t* const in, uint8_t expReplyMsgType, uint8_t expReplyMsgSize, uint8_t expReplySeqNumber);
 };
 
 #endif

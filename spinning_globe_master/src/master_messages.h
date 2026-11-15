@@ -63,7 +63,7 @@ class MessageHandling {
     VisualRing& _visualRing;
 
 
-    WireMaster _wireMaster;
+    TransportMaster _transportMaster;
 
 
     /* ========== METHODS ========== */
@@ -71,11 +71,12 @@ class MessageHandling {
 public:
     MessageHandling(GreenwichData& greenwichData, StatusData& statusData, SecondData& secondData,
         SmoothedMeasurements& smoothedMeasurements, PIDsettings& pidSettings, int* globeMetrics,
-        LedStripSettings& ledStripSettings, EventData& globeEventSnapshot, VisualRing& visualRing, volatile bool& triggerWireCommLed);
+        LedStripSettings& ledStripSettings, EventData& globeEventSnapshot, VisualRing& visualRing, 
+        bool& triggerWireCommLed);
 
     ~MessageHandling();
 
-    void requestResync();
+    bool commEnabled();
     uint8_t sendAndReceiveMessage();
     void enqueueI2CmessageToSlave(MsgType& msgTypeOut);
     bool dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action& nextAction, uint32_t& dashboardIsAliveAt);

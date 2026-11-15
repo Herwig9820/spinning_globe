@@ -77,8 +77,8 @@ All protocol messages (except control messages) have a 4-byte message header:
             b7: master->slave: zero
             b7: slave->master: slave requests a message resync after reset
     [3]     reserved
-    
-The message header is followed by 
+
+The message header is followed by
     [...]   N payload bytes (N >=0; N is fixed by message type):
     [4+N]   Checksum (XOR over all previous bytes)
 
@@ -145,7 +145,7 @@ The slave MUST NOT:
 Buffers and Concurrency
 -----------------------
 • Wire slave: effective queue depth is THREE (4-slot SPSC buffers).
-• No simultaneous read/write occurs on the same buffer. 
+• No simultaneous read/write occurs on the same buffer.
 • This design remains SPSC by construction.
 • Memory barriers are used only at publish/consume boundaries.
 
@@ -177,14 +177,14 @@ No spontaneous slave transmission is permitted.
 Message resynchronization
 -------------------------
 
-Message transmission over the wire is strictly lockstep. 
+Message transmission over the wire is strictly lockstep.
 The wire protocol contains a message resynchronization mechanism to correct a message desync situation: if for whatever reason
 a reply message is not received in time by the master, the master will time out. If the delayed reply is received after the master
 sent out its next message, this will trigger a message resync cycle.
 
-A message resync cycle is always initiated by the master.  
- 
-To detect wire message desync, the master will include an incremental sequence number as part of every message header. 
+A message resync cycle is always initiated by the master.
+
+To detect wire message desync, the master will include an incremental sequence number as part of every message header.
 The slave will then copy that sequence number in the message header of its reply.
 Desync is then detected by comparing the sent and received sequence number.
 
@@ -222,7 +222,7 @@ Strict lockstep on the wire
 One request -> at most one reply
 - The slave produces at most one reply per valid master request.
 - Replies are never unsolicited.
-- Message resync logic will correct message desync  
+- Message resync logic will correct message desync
 
 Slave speaks only when asked
 - The slave transmits data only during a master-initiated read (onRequest()).
@@ -247,8 +247,8 @@ Declarations common to the wire master (classic nano) and wire slave (nano ESP32
 
 // Packet (message) sizing 
 static constexpr uint8_t HEADER_SIZE = 4;               // message type, message size, message sequence number, spare
-static constexpr uint8_t SLAVE_PAYLOAD_MAX = 4;         // max. slave payload sizes in bytes 
 static constexpr uint8_t MASTER_PAYLOAD_MAX = 24;       // max. master payload size
+static constexpr uint8_t SLAVE_PAYLOAD_MAX = 4;         // max. slave payload sizes in bytes 
 
 static_assert(HEADER_SIZE + MASTER_PAYLOAD_MAX + 1 <= 32, "frame exceeds Wire BUFFER_LENGTH");
 static_assert(HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1 <= 32, "frame exceeds Wire BUFFER_LENGTH");
@@ -258,24 +258,29 @@ static_assert(HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1 <= 32, "frame exceeds Wire BUF
 namespace WireFrame {
     constexpr uint8_t OFFSET_MSG_TYPE = 0;
     constexpr uint8_t OFFSET_PAYLOAD_SIZE = 1;
-    constexpr uint8_t OFFSET_SEQ_NUM = 2;   //// doc. b7: request resync
+    constexpr uint8_t OFFSET_SEQ_NUM = 2;
     constexpr uint8_t OFFSET_RESERVED = 3;
     // Checksum = XOR of bytes [0 .. HEADER_SIZE + payloadSize - 1], stored at index: HEADER_SIZE + payloadSize}
 }
 
 constexpr uint8_t RESERVED_DEFAULT = 0x00;
-constexpr uint8_t SEQ_NUM_MASK = 0x7f;
 
-// !!!!!!!!!! 0x00 - 0x1f RESERVED for CONTROL SIGNALS between master and slave libraries !!!!!!!!!!
+// 0x00 - 0x1f RESERVED for CONTROL SIGNALS between master and slave libraries
+// control signals are 1-BYTE MESSAGES
 enum class WireTransport :uint8_t {
     NONE = 0x00,
-    M_CTRL_POLL = 0x01,                 // one-byte master message; slave reply msg type: S_CTRL_BUSY or S_CTRL_READY
-    S_CTRL_BUSY,                        // one-byte reply: ONLY allowed in response to M_MSG_POLL_SLAVE
-    S_CTRL_READY,                       // idem
+    M_CTRL_POLL = 0x01,                 // one-byte master message: "is a slave reply ready to be sent" ?
 
-    // resync mechanism
-    M_CTRL_RESYNC_START,                // master sends a 'resync cycle start' message               
-    S_CTRL_RESYNC_DONE                  // slave answers it performed its resync actions
+    // slave reply: one-byte message; ONLY allowed in response to the master polling the slave
+
+    // WAIT_HELLO is sent ONLY if the slave encounters a slave mismatch OR the slave was not yet able to check the master wire version
+    // (1) slave resets: master wire version is unknown
+    // (2) slave received a M_MSG_HELLO message and detects a version mismatch
+    // BUT between every reception of a M_MSG_HELLO message and subsequent transmission of an S_MSG_HELLO message, 
+    // slave sends S_CTRL_BUSY in answer to M_CTRL_POLL messages
+    S_CTRL_WAIT_HELLO,                  // slave informs master it is waiting for an M_MSG_HELLO message
+    S_CTRL_BUSY,                        // slave reply is not yet ready
+    S_CTRL_READY                        // slave reply is ready
 };
 
 
@@ -287,7 +292,7 @@ enum MsgType : uint8_t {
     // ========== 0x20–0x3F: master → slave (bit b2 clear) ==========
 
     M_MSG_NONE = 0x20,
-    M_MSG_HELLO = 0x21,                 // message sent after reset or lockstep sync error  ; no payload
+    M_MSG_HELLO = 0x21,                 // message sent after reset or lockstep sync error, carries master wire version; no payload
     M_MSG_PING = 0x22,                  // no payload, but expects ack msg back
 
     // message types to send globe status data to slave. Slave reply: ACK message type
@@ -318,7 +323,7 @@ enum MsgType : uint8_t {
     // ========== 0x60–0x7F: slave → master  (bit b2 set) ==========
 
     S_MSG_NONE = 0x60,
-    S_MSG_HELLO_ACK = 0x61,             // reply to master hello message (reserved, currently not implemented)
+    S_MSG_HELLO = 0x61,                 // reply to master hello message 
 
     // most messages types sent by the master simply require a reply msg type acknowledging that the message was received.
     S_MSG_ACK = 0x62,

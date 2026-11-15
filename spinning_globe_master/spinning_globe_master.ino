@@ -90,10 +90,11 @@ constexpr  uint8_t B2_LCDenablePin{ 10 };                       // port B bit 2 
 
 constexpr uint8_t portB_IOchannelSelectBitMask{ B00110001 };    // port B bits 540: I/O channel select (74HCT138 decoder)
 
-constexpr uint8_t portB_coilFlipFlopSelect{ B00000000 };        // decoder select lines: bits --54---0 = 000, 001, 010, 011              
-constexpr uint8_t portB_auxFlipFlopSelect{ B00000001 };
-constexpr uint8_t portB_switchesBufferSelect{ B00010000 };
-constexpr uint8_t portB_ledstripSelect{ B00010001 };
+// 74LS138 decoder select lines: bits --54---0 = 000, 001, 010, 011 (    
+constexpr uint8_t portB_coilFlipFlopSelect{ B00000000 };        // 74LS138 binary select inputs: 000: selects (pulls low) output O0 (coils)
+constexpr uint8_t portB_auxFlipFlopSelect{ B00000001 };         // 74LS138 binary select inputs: 001: selects (pulls low) output O1 (aux)
+constexpr uint8_t portB_switchesBufferSelect{ B00010000 };      // 74LS138 binary select inputs: 010: selects (pulls low) output O2 (switch)
+constexpr uint8_t portB_ledstripSelect{ B00010001 };            // 74LS138 binary select inputs: 011: selects (pulls low) output O3 (ledstrip)
 #endif                                                          
 
 constexpr uint8_t portB_D13ledSelect{ B00100000 };              // port B bit 5 (nano pin D13): onboard led
@@ -376,8 +377,9 @@ volatile long autoLock_maxGlobeRotationTime{};                                  
 volatile long stepTimeNewRotation{ targetStepTime };
 
 
-// ========== wire interface: trigger wire communication LED ==========
-volatile bool triggerWireCommLed{ false };
+// ========== wire interface  ==========
+bool commEnabled{ false };
+bool triggerWireCommLed{ false };
 
 // ========== for testing purposes ==========
 constexpr bool enableSafety{ true };                                                // enable safety checks lifting magnet ? (Note: temperature check lifting magnet is always ON)
@@ -631,7 +633,6 @@ void setup()
 
 #if WITH_WIRE_COMM
     Serial.println(F("Control over I2C enabled. Hardware buttons, USB input and LCD disabled.\r\nUse on-board switches to change settings locally.\r\n"));
-    messageHandling.requestResync();            // after reset//// waarom niet als deel van de 'master init' messages ? 
 
 #else
     Serial.println(F("Local mode. Control over I2C disabled."));
@@ -685,16 +686,23 @@ void loop()
 
     Action slaveRequestNextAction{ Action::M_ACTION_NONE };
 
-    // priority 1: answer slave request (requested in last (slave reply) MSG_ACK message) by sending a message
-    if (slaveRequestNextMsgTypeOut != M_MSG_NONE) { nextMsgTypeOut = slaveRequestNextMsgTypeOut; }
-
-    // priority 2: messages after startup
-    else if (initialMsgIndex < sizeof(initialMessages)) { nextMsgTypeOut = initialMessages[initialMsgIndex++]; }
-
-    // priority 3: messages in response to an ISR event (or user command, but none are available in 'wire comm' mode)
-    else {
+    if (!messageHandling.commEnabled()) {
+        initialMsgIndex = 0; slaveRequestNextMsgTypeOut = M_MSG_NONE;   // keep initialised (once wire comm. is enabled, restart with initial messages) 
         getEventOrUserCommand();                                        // get ONE event or (local mode only) assembled user command; exit anyway if none available
-        nextMsgTypeOut = processEvent();                                // process event, if available
+        processEvent();                                                 // process event, if available
+    }
+    else {
+        // priority 1: answer slave request (requested in last (slave reply) MSG_ACK message) by sending a message
+        if (slaveRequestNextMsgTypeOut != M_MSG_NONE) { nextMsgTypeOut = slaveRequestNextMsgTypeOut; }
+
+        // priority 2: messages after startup
+        else if (initialMsgIndex < sizeof(initialMessages)) { nextMsgTypeOut = initialMessages[initialMsgIndex++]; }
+
+        // priority 3: messages in response to an ISR event (or user command, but none are available in 'wire comm' mode)
+        else {
+            getEventOrUserCommand();                                        // get ONE event or (local mode only) assembled user command; exit anyway if none available
+            nextMsgTypeOut = processEvent();                                // process event, if available
+        }
     }
 
     messageHandling.enqueueI2CmessageToSlave(nextMsgTypeOut);           // if outgoing i2c message available, enqueue
@@ -1762,6 +1770,14 @@ void writeLedStrip() {
 // ========== send led strip data to hardware ==========
 
 void LSout(uint8_t * led, uint8_t * ledstripMasks) {                                            // output data to led strip 
+    /*
+        MCU ports used: port B bits --54---0 (74LS138 IO select), port C2 (IO enable), port D bits 76------ (ledstrip data)
+
+        Nano pins D8, D12 and D13 (port PB0, PB4, PB5) drive spinning globe board (v101) 74LS138 (IC10) binary select inputs A,B, C respectively.
+        IC10 active-low output O3 drives the clock line of the ledstrip.
+        Ledstrip data is clocked in by pulsing nano pin A2 (port PC2), connected to IC10 active-low enable input G2A.
+    */
+
     uint8_t startFrame[4]{ 0, 0, 0, 0 }, colorOffAndEndFrame[4]{ 0xFF, 0, 0, 0 };               // brightness, blue, green, red
 
     // NOTE: only Port C 'IO disable' and, if applicable, 'led strip data' bits, should be written to (changed) by led strip routines
@@ -1912,7 +1928,7 @@ void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue)
     {
         long hallmVoltRef = pgm_read_word(globeMetrics_valueListsPointers[attributeIndex] + attributeValue); // globe vertical position ref in mVolt read by Arduino ADC
         long targetHaRe_ADCst = ((float)(ADCsteps * hallmVoltRef)) / ADCvolt;
-        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             targetHallRef_ADCsteps = targetHaRe_ADCst;
             forceStatusEvent = true;                                    // will force rewriting serial and LCD
         }
@@ -1923,7 +1939,7 @@ void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue)
     // coil phase
     case attributeIndex_coilPhaseAdjust:
     {
-        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                             
+        ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             phaseAdjustSteps = attributeValue;
             forceStatusEvent = true;                                    // will force rewriting serial and LCD
         }
@@ -2028,7 +2044,7 @@ void setColorCycle(uint8_t newColorCycle, uint8_t newColorTiming, bool initColor
     bool updateLedSettings = initColorCycle || (newColorCycle != ledStripSettings.ledEffect) || (newColorTiming != ledStripSettings.ledCycleSpeed);
     if (!updateLedSettings) { return; }
 
-    LedStripCtrl lsCtrl;
+    LedStripCtrl lsCtrl{};
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
         lsCtrl = ledStripCtrl;
     }
@@ -2069,11 +2085,11 @@ void setColorCycle(uint8_t newColorCycle, uint8_t newColorTiming, bool initColor
     lsCtrl.LSminReached = B000;
     lsCtrl.LSmaxReached = B000;
 
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {                                                                 
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
         ledStripSettings.ledEffect = newColorCycle;                                                     // color cycle
         ledStripSettings.ledCycleSpeed = newColorTiming;                                                // color cycle timing
         ledStripCtrl = lsCtrl;
- }
+    }
 
     // initial color settings are READ from eeprom 
     eeprom_update_byte((uint8_t*)eepromByteIndex_ledStripSetting, (uint8_t)(newColorCycle | (newColorTiming << 4)));    // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold        
@@ -2128,8 +2144,8 @@ SIGNAL(TIMER1_OVF_vect) {
     PORTD = PORTD | B11111100;                                                              // PORT D pins 2 to 7: prepare to enable pull ups   
     DDRD = DDRD & B00000011;                                                                // PORT D pins 2 to 7: inputs (pins 0 and 1: serial I/O)
 
-    PORTB = ((PORTB & ~portB_IOchannelSelectBitMask) | portB_switchesBufferSelect);         // PORT B: select switch buffers
-    PORTC = (PORTC & ~portC_IOdisableBit);                                                  // enable switch buffers
+    PORTB = ((PORTB & ~portB_IOchannelSelectBitMask) | portB_switchesBufferSelect);         // PORT B: select DIP switch buffers
+    PORTC = (PORTC & ~portC_IOdisableBit);                                                  // enable DIP switch buffers
 
     dataInBuffer = PIND;                                                                    // read switches twice (stall) - allow for setup time (see Atmel data sheet)
     dataInBuffer = PIND; // (read twice)
@@ -2141,13 +2157,27 @@ SIGNAL(TIMER1_OVF_vect) {
     PORTB = holdPortBduringInt;                                                             // restore port B contents
     PORTD = holdPortDduringInt;                                                             // restore port D contents
 
-    // trigger led each time a trigger occurs (wire message received)
+    /*
+    trigger onboard LED each time a wire message is received, switching it ON for a fixed time.
+
+    NOTE: nano pin D13 (port PB5) controls TWO things, from TWO contexts:
+    - onboard LED: from ISR context (here)
+    - spinning globe DotStar ledstrip (board version 101): from main context.
+      See procedure LSout() for more info about how the ledstrip is accessed.
+
+    Refreshing the ledstrip takes approx. 350 micros, and there is a chance the ISR might fire in the middle of it,
+    potentially corrupting ledstip data.
+    To prevent that, updating the onboard LED (here) is prevented while a ledstrip refresh is taking place.
+    */
+
     static uint32_t wireCommStartTime{};
     uint32_t now = millis();
     if (triggerWireCommLed) { wireCommStartTime = now; triggerWireCommLed = false; }
     if (!ledstripBusy) {
-        // led ON (0xf: 1/16 brightness) for a fixed time each time a trigger occurs
-        if ((now - wireCommStartTime < 20) && !(millis16bits & 0xf)) { PORTB |= portB_D13ledSelect; }
+        // led ON for a fixed time each time a trigger occurs
+        uint32_t elapsed = now - wireCommStartTime;
+        // NOT 'if ((elapsed < n) && !(millis16bits & 0xf)) ...' because the driving event is already synced with the same clock
+        if ((elapsed < 1)) { PORTB |= portB_D13ledSelect; }
         else { PORTB &= ~portB_D13ledSelect; }
     }
 
