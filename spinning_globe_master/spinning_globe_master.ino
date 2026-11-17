@@ -378,8 +378,7 @@ volatile long stepTimeNewRotation{ targetStepTime };
 
 
 // ========== wire interface  ==========
-bool commEnabled{ false };
-bool triggerWireCommLed{ false };
+volatile bool triggerWireCommLed{ false };
 
 // ========== for testing purposes ==========
 constexpr bool enableSafety{ true };                                                // enable safety checks lifting magnet ? (Note: temperature check lifting magnet is always ON)
@@ -690,13 +689,14 @@ void loop()
         initialMsgIndex = 0; slaveRequestNextMsgTypeOut = M_MSG_NONE;   // keep initialised (once wire comm. is enabled, restart with initial messages) 
         getEventOrUserCommand();                                        // get ONE event or (local mode only) assembled user command; exit anyway if none available
         processEvent();                                                 // process event, if available
+        nextMsgTypeOut = M_MSG_NONE;
     }
     else {
         // priority 1: answer slave request (requested in last (slave reply) MSG_ACK message) by sending a message
-        if (slaveRequestNextMsgTypeOut != M_MSG_NONE) { nextMsgTypeOut = slaveRequestNextMsgTypeOut; }
+        if (slaveRequestNextMsgTypeOut != M_MSG_NONE) { nextMsgTypeOut = slaveRequestNextMsgTypeOut; slaveRequestNextMsgTypeOut = M_MSG_NONE; }
 
         // priority 2: messages after startup
-        else if (initialMsgIndex < sizeof(initialMessages)) { nextMsgTypeOut = initialMessages[initialMsgIndex++]; }
+        else if (initialMsgIndex < sizeof(initialMessages)/ sizeof(initialMessages[0])) { nextMsgTypeOut = initialMessages[initialMsgIndex++]; }
 
         // priority 3: messages in response to an ISR event (or user command, but none are available in 'wire comm' mode)
         else {

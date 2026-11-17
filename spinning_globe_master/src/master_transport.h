@@ -63,10 +63,8 @@ During the execution of a resync cycle ('resync in progress' flag set), state tr
 
 Current State	            Event	                            Action	                        Next State
 -------------               -----                               ------                          ----------
-MS_IDLE                     -                                   resync start msg → out buffer   MS_SEND
+MS_IDLE                     **** TABLE TO BE COMPLETED ****
 MS_SEND
-MS_DRAIN
-MS_DRAIN
 MS_POLL_UNTIL_SLAVE_READY
 MS_RECEIVE
 MS_RECEIVE
@@ -160,14 +158,14 @@ private:
 
     struct ReSyncFlags {
         // The master starts a handshake on any of :
-        // (1) its own reset                                        (here)
-        // (3) no sign of life from the slave within the timeout    (TransportMaster::sendAndReceiveMessage()): beginning)
-        // (2) a sequence number mismatch                           (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_RECEIVE)
-        // (4) S_MSG_HELLO receipt with wrong version               (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_RECEIVE)
-        // (5) S_WAIT_HELLO received in answer to a poll            (TransportMaster::sendAndReceiveMessage(): tate == MasterState::MS_POLL_UNTIL_SLAVE_READY)
+        // (1) its own reset                                            (here)
+        // (2) no sign of life from the slave within the timeout        (TransportMaster::sendAndReceiveMessage()): beginning)
+        // (3) a sequence number mismatch                               (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_RECEIVE)
+        // (4) S_CTRL_MSG_RESYNC receipt with wrong version             (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_RECEIVE)
+        // (5) S_CTRL_WAIT_SYNC (1 byte) received in answer to a poll   (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_POLL_UNTIL_SLAVE_READY)
 
-        unsigned int requestResync:1;
-        unsigned int synced_wireCommEnabled : 1;
+        uint8_t requestResync:1;
+        uint8_t synced_wireCommEnabled : 1;
 
         // default constructor (requestResync will request resync after a reset)
         ReSyncFlags() : requestResync(1), synced_wireCommEnabled{ 0 } {};  
@@ -219,7 +217,7 @@ public:
     };
 
 private:
-    bool& _triggerWireCommLed;
+    volatile bool& _triggerWireCommLed;
 
     uint32_t lastSignOfLife{};             // last time slave sent a message without errors. Auto reloaded when it times out
 
@@ -233,7 +231,7 @@ public:
 
     /* ========== METHODS ========== */
 
-    TransportMaster(bool& triggerWireCommLed);
+    TransportMaster(volatile bool& triggerWireCommLed);
     ~TransportMaster();
 
     // safe to call from ISR

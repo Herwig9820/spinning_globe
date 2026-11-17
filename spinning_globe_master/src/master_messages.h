@@ -72,7 +72,7 @@ public:
     MessageHandling(GreenwichData& greenwichData, StatusData& statusData, SecondData& secondData,
         SmoothedMeasurements& smoothedMeasurements, PIDsettings& pidSettings, int* globeMetrics,
         LedStripSettings& ledStripSettings, EventData& globeEventSnapshot, VisualRing& visualRing, 
-        bool& triggerWireCommLed);
+        volatile bool& triggerWireCommLed);
 
     ~MessageHandling();
 

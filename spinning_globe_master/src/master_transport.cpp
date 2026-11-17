@@ -93,11 +93,12 @@ Note on AVR MCU's
 
 #include <Wire.h>
 #include "master_transport.h"
+using namespace WireTransport;
 
 #define release_barrier() asm volatile ("" ::: "memory")
 #define acquire_barrier() asm volatile ("" ::: "memory")
 
-TransportMaster::TransportMaster(bool& triggerWireCommLed) : _triggerWireCommLed(triggerWireCommLed) {
+TransportMaster::TransportMaster(volatile bool& triggerWireCommLed) : _triggerWireCommLed(triggerWireCommLed) {
     Wire.begin(); // join I2C bus (address optional for master)
     Wire.setClock(I2C_CLOCK);
 }
@@ -127,7 +128,7 @@ bool TransportMaster::enqueueTx(uint8_t msgType, uint8_t payloadSize, const void
     // seq num must be added here and stored in txQueue because it's included in the checksum which is calculated here
     txQueue[txHead][WireFrame::OFFSET_MSG_TYPE] = msgType;
     txQueue[txHead][WireFrame::OFFSET_PAYLOAD_SIZE] = payloadSize;
-    txQueue[txHead][WireFrame::OFFSET_SEQ_NUM] = msgSeqNum;                 // b7 is zero
+    txQueue[txHead][WireFrame::OFFSET_SEQ_NUM] = msgSeqNum;                 
     txQueue[txHead][WireFrame::OFFSET_RESERVED] = RESERVED_DEFAULT;
 
     uint8_t sum = msgType ^ payloadSize ^ msgSeqNum ^ RESERVED_DEFAULT;
@@ -135,7 +136,7 @@ bool TransportMaster::enqueueTx(uint8_t msgType, uint8_t payloadSize, const void
         txQueue[txHead][HEADER_SIZE + i] = ((uint8_t*)payload)[i];
         sum ^= ((uint8_t*)payload)[i];
     }
-    ++msgSeqNum;                                            // increment, b7 is zero
+    ++msgSeqNum;                                            
 
     txQueue[txHead][HEADER_SIZE + payloadSize] = sum;
     // remember REPLY MESSAGE SIZE, in queue: THIS will decide if data is requested from a slave. 0xff if no reply expected
@@ -288,32 +289,34 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage() {
         lastPollTime_micros = now_micros;
 
         // start polling
-        constexpr uint8_t request = (uint8_t)WireTransport::M_CTRL_POLL;
+        constexpr uint8_t request = WireTransport::M_CTRL_POLL;
         // default reply if Wire.write error: BUSY(or WAIT FOR HELLO)
-        const uint8_t defaultReply = (uint8_t)WireTransport::S_CTRL_BUSY;
+        const uint8_t defaultReply = WireTransport::S_CTRL_BUSY;
         uint8_t reply = defaultReply;
         Wire.beginTransmission(I2C_SLAVE_ADDR);
         Wire.write(&request, 1);                                                // request 1 byte from slave
         uint8_t err = Wire.endTransmission();                                   // 0 == success
+        
         if (err == 0) {
             if (i2cReadMessage(&reply, 1)) {
                 // Any poll result other than READY is treated as BUSY (or WAIT FOR HELLO) by design
-                if ((reply != (uint8_t)WireTransport::S_CTRL_READY)            // an erroneous reply byte is captured here (although nothing is done with it) 
-                    && (reply != (uint8_t)WireTransport::S_CTRL_BUSY) && (reply != (uint8_t)WireTransport::S_CTRL_WAIT_HELLO)) {
+                if ((reply != WireTransport::S_CTRL_READY)            // an erroneous reply byte is captured here (although nothing is done with it) 
+                    && (reply != WireTransport::S_CTRL_BUSY) && (reply != WireTransport::S_CTRL_WAIT_SYNC)) {
                     reply = defaultReply;
                 }
             }
             else { reply = defaultReply; }     // reading BUSY (or WAIT FOR HELLO)/READY reply timeout error (although nothing is done with it)
-
         }
 
-        if(reply == (uint8_t)WireTransport::S_CTRL_WAIT_HELLO) {
+        // note: when the master sent a resync message that is properly received by the slave, the slave will answer polls with 'S_CTRL_BUSY' to prevent
+        // an endless retrigger loop
+        if(reply == WireTransport::S_CTRL_WAIT_SYNC) {
             reSyncFlags.requestResync = 1;
             state = MasterState::MS_IDLE;
             return returnCode::I_slaverequestsVersion;
         }
 
-        if (reply == (uint8_t)WireTransport::S_CTRL_READY) {
+        if (reply == WireTransport::S_CTRL_READY) {
             state = MasterState::MS_RECEIVE;
         }
     }
@@ -341,7 +344,7 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage() {
         // note: if a resync sequence is underway, the actual copy to the Rx queue is skipped
         returnCode wireStatus = copyInToRXqueueHead(rxInBuffer, expReplyMsgType, expReplyMsgSize, expReplySeqNumber);
 
-        if ((wireStatus == returnCode::E_rx_versionsDisagree) || (wireStatus == returnCode::E_rx_seqMismatch)){ reSyncFlags.requestResync = 1;}
+        if (wireStatus == returnCode::E_rx_seqMismatch){ reSyncFlags.requestResync = 1;}
 
         state = ((wireStatus == returnCode::I_xmitOK) || (wireStatus == returnCode::E_rx_full)) ? MasterState::MS_IDLE :
             MasterState::MS_POST_RX_ERROR_HOLDOFF;                              // checksum, msg sequence, msg type error
@@ -410,13 +413,13 @@ bool TransportMaster::copyTXqueueTailToOut(uint8_t* const out, uint8_t& expReply
 
 void TransportMaster::copyResyncMsgToOut(uint8_t* const out, uint8_t& expReplyMsgType, uint8_t& expReplyMsgSize, uint8_t& expReplySeqNum) {
     // prepare 'hello' message (signals start of resync sequence to slave)
-    txOutBuffer[0] = M_MSG_HELLO;
-    txOutBuffer[1] = 0;                                      // PAYLOAD size                                 
-    txOutBuffer[2] = (uint8_t)WIRE_MASTER_VERSION;           // replaces sequence number during resync
-    txOutBuffer[3] = RESERVED_DEFAULT;
-    txOutBuffer[HEADER_SIZE] = txOutBuffer[0] ^ txOutBuffer[1] ^ txOutBuffer[2] ^ txOutBuffer[3];
+    out[0] = WireTransport::M_CTRL_MSG_RESYNC;
+    out[1] = 0;                                      // PAYLOAD size                                 
+    out[2] = WIRE_MASTER_VERSION;           // replaces sequence number during resync
+    out[3] = RESERVED_DEFAULT;
+    out[HEADER_SIZE] = out[0] ^ out[1] ^ out[2] ^ out[3];
 
-    expReplyMsgType = S_MSG_HELLO;                              // expected reply message type  
+    expReplyMsgType = WireTransport::S_CTRL_MSG_RESYNC;                              // expected reply message type  
     expReplyMsgSize = HEADER_SIZE + 1;                              // expected reply MESSAGE size: no payload, only header and checksum
     expReplySeqNum = 0;                                             // not important; slave will return slave version number instead of a version number
 }
@@ -500,7 +503,7 @@ TransportMaster::returnCode TransportMaster::copyInToRXqueueHead(uint8_t* const 
         }
     }
 
-    // always test (also during resync cycle)
+    // always test (also during resync cycle - reply msg type will then be S_CTRL_MSG_RESYNC)
     if (in[WireFrame::OFFSET_MSG_TYPE] != expReplyMsgType) {
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { masterReceiveStats.E_stats_rx_typeMismatch++; }
         return returnCode::E_rx_typeMismatch;
@@ -508,7 +511,7 @@ TransportMaster::returnCode TransportMaster::copyInToRXqueueHead(uint8_t* const 
 
     // resync flow: ctrl messages do not carry a sequence number but a version number
     if (!reSyncFlags.synced_wireCommEnabled) {
-        // reply is S_MSG_HELLO message with length = 1 and a valid checksum (tested above)
+        // reply is S_CTRL_MSG_RESYNC message without payload and a valid checksum (tested above)
         // but do wire versions correspond ?
         if (in[WireFrame::OFFSET_SEQ_NUM] == WIRE_MASTER_VERSION) {
             msgSeqNum = 0;                                              // reset original message sequence counter

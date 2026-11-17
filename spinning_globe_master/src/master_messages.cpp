@@ -60,7 +60,7 @@ void setColorCycle(uint8_t newColorCycle, uint8_t newColorTiming, bool initColor
 MessageHandling::MessageHandling(GreenwichData& greenwichData, StatusData& statusData, SecondData& secondData,
     SmoothedMeasurements& smoothedMeasurements, PIDsettings& pidSettings, int* globeMetrics,
     LedStripSettings& ledStripSettings, EventData& globeEventSnapshot, VisualRing& visualRing,
-    bool& triggerWireCommLed) :
+    volatile bool& triggerWireCommLed) :
     _greenwichData(greenwichData), _statusData(statusData), _secondData(secondData),
     _smoothedMeasurements(smoothedMeasurements), _pidSettings(pidSettings), _globeMetrics(globeMetrics),
     _ledStripSettings(ledStripSettings), _globeEventSnapshot(globeEventSnapshot), _visualRing(visualRing),
@@ -82,21 +82,13 @@ bool MessageHandling::commEnabled(){
 
 void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
 
-    if(_transportMaster.applCommEnabled()){return;}
+    if(!_transportMaster.applCommEnabled()){return;}
 
     if (msgTypeOut == MsgType::M_MSG_NONE) { return; }
 
     // note: if tx buffer full, message is silently dropped but error counter is incremented
 
     switch (msgTypeOut) {
-
-        // ========== message type requesting a hello acknowledge from slave ==========
-
-    case MsgType::M_MSG_HELLO:                                                          //NOTE: logic not yet implemented !                                                    
-    {
-        _transportMaster.enqueueTx(M_MSG_HELLO, 0, nullptr, S_MSG_HELLO, 0);             // no payload
-    }
-    break;
 
     // ========== empty message type requesting an acknowledge from slave ==========
 
@@ -273,7 +265,7 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
 
 bool MessageHandling::dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action& nextAction, uint32_t& dashboardAliveAt) {
  
-    if(_transportMaster.applCommEnabled()){return;}
+    if(!_transportMaster.applCommEnabled()){return false;}
 
     uint8_t msgTypeIn{ MsgType::M_MSG_NONE };                   // message type received from slave
     uint8_t i2cPayloadSizeIn{ 0 };                              // payload size as reported by slave
@@ -287,13 +279,6 @@ bool MessageHandling::dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action
     }
 
     switch (msgTypeIn) {
-        // answer to hello message
-    case S_MSG_HELLO:   // not yet implemented !////
-    {
-        nextMsgTypeOut = MsgType::M_MSG_NONE;
-    }
-    break;
-
     // receive message acknowledge ('slave received message')
     case S_MSG_ACK:
     {
