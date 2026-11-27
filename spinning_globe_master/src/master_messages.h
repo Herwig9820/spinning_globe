@@ -77,8 +77,10 @@ public:
     ~MessageHandling();
 
     bool commEnabled();
-    uint8_t sendAndReceiveMessage();
-    void enqueueI2CmessageToSlave(MsgType& msgTypeOut);
+    bool TxFull();
+    bool TxEmpty();
+    bool sendAndReceiveMessage();
+    bool enqueueI2CmessageToSlave(MsgType& msgTypeOut);
     bool dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action& nextAction, uint32_t& dashboardIsAliveAt);
 };
 

@@ -50,27 +50,27 @@ bool WireSlaveMessages::loop() {
     uint8_t msgSequence{};
     uint8_t payloadIn[MASTER_PAYLOAD_MAX];
 
+    wireSlave.superviseWire();
 
     // periodically, calculate wire comm. quality and publish to MQTT (2560 = 20 x 128 ms)
     if (millis() - lastCommStatsAt > wireCommQuality_measPeriod) { lastCommStatsAt = millis(); prepareWirecommStatsForMQTT(); }
 
+    // note: if wire master and slave currently unsynced, then msgAvailable will always be false
     bool msgAvailable = wireSlave.popIncomingWireMsg(messageTypeIn, payloadIn, payloadSizeIn, msgSequence);
     if (!msgAvailable) { return false; }
+
+#if TEST_LOG_RX_SEQ
+    if (msgSequence == 0) {
+        Serial.print(F("RX0 type=")); Serial.print(messageTypeIn, HEX);
+        Serial.print(F(" size=")); Serial.println(payloadSizeIn);
+    }
+#endif
 
     // signal that wire data is received
     _sharedContext.triggerWireCommLed = true;
 
     switch (messageTypeIn)
     {
-        // hello message: not yet implemented
-        /*
-        case MsgType::M_MSG_HELLO:  // not yet implemented
-        {
-            wireSlave.pushOutgoingWireMsg(MsgType::S_MSG_HELLO_ACK, nullptr, 0);             // no payload
-        }
-        break;
-        */
-
        // ========== message types in: RECEIVE DATA from wire master after an event ==========
 
         case MsgType::M_MSG_PING:
@@ -450,7 +450,7 @@ void WireSlaveMessages::replyAndFlagSlaveDataAvailable(uint8_t msgSequence) {
     // ---------- PRIO 2: the slave has a message for wire master, FITTING in THIS ack response ?  ----------
 
     // if an ACK payload is available in the intermediate message buffer, transmit it (push it to the outgoing wire queue)
-    else if (!_sharedContext.holdAckResponses.empty()) {
+    else if (!_sharedContext.holdAckResponses.isEmpty()) {
         // THIS ack response is used to inform wire master that it should send data (a message type) or it should perform an action (e.g., visual ring) 
         thisAckResponse.requestMasterMsgType = _sharedContext.holdAckResponses.front()->requestMasterMsgType;
         thisAckResponse.action = _sharedContext.holdAckResponses.front()->action;

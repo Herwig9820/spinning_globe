@@ -85,7 +85,9 @@ Polling does not advance protocol state
 
 #include <arduino.h>
 
-#define WIRE_MASTER_VERSION 1
+#define WIRE_SLAVE_VERSION 1                                    // must be equal to master wire version (no backward compatibility)
+
+#define TEST_INJECT_SEQ_ERROR 0                                 // testing only
 
 // Full memory fence for ESP32 / GCC
 #define MEMORY_BARRIER() __sync_synchronize()
@@ -105,22 +107,37 @@ public:
     static constexpr uint8_t PACKET_OUT_MAX = HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1;      // header + payload + checksum: length max. 32
 
 
-/* ================= Lockstep SPSC with acquire / release fences ================= */
+    /* ================= Lockstep SPSC with acquire / release fences ================= */
 
 private:
+    portMUX_TYPE wireMux = portMUX_INITIALIZER_UNLOCKED;
+    volatile uint32_t syncEpoch{ 0 };       // bumped on every resync; single writer (I2C task)
+    volatile uint32_t lastWireActivityTime{};                       // I2C task writes, loop task reads (rule 3)
+
+    // wire peripheral supervision. The timeout must be well clear of the master's 30s sign-of-life
+    // retry, so that a merely absent master does not make the slave churn its own peripheral
+    static constexpr uint32_t WIRE_ACTIVITY_TIMEOUT = 90000;         // milliseconds
+    uint32_t lastWireReinitTime{ 0 };                               // loop task only
+
+    // A received message the loop task does not drain within this is discarded UNSERVED: the wire
+    // master timed out on it long ago, so replying now would put a stale sequence number on the wire.
+    // Keep it comfortably under the master's MAX_WAIT_FOR_SLAVE_READY plus one cycle period.
+    static constexpr uint32_t RX_STALE_TIMEOUT = 35;                // milliseconds
+    volatile uint32_t rxFilledTime{ 0 };                            // I2C task writes, loop task reads (rule 3)
+
     // SPSC buffers (single producer single consumer)
-    alignas(4) volatile uint8_t rxQueue[HEADER_SIZE + MASTER_PAYLOAD_MAX + 1];          // header + payload + checksum
-    alignas(4) volatile uint8_t txQueue[HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];           // header + payload + checksum
+    uint8_t rxQueue[HEADER_SIZE + MASTER_PAYLOAD_MAX + 1];          // header + payload + checksum
+    uint8_t txQueue[HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];           // header + payload + checksum
 
-    alignas(4) volatile bool rxEmpty = true;
-    alignas(4) volatile bool txEmpty = true;
+    volatile bool rxEmpty = true;
+    volatile bool txEmpty = true;
 
+    volatile bool nextSend_isPollReply{ false };                    // slave received a poll message (M_CTRL_POLL byte) and must send a poll reply
 
-    enum SlaveWaitState { SS_WAIT_FOR_POLL_REPLY_REQUEST, SS_WAIT_FOR_REPLY_REQUEST };
+    // master-slave message sync control
+    volatile bool slaveIsSynced{ false };                // slave is synced ONLY if last sync handshake showed master and slave wire versions match 
+    volatile bool isSyncHandshake{ false };                         // within a master-slave resync msg exchange
 
-    uint8_t _msgSequenceNumber{ 0 };
-
-    volatile SlaveWaitState waitState{ SS_WAIT_FOR_POLL_REPLY_REQUEST };
     volatile I2C_wireSlaveCommStats wireSlaveCommStats{};
 
     static WireSlave* instance;   // global pointer to object
@@ -141,6 +158,8 @@ public:
     bool popIncomingWireMsg(uint8_t& msgType, void* payload, uint8_t& payloadSize, uint8_t& msgSequenceNumber);
     bool pushOutgoingWireMsg(uint8_t messageType, void* payload, uint8_t payloadSize, uint8_t msgSequenceNumber);
     float calculateTxQualityInPeriod();
+
+    bool superviseWire();                                           // call regularly from the loop task
 };
 
 #endif

@@ -152,6 +152,10 @@ struct I2C_wireSlaveCommStats {
     uint32_t E_stats_rx_msgLength = 0;      // receive: msg either too long, too short or msg length byte disagrees with wire length
     uint32_t E_stats_rx_invalidCtrl = 0;    // this is not a valid ctrl message
     uint32_t E_stats_rx_checksum = 0;       // receive: checksum error
+
+    uint32_t W_stats_syncHandshake = 0;     // resync handshakes received from the wire master
+    uint32_t W_stats_wireReinit = 0;        // supervise: I2C peripheral re-initialised after no activity
+    uint32_t W_stats_rx_stale = 0;          // receive: msg discarded unserved (loop task did not drain the slot in time)
 };
 
 template<typename T, size_t N>
@@ -185,12 +189,16 @@ public:
         return &buffer[tail];
     }
 
-    bool empty() const {
+    bool isEmpty() const {
         return head == tail;
     }
 
-    bool full() const {
+    bool isFull() const {
         return ((head + 1) % N) == tail;
+    }
+
+    void clear() {
+        head = tail = 0;
     }
 };
 

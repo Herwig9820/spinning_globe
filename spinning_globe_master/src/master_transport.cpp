@@ -113,11 +113,23 @@ RING BUFFER IMPLEMENTATION
 ===============================================================================
 */
 
+//  ========== Tx queue full ? empty ? ==========
+
+bool TransportMaster::TxFull() {
+    uint8_t next = (txHead + 1) % TX_QUEUE_SIZE;
+    return (next == txTail);                                       // queue full ?
+}
+
+bool TransportMaster::TxEmpty() {
+    return (txHead == txTail);                                       // queue full ?
+}
+
+
 //  ========== enqueueTx: safe from ISR. Returns true if enqueued, false if queue full ==========
 
 bool TransportMaster::enqueueTx(uint8_t msgType, uint8_t payloadSize, const void* payload, uint8_t expReplyMsgType, uint8_t expReplyPayloadSize) {
 
-    if (!reSyncFlags.synced_wireCommEnabled) { return false; }
+    if (!resyncFlags.synced_wireCommEnabled) { return false; }
 
     uint8_t next = (txHead + 1) % TX_QUEUE_SIZE;
     if (next == txTail) {                                           // queue full ?
@@ -128,15 +140,15 @@ bool TransportMaster::enqueueTx(uint8_t msgType, uint8_t payloadSize, const void
     // seq num must be added here and stored in txQueue because it's included in the checksum which is calculated here
     txQueue[txHead][WireFrame::OFFSET_MSG_TYPE] = msgType;
     txQueue[txHead][WireFrame::OFFSET_PAYLOAD_SIZE] = payloadSize;
-    txQueue[txHead][WireFrame::OFFSET_SEQ_NUM] = msgSeqNum;                 
-    txQueue[txHead][WireFrame::OFFSET_RESERVED] = RESERVED_DEFAULT;
+    txQueue[txHead][WireFrame::OFFSET_SEQ_NUM] = msgSeqNum;
+    txQueue[txHead][WireFrame::OFFSET_MSG_PARAM] = MSG_PARAM_NONE;
 
-    uint8_t sum = msgType ^ payloadSize ^ msgSeqNum ^ RESERVED_DEFAULT;
+    uint8_t sum = msgType ^ payloadSize ^ msgSeqNum ^ MSG_PARAM_NONE;
     for (uint8_t i = 0; i < payloadSize; ++i) {
         txQueue[txHead][HEADER_SIZE + i] = ((uint8_t*)payload)[i];
         sum ^= ((uint8_t*)payload)[i];
     }
-    ++msgSeqNum;                                            
+    ++msgSeqNum;
 
     txQueue[txHead][HEADER_SIZE + payloadSize] = sum;
     // remember REPLY MESSAGE SIZE, in queue: THIS will decide if data is requested from a slave. 0xff if no reply expected
@@ -145,7 +157,7 @@ bool TransportMaster::enqueueTx(uint8_t msgType, uint8_t payloadSize, const void
 
     // AVR: strongly ordered, no hardware fences needed BUT memory fence added to keep code generic.
     release_barrier();                                              // ensure data is visible before updating head
-
+    Serial.print(" -- enq slot "); Serial.println(txHead);
     txHead = next;
     return true;
 };
@@ -155,7 +167,7 @@ bool TransportMaster::enqueueTx(uint8_t msgType, uint8_t payloadSize, const void
 
 bool TransportMaster::dequeueRx(uint8_t& msgType, uint8_t& payloadSize, void* payload) {
 
-    if (!reSyncFlags.synced_wireCommEnabled) { return false; }
+    if (!resyncFlags.synced_wireCommEnabled) { return false; }
 
     // 8-bit index: atomic access by nature
     if (rxHead == rxTail) { return false; }                         // rx queue empty ?
@@ -193,20 +205,22 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage() {
     // sign of life timeout ? Try starting with a resync cycle
     if (millis() - lastSignOfLife > SIGN_OF_LIFE_TO) {
         lastSignOfLife = millis();
-        reSyncFlags.requestResync = 1;
+        resyncFlags.requestResync = 1;
+        resyncReason = ResyncReason::RR_SIGN_OF_LIFE_TIMEOUT;
         state = MasterState::MS_IDLE;
     }
 
     /* ---------- state machine: MS_IDLE: enqueue message if available ---------- */
 
     if (state == MasterState::MS_IDLE) {                            // not sending or receiving ?
-        if (reSyncFlags.requestResync) {
-            reSyncFlags.requestResync = 0;                          // trigger noted
-            reSyncFlags.synced_wireCommEnabled = 0;
+        if (resyncFlags.requestResync) {
+            resyncFlags.requestResync = 0;                          // trigger noted; resync reason stored 
+            resyncFlags.synced_wireCommEnabled = 0;
             txHead = txTail = rxHead = rxTail = 0;                      // empty Rx and Tx queues
             msgSeqNum = 0;
 
-            copyResyncMsgToOut(txOutBuffer, expReplyMsgType, expReplyMsgSize, expReplySeqNumber);
+            Serial.print(millis()); Serial.print(" ====>>>> resync msg out, reason = "); Serial.println(resyncReason);
+            copyResyncMsgToOut(txOutBuffer, resyncReason, expReplyMsgType, expReplyMsgSize, expReplySeqNumber);
         }
         else {
             // If RX queue is full, we can't accept a reply, so don't send
@@ -231,6 +245,15 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage() {
 
         // transmit; in case of error, retry a few times (non-blocking) 
         bool ok = i2cWriteMessage(txOutBuffer);                                 // Wire write
+#if TEST_LOG_TX_SEQ
+        if ((txOutBuffer[WireFrame::OFFSET_MSG_TYPE] != WireTransport::M_CTRL_MSG_RESYNC)    // byte 2 is the master WIRE VERSION in a CTRL frame, not a sequence number
+            && (txOutBuffer[WireFrame::OFFSET_SEQ_NUM] != expReplySeqNumber)) {
+            Serial.print(F("TX mismatch out=")); Serial.print(txOutBuffer[WireFrame::OFFSET_SEQ_NUM]);
+            Serial.print(F(" exp=")); Serial.print(expReplySeqNumber);
+            Serial.print(F(" type=")); Serial.println(txOutBuffer[WireFrame::OFFSET_MSG_TYPE], HEX);
+        }
+#endif
+
         lastTaskTime_micros = now_micros;
 
         if (!ok) {                                                              // Wire library sendAndReceiveMessage error 
@@ -238,21 +261,22 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage() {
             if (++sendRetryCount < MAX_TRIES_PER_PACKET) {                      // max. retries was reached before ?
                 // stay in SEND state: max. tries not yet attempted
                 ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { masterSendStats.W_stats_tx_retrying++; } // warning only: count retries
-                return returnCode::E_tx_wireXmitError;
+                return returnCode::W_tx_retrying;
             }
 
             // write retries exhausted: advance txTail (pop the packet), increment error counter and go back to idle
             ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-                if (reSyncFlags.synced_wireCommEnabled) { txTail = (txTail + 1) % TX_QUEUE_SIZE; }    // advance tx tail (even with 8-bit length, operation  is not atomic)
+                if (resyncFlags.synced_wireCommEnabled) { txTail = (txTail + 1) % TX_QUEUE_SIZE; }    // advance tx tail (even with 8-bit length, operation  is not atomic)
                 masterSendStats.E_stats_tx_wireXmitError++;                     // after max retries: error
             }
             state = MasterState::MS_IDLE;
             return returnCode::E_tx_wireXmitError;
         }
 
+
         // success
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { masterSendStats.I_stats_tx_sent++; }
-        if (reSyncFlags.synced_wireCommEnabled) {
+        if (resyncFlags.synced_wireCommEnabled) {
             // advance txTail (pop the packet), increment counter and move state to 'wait before polling'
             ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { txTail = (txTail + 1) % TX_QUEUE_SIZE; } // (even with 8-bit length, operation  is not atomic)
         }
@@ -296,8 +320,9 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage() {
         Wire.beginTransmission(I2C_SLAVE_ADDR);
         Wire.write(&request, 1);                                                // request 1 byte from slave
         uint8_t err = Wire.endTransmission();                                   // 0 == success
-        
+
         if (err == 0) {
+            Serial.print(millis()); Serial.print(" > write poll : "); Serial.println(reply, HEX);
             if (i2cReadMessage(&reply, 1)) {
                 // Any poll result other than READY is treated as BUSY (or WAIT FOR HELLO) by design
                 if ((reply != WireTransport::S_CTRL_READY)            // an erroneous reply byte is captured here (although nothing is done with it) 
@@ -306,14 +331,16 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage() {
                 }
             }
             else { reply = defaultReply; }     // reading BUSY (or WAIT FOR HELLO)/READY reply timeout error (although nothing is done with it)
+            /*if (reply != WireTransport::S_CTRL_READY)*/ { Serial.print(millis()); Serial.print(" < poll reply: "); Serial.println(reply, HEX); }////
         }
 
         // note: when the master sent a resync message that is properly received by the slave, the slave will answer polls with 'S_CTRL_BUSY' to prevent
         // an endless retrigger loop
-        if(reply == WireTransport::S_CTRL_WAIT_SYNC) {
-            reSyncFlags.requestResync = 1;
+        if (reply == WireTransport::S_CTRL_WAIT_SYNC) {
+            resyncFlags.requestResync = 1;
+            resyncReason = ResyncReason::RR_SLAVE_REQUESTS_RESYNC;
             state = MasterState::MS_IDLE;
-            return returnCode::I_slaverequestsVersion;
+            return returnCode::I_slaveRequestsVersion;
         }
 
         if (reply == WireTransport::S_CTRL_READY) {
@@ -344,7 +371,10 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage() {
         // note: if a resync sequence is underway, the actual copy to the Rx queue is skipped
         returnCode wireStatus = copyInToRXqueueHead(rxInBuffer, expReplyMsgType, expReplyMsgSize, expReplySeqNumber);
 
-        if (wireStatus == returnCode::E_rx_seqMismatch){ reSyncFlags.requestResync = 1;}
+        if (wireStatus == returnCode::E_rx_seqMismatch) {
+            resyncFlags.requestResync = 1;
+            resyncReason = ResyncReason::RR_SEQ_MISMATCH;
+        }
 
         state = ((wireStatus == returnCode::I_xmitOK) || (wireStatus == returnCode::E_rx_full)) ? MasterState::MS_IDLE :
             MasterState::MS_POST_RX_ERROR_HOLDOFF;                              // checksum, msg sequence, msg type error
@@ -369,7 +399,7 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage() {
 
 // ========== request a wire message resync /get wire comm enabled flag ==========
 
-bool TransportMaster::applCommEnabled() { return reSyncFlags.synced_wireCommEnabled; }
+bool TransportMaster::applCommEnabled() { return resyncFlags.synced_wireCommEnabled; }
 
 // ========== GET master send and receive stats ==========
 
@@ -399,6 +429,7 @@ bool TransportMaster::copyTXqueueTailToOut(uint8_t* const out, uint8_t& expReply
 
     if (head == tail) { return false; }                             // empty
 
+    Serial.print(millis()); Serial.print(" -->> send msg "); Serial.print(txQueue[tail][0]);Serial.print(", slot "); Serial.println(tail);
     // AVR: strongly ordered, no hardware fences needed BUT memory fence added to keep code generic.
     acquire_barrier();                                              // ensure we see latest tail before reading data
 
@@ -411,12 +442,12 @@ bool TransportMaster::copyTXqueueTailToOut(uint8_t* const out, uint8_t& expReply
 }
 
 
-void TransportMaster::copyResyncMsgToOut(uint8_t* const out, uint8_t& expReplyMsgType, uint8_t& expReplyMsgSize, uint8_t& expReplySeqNum) {
+void TransportMaster::copyResyncMsgToOut(uint8_t* const out, uint8_t resyncReason, uint8_t& expReplyMsgType, uint8_t& expReplyMsgSize, uint8_t& expReplySeqNum) {
     // prepare 'hello' message (signals start of resync sequence to slave)
-    out[0] = WireTransport::M_CTRL_MSG_RESYNC;
-    out[1] = 0;                                      // PAYLOAD size                                 
-    out[2] = WIRE_MASTER_VERSION;           // replaces sequence number during resync
-    out[3] = RESERVED_DEFAULT;
+    out[WireFrame::OFFSET_MSG_TYPE] = WireTransport::M_CTRL_MSG_RESYNC;
+    out[WireFrame::OFFSET_PAYLOAD_SIZE] = 0;                                             // PAYLOAD size                                 
+    out[WireFrame::OFFSET_SEQ_NUM] = WIRE_MASTER_VERSION;                           // replaces sequence number during resync
+    out[WireFrame::OFFSET_MSG_PARAM] = resyncReason & 0x0f;                           // keep high nibble zero
     out[HEADER_SIZE] = out[0] ^ out[1] ^ out[2] ^ out[3];
 
     expReplyMsgType = WireTransport::S_CTRL_MSG_RESYNC;                              // expected reply message type  
@@ -428,9 +459,9 @@ void TransportMaster::copyResyncMsgToOut(uint8_t* const out, uint8_t& expReplyMs
 bool TransportMaster::i2cWriteMessage(const uint8_t* out) {
     uint8_t msgLength = HEADER_SIZE + out[WireFrame::OFFSET_PAYLOAD_SIZE] + 1;                   // message ID, payload length, checksum
     bool ok{ false };
-    Wire.beginTransmission(I2C_SLAVE_ADDR);
-    Wire.write(out, msgLength);
-    uint8_t err = Wire.endTransmission();                           // 0 == success
+    Wire.beginTransmission(I2C_SLAVE_ADDR);                         // prepare (nothing is sent yet)
+    Wire.write(out, msgLength);                                     // copy message to internal tx buffer (max. 32 bytes)
+    uint8_t err = Wire.endTransmission();                           // only now: send 'START' condition, 7-bit slave address + 'write' bit, queued bytes, 'STOP' condition
     ok = (err == 0);
 
     return ok;
@@ -445,6 +476,12 @@ bool TransportMaster::i2cReadMessage(uint8_t* in, uint8_t expReplyMsgSize) {
     // calculation of blocking time out value: at 100 kHz, sending one byte takes approx. 100 microseconds
     // per byte 50% extra time is added to the (blocking !) time out value. Example: 10 byte msg => time out = 250 + 10 * 50 = 750 micros
     const uint32_t timeoutValue = 250 + 50 * expReplyMsgSize;       // microseconds; allowed timeout depends on message size  
+
+
+    // send 'START' condition, 7-bit slave address + 'read' bit
+    // clock in 'expReplyMsgSize' bytes (master generates clock pulses on SCL), followed by ACK (bit 9 = 0) or, after the last byte, NACK (bit 9 = 1)  
+    // send 'STOP' condition
+    // store the received bytes in the internal rxBuffer in RAM and returns the actual number of bytes received
     Wire.requestFrom(I2C_SLAVE_ADDR, (uint8_t)expReplyMsgSize);
 
     unsigned long start_micros = micros();
@@ -474,9 +511,11 @@ TransportMaster::returnCode TransportMaster::copyInToRXqueueHead(uint8_t* const 
 
     uint8_t sum = 0;
 
-    if (reSyncFlags.synced_wireCommEnabled) {
+    if (resyncFlags.synced_wireCommEnabled) {
+        Serial.print(millis()); Serial.print(" <<-- receive msg "); Serial.print(in[0]); Serial.print(", wire comm = "); Serial.println(resyncFlags.synced_wireCommEnabled);
         if (next == rxTail) {    // Buffer full -> drop packet
             ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { masterReceiveStats.E_stats_rx_full++; }     // message dropped (32-bit stats_ variable increment must be atomic
+            Serial.print(millis()); Serial.println(" --rx full !!!");
             return returnCode::E_rx_full;                                                   // not considered a sign of life, because further checks not done
         }
 
@@ -487,18 +526,32 @@ TransportMaster::returnCode TransportMaster::copyInToRXqueueHead(uint8_t* const 
         rxQueue[head][expReplyMsgSize - 1] = in[expReplyMsgSize - 1];               // checksum 
     }
     // resync flow: do not copy slave reply (queues are disabled) 
-    else { for (uint8_t i = 0; i < expReplyMsgSize - 1; ++i) { sum ^= in[i]; } }       // includes header and payload, excludes received checksum from checksum calculation
+    else {
+
+        for (uint8_t i = 0; i < expReplyMsgSize - 1; ++i) { sum ^= in[i]; }       // includes header and payload, excludes received checksum from checksum calculation
+    }
 
     // check checksum, message type and sequence number
     if (sum != in[expReplyMsgSize - 1]) {                            // checksum correct ?
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { masterReceiveStats.E_stats_rx_checksum++; }// message dropped (32-bit stats_ variable increment must be atomic
+        Serial.print(millis()); Serial.println(" --rx checksum !!!");
         return returnCode::E_rx_checksum;
     };
 
     // normal message flow: check message sequence number before message type (lockstep desync))
-    if (reSyncFlags.synced_wireCommEnabled) {
+    if (resyncFlags.synced_wireCommEnabled) {
         if (in[WireFrame::OFFSET_SEQ_NUM] != expReplySeqNumber) {
             ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { masterReceiveStats.E_stats_rx_seqMismatch++; }
+#if TEST_LOG_SEQ_MISMATCH
+            Serial.print(F("SEQ exp=")); Serial.print(expReplySeqNumber);
+            Serial.print(F(" got=")); Serial.print(in[WireFrame::OFFSET_SEQ_NUM]);
+            Serial.print(F(" type=")); Serial.println(in[WireFrame::OFFSET_MSG_TYPE], HEX);
+
+            Serial.print(F(" seqNum=")); Serial.print(msgSeqNum);
+            Serial.print(F(" synced=")); Serial.print(resyncFlags.synced_wireCommEnabled);
+            Serial.print(F(" timeOuts=")); Serial.println(masterReceiveStats.E_stats_rx_timeOut);
+#endif            
+            Serial.print(millis()); Serial.println(" --seq mismatch !!!");
             return returnCode::E_rx_seqMismatch;
         }
     }
@@ -506,27 +559,30 @@ TransportMaster::returnCode TransportMaster::copyInToRXqueueHead(uint8_t* const 
     // always test (also during resync cycle - reply msg type will then be S_CTRL_MSG_RESYNC)
     if (in[WireFrame::OFFSET_MSG_TYPE] != expReplyMsgType) {
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { masterReceiveStats.E_stats_rx_typeMismatch++; }
+        Serial.print(millis()); Serial.println(" --msg type mismatch !!!");
         return returnCode::E_rx_typeMismatch;
     }
 
     // resync flow: ctrl messages do not carry a sequence number but a version number
-    if (!reSyncFlags.synced_wireCommEnabled) {
+    if (!resyncFlags.synced_wireCommEnabled) {
+        Serial.print(millis()); Serial.print(" <<<<<==== resync msg in "); Serial.println(in[0]);
         // reply is S_CTRL_MSG_RESYNC message without payload and a valid checksum (tested above)
         // but do wire versions correspond ?
         if (in[WireFrame::OFFSET_SEQ_NUM] == WIRE_MASTER_VERSION) {
             msgSeqNum = 0;                                              // reset original message sequence counter
-            reSyncFlags.synced_wireCommEnabled = 1;                     // enable wire comm.: ONLY after receiving 'versions agree' message
+            resyncFlags.synced_wireCommEnabled = 1;                     // enable wire comm.: ONLY after receiving 'versions agree' message
+            Serial.print(millis()); Serial.println(" --enabling wire comm");
         }
         // compare master and slave versions now (version occupies sequence number byte in message header)
         lastSignOfLife = millis();                                      // even if versions disagree: message itself was verifiably correct
-        return (in[WireFrame::OFFSET_SEQ_NUM] == WIRE_MASTER_VERSION) ? returnCode::I_xmitOK : returnCode::E_rx_versionsDisagree;
+        return returnCode::I_xmitOK;
     }
 
     // AVR: strongly ordered, no hardware fences needed BUT memory fence added to keep code generic.
     release_barrier();                                                          // ensure data is visible before updating head
 
     // (during a resync cycle, RX and Tx queues are set 'full' and are not used)
-    if (reSyncFlags.synced_wireCommEnabled) { rxHead = next; }                                        // head position written: move head 1 position                      
+    if (resyncFlags.synced_wireCommEnabled) { rxHead = next; }                                        // head position written: move head 1 position                      
 
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { masterReceiveStats.I_stats_rx_received++; }
 

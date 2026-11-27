@@ -132,6 +132,9 @@ incoming wire data in method 'i2cReadMessage()'.
 
 #define WIRE_MASTER_VERSION 1
 
+#define TEST_LOG_SEQ_MISMATCH 0                                 // testing only
+#define TEST_LOG_TX_SEQ 0
+
 class  TransportMaster {
 
     /* ================= CONSTANTS, STRUCTURES ================= */
@@ -157,19 +160,13 @@ private:
     static constexpr uint8_t MAX_TRIES_PER_PACKET = 3;              // max. retries allowed per message (send)
 
     struct ReSyncFlags {
-        // The master starts a handshake on any of :
-        // (1) its own reset                                            (here)
-        // (2) no sign of life from the slave within the timeout        (TransportMaster::sendAndReceiveMessage()): beginning)
-        // (3) a sequence number mismatch                               (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_RECEIVE)
-        // (4) S_CTRL_MSG_RESYNC receipt with wrong version             (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_RECEIVE)
-        // (5) S_CTRL_WAIT_SYNC (1 byte) received in answer to a poll   (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_POLL_UNTIL_SLAVE_READY)
-
-        uint8_t requestResync:1;
-        uint8_t synced_wireCommEnabled : 1;
-
-        // default constructor (requestResync will request resync after a reset)
-        ReSyncFlags() : requestResync(1), synced_wireCommEnabled{ 0 } {};  
+        uint8_t requestResync : 1;
+        uint8_t synced_wireCommEnabled : 1 ;
+    
+        ReSyncFlags() : requestResync(1), synced_wireCommEnabled(0){};
     };
+
+    uint8_t resyncReason{ ResyncReason::RR_MASTER_RESET };
 
     uint8_t msgSeqNum{ 0 };                                         // 7-bit sequence number
 
@@ -202,17 +199,20 @@ private:
 public:
     // state returned to the calling program
     enum class returnCode : uint8_t {
-        I_idle,
+        I_idle = 0,
         I_waitForCue,                                               // counting time until next cue
         I_xmitOK,                                                   // sent/receive went OK
         I_rx_backPressure,                                          // wait with pushing a new msg in *tx* buffer until *rx* buffer isn't full any more
-        I_slaverequestsVersion,
-        E_tx_wireXmitError,
+        I_slaveRequestsVersion,
+        
+        W_tx_retrying=10, 
+        
+        ErrorRange = 20, 
+        E_tx_wireXmitError= ErrorRange,
         E_rx_checksum,
         E_rx_typeMismatch,
         E_rx_timeOut,
         E_rx_seqMismatch,
-        E_rx_versionsDisagree,
         E_rx_full
     };
 
@@ -221,7 +221,7 @@ private:
 
     uint32_t lastSignOfLife{};             // last time slave sent a message without errors. Auto reloaded when it times out
 
-    ReSyncFlags reSyncFlags;
+    ReSyncFlags resyncFlags;
 
     I2C_m_masterSendStats masterSendStats;
     I2C_m_masterReceiveStats masterReceiveStats;
@@ -236,6 +236,8 @@ public:
 
     // safe to call from ISR
     // enqueue with expReplyPayloadSize = 0xff: no return message requested, = 0x00: requested, without payload
+    bool TxFull();
+    bool TxEmpty();
     bool enqueueTx(uint8_t msgType, uint8_t payloadSize, const void* payload, uint8_t expReplyMsgType, uint8_t expReplyPayloadSize);
     bool dequeueRx(uint8_t& msgType, uint8_t& payloadSize, void* payload);
 
@@ -249,7 +251,7 @@ public:
 
     // helpers: called from sendAndReceiveMessage()
     bool copyTXqueueTailToOut(uint8_t* const out, uint8_t& expReplyMsgType, uint8_t& expReplyMsgSize, uint8_t& expReplySeqNum);
-    void copyResyncMsgToOut(uint8_t* const out, uint8_t& expReplyMsgType, uint8_t& expReplyMsgSize, uint8_t& expReplySeqNum);
+    void copyResyncMsgToOut(uint8_t* const out, uint8_t reason, uint8_t& expReplyMsgType, uint8_t& expReplyMsgSize, uint8_t& expReplySeqNum);
     bool i2cWriteMessage(const uint8_t* p);
     bool i2cReadMessage(uint8_t* p, uint8_t expReplyMsgSize);
     TransportMaster::returnCode copyInToRXqueueHead(uint8_t* const in, uint8_t expReplyMsgType, uint8_t expReplyMsgSize, uint8_t expReplySeqNumber);

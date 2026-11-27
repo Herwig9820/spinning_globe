@@ -166,7 +166,7 @@ MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
         // ---------------------------
         // data available to publish ?
         // ---------------------------
-        if (!_sharedContext.queueToMQTT.empty()) {
+        if (!_sharedContext.queueToMQTT.isEmpty()) {
             MQTTmsgFromWire* pMsgToMQTT{};
             _MQTTnewMessageFlag = true;                 // cleared by inline .newMQTTmessage() method
             pMsgToMQTT = _sharedContext.queueToMQTT.front();
@@ -192,7 +192,7 @@ MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
         // -----------------------------------------------
         // topics available the nano esp32 subscribed to ? 
         // -----------------------------------------------
-        if (!_sharedContext.queueToWire.empty()) {
+        if (!_sharedContext.queueToWire.isEmpty()) {
             MQTTmsgToWire* pMsgToWire{};
             _MQTTnewMessageFlag = true;
             pMsgToWire = _sharedContext.queueToWire.front();
@@ -367,7 +367,7 @@ void MQTTmessages::mqttCallback(char* topic, byte * payload, unsigned int length
 void MQTTmessages::pushIncomingMQTTmsg(char* topic, byte * payload, unsigned int length)
 {
     // do not loose time here decoding the topic to wire msgType en msgLen
-    if (_sharedContext.queueToWire.full()) { return; }
+    if (_sharedContext.queueToWire.isFull()) { return; }
     MQTTmsgToWire msg;
     strlcpy(msg.topic, topic, sizeof(msg.topic));
     if (length < sizeof(msg.payload)) {

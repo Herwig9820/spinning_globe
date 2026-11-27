@@ -102,7 +102,7 @@ public:
         switch (a) {
         case MQTT_CONNECTION_TIMEOUT: return "-4 connection timeout";   // error < 0: local or transport
         case MQTT_CONNECTION_LOST: return "-3 connection lost";
-        case MQTT_CONNECT_FAILED: return "-2 connect failed";
+        case MQTT_CONNECT_FAILED: return "-2 connect failed";           // TCP connect to IP failed 
         case MQTT_DISCONNECTED: return "-1 disconnected";
         case MQTT_CONNECTED: return "0 connected";
         case MQTT_CONNECT_BAD_PROTOCOL: return "1 bad protocol ";       // error > 0: broker rejected

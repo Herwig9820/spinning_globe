@@ -69,33 +69,42 @@ MessageHandling::MessageHandling(GreenwichData& greenwichData, StatusData& statu
 
 MessageHandling::~MessageHandling() {};
 
-uint8_t MessageHandling::sendAndReceiveMessage() {
-    return (uint8_t)_transportMaster.sendAndReceiveMessage();                                    // return master or slave message in error
+bool MessageHandling::sendAndReceiveMessage() {
+    return (_transportMaster.sendAndReceiveMessage() < TransportMaster::returnCode::ErrorRange);       // lockstep send/receive error
 }
 
-bool MessageHandling::commEnabled(){
+bool MessageHandling::commEnabled() {
     return _transportMaster.applCommEnabled();
 }
 
+bool MessageHandling::TxFull() {
+    return _transportMaster.TxFull();
+}
+
+bool MessageHandling::TxEmpty() {
+    return _transportMaster.TxEmpty();
+}
 
 // ========== enqueue data to send buffer ==========
 
-void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
+bool MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
 
-    if(!_transportMaster.applCommEnabled()){return;}
+    bool enqueued{ false };
+    
+    if (!_transportMaster.applCommEnabled()) { return false; }
 
-    if (msgTypeOut == MsgType::M_MSG_NONE) { return; }
+    if (msgTypeOut == MsgType::M_MSG_NONE) { return false; }
 
     // note: if tx buffer full, message is silently dropped but error counter is incremented
 
     switch (msgTypeOut) {
 
-    // ========== empty message type requesting an acknowledge from slave ==========
+        // ========== empty message type requesting an acknowledge from slave ==========
 
     case MsgType::M_MSG_PING:
     {
         // sent regularly; allows slave to reply and inform master that either it has data for, or it requests data from master
-        _transportMaster.enqueueTx(M_MSG_PING, 0, nullptr, S_MSG_ACK, sizeof(I2C_s_ack));    // no payload
+        enqueued = _transportMaster.enqueueTx(M_MSG_PING, 0, nullptr, S_MSG_ACK, sizeof(I2C_s_ack));    // no payload
     }
     break;
 
@@ -114,7 +123,7 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
             else { p.status = wire_notFloating; }
         }
         p.stateFlags = _visualRing.ringType();                                          // 0,1,2 = off, ringing, alarm
-        _transportMaster.enqueueTx(M_MSG_STATUS, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
+        enqueued = _transportMaster.enqueueTx(M_MSG_STATUS, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
     }
     break;
 
@@ -134,7 +143,7 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
             p.globeSlip_time = _greenwichData.globeBehindCoilField_time;                                    // milliseconds
             p.globeSlip_degrees = ((_greenwichData.globeBehindCoilField_time * 360.F) / setRotationTime);   // degrees (long value is in 16th of degrees)
         }
-        _transportMaster.enqueueTx(M_MSG_GREENWICH, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
+        enqueued = _transportMaster.enqueueTx(M_MSG_GREENWICH, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
     }
     break;
 
@@ -147,7 +156,7 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
         p.idleLoopMicrosSmooth = _smoothedMeasurements.idleLoopMicrosSmooth;
         p.errSignalMagnitudeSmooth = _smoothedMeasurements.errSignalMagnitudeSmooth;
         p.realTTTintegrationTerm = _secondData.realTTTintegrationTerm;
-        _transportMaster.enqueueTx(M_MSG_TELEMETRY, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
+        enqueued = _transportMaster.enqueueTx(M_MSG_TELEMETRY, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
     }
     break;
 
@@ -160,30 +169,32 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
         p.largestEventBufferBytesUsed = _globeEventSnapshot.largestEventBufferBytesUsed;
         p.resetCountSincePowerOn = (resetCount > 255) ? 255 : resetCount;
         p.unusedRAMsincePowerOn = stackUnusedSincePowerOn;
-        _transportMaster.enqueueTx(M_MSG_TELEMETRY_EXTRA, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
+        enqueued = _transportMaster.enqueueTx(M_MSG_TELEMETRY_EXTRA, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
     }
     break;
 
     // send user settings to wire slave
     case MsgType::M_MSG_GLOBE_SETTINGS:
     {
+        Serial.println("*enq 44");
         I2C_m_globeSettings p{};
         // set rotation time is stored in globe attributes array, not in a struct
         p.rotationPeriodIndex = _globeMetrics[attributeIndex_rotTimes];      // index
         p.ledEffect = _ledStripSettings.ledEffect;
         p.ledCycleSpeed = _ledStripSettings.ledCycleSpeed;
-        _transportMaster.enqueueTx(M_MSG_GLOBE_SETTINGS, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
+        enqueued = _transportMaster.enqueueTx(M_MSG_GLOBE_SETTINGS, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
     }
     break;
 
     // send PID settings to wire slave
     case MsgType::M_MSG_PID_SETTINGS:
     {
+        Serial.println("*enq 45");
         I2C_m_PIDsettings p{};
         p.gainAdjustSteps = _pidSettings.gainAdjustSteps;
         p.difTimeCstAdjustSteps = _pidSettings.difTimeCstAdjustSteps;
         p.intTimeCstAdjustSteps = _pidSettings.intTimeCstAdjustSteps;
-        _transportMaster.enqueueTx(M_MSG_PID_SETTINGS, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
+        enqueued = _transportMaster.enqueueTx(M_MSG_PID_SETTINGS, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
     }
     break;
 
@@ -191,20 +202,22 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
     // send globe vertical position setpoint to wire slave
     case MsgType::M_MSG_VERT_POS_SETPOINT:
     {
+        Serial.println("*enq 46");
         I2C_m_vertPosSetpoint p{};
         // vertical position (in mVolt) is stored in the globe metrics array, not in a struct
         p.vertPosIndex = _globeMetrics[attributeIndex_hallmVoltRefs];
-        _transportMaster.enqueueTx(M_MSG_VERT_POS_SETPOINT, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
+        enqueued = _transportMaster.enqueueTx(M_MSG_VERT_POS_SETPOINT, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
     }
     break;
 
     // send coil phase adjustment setting to wire slave
     case MsgType::M_MSG_COIL_PHASE_ADJUST:
     {
+        Serial.println("*enq 47");
         I2C_m_coilPhaseAdjust p{};
         // set coil phase adjust is stored in the globe attributes array, not in a struct
         p.coilPhaseAdjust = _globeMetrics[attributeIndex_coilPhaseAdjust];               // 0 to 179
-        _transportMaster.enqueueTx(M_MSG_COIL_PHASE_ADJUST, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
+        enqueued = _transportMaster.enqueueTx(M_MSG_COIL_PHASE_ADJUST, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
     }
     break;
 
@@ -214,7 +227,7 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
     {
         I2C_m_masterSendStats p{};
         _transportMaster.getAndClearSendStats(p);
-        _transportMaster.enqueueTx(M_MSG_SEND_STATS, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
+        enqueued = _transportMaster.enqueueTx(M_MSG_SEND_STATS, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
     }
     break;
 
@@ -223,7 +236,7 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
     {
         I2C_m_masterReceiveStats p{};
         _transportMaster.getAndClearReceiveStats(p);
-        _transportMaster.enqueueTx(M_MSG_RECEIVE_STATS, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
+        enqueued = _transportMaster.enqueueTx(M_MSG_RECEIVE_STATS, sizeof(p), &p, S_MSG_ACK, sizeof(I2C_s_ack));
     }
     break;
 
@@ -232,40 +245,41 @@ void MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
 
     case MsgType::M_MSG_GLOBE_SETTINGS_REQ:
     {
-        _transportMaster.enqueueTx(M_MSG_GLOBE_SETTINGS_REQ, 0, nullptr, S_MSG_GLOBE_SETTINGS_SET, sizeof(I2C_s_globeSettings_set));
+        enqueued = _transportMaster.enqueueTx(M_MSG_GLOBE_SETTINGS_REQ, 0, nullptr, S_MSG_GLOBE_SETTINGS_SET, sizeof(I2C_s_globeSettings_set));
     }
     break;
 
     case MsgType::M_MSG_PID_SETTINGS_REQ:
     {
-        _transportMaster.enqueueTx(M_MSG_PID_SETTINGS_REQ, 0, nullptr, S_MSG_PID_SETTINGS_SET, sizeof(I2C_s_PIDsettings_set));
+        enqueued = _transportMaster.enqueueTx(M_MSG_PID_SETTINGS_REQ, 0, nullptr, S_MSG_PID_SETTINGS_SET, sizeof(I2C_s_PIDsettings_set));
     }
     break;
 
     case MsgType::M_MSG_VERT_POS_SETPOINT_REQ:
     {
-        _transportMaster.enqueueTx(M_MSG_VERT_POS_SETPOINT_REQ, 0, nullptr, S_MSG_VERT_POS_SETPOINT_SET, sizeof(I2C_s_vertPosSetpoint_set));
+        enqueued = _transportMaster.enqueueTx(M_MSG_VERT_POS_SETPOINT_REQ, 0, nullptr, S_MSG_VERT_POS_SETPOINT_SET, sizeof(I2C_s_vertPosSetpoint_set));
     }
     break;
 
     case MsgType::M_MSG_COIL_PHASE_ADJUST_REQ:
     {
-        _transportMaster.enqueueTx(M_MSG_COIL_PHASE_ADJUST_REQ, 0, nullptr, S_MSG_COIL_PHASE_ADJUST_SET, sizeof(I2C_s_coilPhaseAdjust_set));
+        enqueued = _transportMaster.enqueueTx(M_MSG_COIL_PHASE_ADJUST_REQ, 0, nullptr, S_MSG_COIL_PHASE_ADJUST_SET, sizeof(I2C_s_coilPhaseAdjust_set));
     }
     break;
 
     default: break;
     }
+
     msgTypeOut = MsgType::M_MSG_NONE;
-    return;
+    return enqueued;
 }
 
 
 // ========== process Wire slave reply ==========
 
 bool MessageHandling::dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action& nextAction, uint32_t& dashboardAliveAt) {
- 
-    if(!_transportMaster.applCommEnabled()){return false;}
+
+    if (!_transportMaster.applCommEnabled()) { return false; }
 
     uint8_t msgTypeIn{ MsgType::M_MSG_NONE };                   // message type received from slave
     uint8_t i2cPayloadSizeIn{ 0 };                              // payload size as reported by slave
@@ -279,7 +293,7 @@ bool MessageHandling::dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action
     }
 
     switch (msgTypeIn) {
-    // receive message acknowledge ('slave received message')
+        // receive message acknowledge ('slave received message')
     case S_MSG_ACK:
     {
         I2C_s_ack* p = reinterpret_cast<I2C_s_ack*>(plIn);
@@ -377,7 +391,7 @@ bool MessageHandling::dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action
 
     }
 
-    return true;
+    return true;        // dequeued 
 }
 
 

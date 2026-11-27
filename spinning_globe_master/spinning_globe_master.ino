@@ -682,7 +682,10 @@ void loop()
     static MsgType nextMsgTypeOut{ MsgType::M_MSG_NONE };               // next to enqueue
     static uint8_t initialMsgIndex{ 0 };
     static MsgType slaveRequestNextMsgTypeOut{ MsgType::M_MSG_NONE };   // master message type requested by slave
+    static bool readyForNext{ true };
+    static uint8_t initMsgFlags{ 0x00 };
 
+    uint8_t isInitMsg{ 0 };
     Action slaveRequestNextAction{ Action::M_ACTION_NONE };
 
     if (!messageHandling.commEnabled()) {
@@ -690,24 +693,43 @@ void loop()
         getEventOrUserCommand();                                        // get ONE event or (local mode only) assembled user command; exit anyway if none available
         processEvent();                                                 // process event, if available
         nextMsgTypeOut = M_MSG_NONE;
+        readyForNext = true;                                                   // init only
+        initMsgFlags = 0x00;
+        isInitMsg = 0x00;
     }
     else {
         // priority 1: answer slave request (requested in last (slave reply) MSG_ACK message) by sending a message
-        if (slaveRequestNextMsgTypeOut != M_MSG_NONE) { nextMsgTypeOut = slaveRequestNextMsgTypeOut; slaveRequestNextMsgTypeOut = M_MSG_NONE; }
+        if (slaveRequestNextMsgTypeOut != M_MSG_NONE) {
+            Serial.println("opt 1");
+            nextMsgTypeOut = slaveRequestNextMsgTypeOut; slaveRequestNextMsgTypeOut = M_MSG_NONE;
+            isInitMsg = 0x00;
+        }
 
         // priority 2: messages after startup
-        else if (initialMsgIndex < sizeof(initialMessages)/ sizeof(initialMessages[0])) { nextMsgTypeOut = initialMessages[initialMsgIndex++]; }
+        else if (initialMsgIndex < sizeof(initialMessages) / sizeof(initialMessages[0])) {
+            Serial.println("opt 2, enqueue ?");
+            Serial.print(readyForNext); Serial.println(!messageHandling.TxFull());
+            if (!messageHandling.TxFull()) {                                // the message will be enqueued
+                readyForNext = false;
+                nextMsgTypeOut = initialMessages[initialMsgIndex++]; Serial.println("  -- do");
+            }
+            isInitMsg = 0x01;
+        }
 
         // priority 3: messages in response to an ISR event (or user command, but none are available in 'wire comm' mode)
         else {
+            Serial.println("opt 3");
             getEventOrUserCommand();                                        // get ONE event or (local mode only) assembled user command; exit anyway if none available
             nextMsgTypeOut = processEvent();                                // process event, if available
+            isInitMsg = 0x00;
         }
     }
 
-    messageHandling.enqueueI2CmessageToSlave(nextMsgTypeOut);           // if outgoing i2c message available, enqueue
+    if (messageHandling.enqueueI2CmessageToSlave(nextMsgTypeOut)) { initMsgFlags = (initMsgFlags << 1) | isInitMsg; };           // if outgoing i2c message available, enqueue
     messageHandling.sendAndReceiveMessage();                            // SEND and RECEIVE (returns 'no error' or master or slave message error number)
-    messageHandling.dequeueI2CmessageFromSlave(slaveRequestNextMsgTypeOut, slaveRequestNextAction, dashboardIsAliveAt);   // if incoming i2c message available, dequeue
+    if (messageHandling.dequeueI2CmessageFromSlave(slaveRequestNextMsgTypeOut, slaveRequestNextAction, dashboardIsAliveAt)) {   // if incoming i2c message available, dequeue
+        if (initMsgFlags & 0x01) { initialMsgIndex++; readyForNext = true;}; initMsgFlags >> 1;         // initial message reply ? get ready for next
+    };   
     handleActions(slaveRequestNextAction);
 
     // stop ring or alarm if contact with dashboard lost

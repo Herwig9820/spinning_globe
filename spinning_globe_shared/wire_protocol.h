@@ -283,19 +283,28 @@ namespace WireTransport {
         S_CTRL_BUSY,                        // slave reply is not yet ready
         S_CTRL_READY,                       // slave reply is ready
 
-        // control messages: compare master and slave wire versions and resync master and slave messages (lockstep send / receive)  
+        // control MESSAGES (wire frame header, checksum no payload): compare master and slave wire versions and resync master and slave messages (lockstep send / receive)  
         M_CTRL_MSG_RESYNC = 0x10,           // message sent after reset or lockstep sync error, carries master wire version; no payload
         S_CTRL_MSG_RESYNC,                  // reply to master resync message 
     };
 }
 
+namespace ResyncReason {
+    enum : uint8_t {
+        // The master starts a handshake on any of :
+        RR_MASTER_RESET = 0x00,        // master was reset
+        RR_SEQ_MISMATCH,               // a sequence number mismatch                          (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_RECEIVE)
+        RR_SIGN_OF_LIFE_TIMEOUT,       // no sign of life from the slave within the timeout   (TransportMaster::sendAndReceiveMessage()): beginning)
+        RR_SLAVE_REQUESTS_RESYNC       // S_CTRL_WAIT_SYNC byte received in answer to a poll  (TransportMaster::sendAndReceiveMessage(): state == MasterState::MS_POLL_UNTIL_SLAVE_READY)
+    };
+}
 
 enum MsgType : uint8_t {
 
-    // 0x00 - 0x1f RESERVED for CONTROL SIGNALS between master and slave libraries
+    // 0x00 - 0x1f RESERVED for CONTROL SIGNALS and CONTROL MESSAGES between master and slave libraries
 
 
-    // ========== 0x20–0x3F: master → slave (bit b2 clear) ==========
+    // ========== 0x20–0x3F: master → slave (bit b2 clear) APPLICATION MESSAGES ==========
 
     M_MSG_NONE = 0x20,
     M_MSG_PING = 0x22,                  // no payload, but expects ack msg back

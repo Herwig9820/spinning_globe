@@ -60,7 +60,7 @@ void printWelcome();
 void setup()
 {
     Serial.begin(115200);
-    delay(5000);
+    delay(5000);//// lager
     printWelcome();
 
     setenv("TZ", timeHelpers::TZ_BELGIUM, 1);

@@ -59,6 +59,7 @@ cd "C:\Program Files\Mosquitto"
 ### PowerShell pitfalls (why cmd is the default)
 - Executables in the current folder need a `.\` prefix: `.\mosquitto_passwd ...`
 - An executable given as a quoted full path needs `&` in front: `& "C:\Program Files\Mosquitto\mosquitto.exe" ...`
+- `sc` is an alias for `Set-Content`: `sc query mosquitto` prints nothing and silently creates a file named `query` in the current folder. Use `sc.exe query mosquitto` instead.
 
 ### cmd pitfalls
 - `<` `>` `&` `|` `^` have special meaning. A placeholder like `<user>` is read as a file redirection, giving *"The system cannot find the file specified."* (This is why this doc uses `[...]`.)
@@ -184,6 +185,18 @@ Admin cmd. One-liners. What each accomplishes:
 Notes:
 - **Firewall rules don't filter traffic from the laptop to itself.** Tests from localhost prove nothing about the firewall; test from the Pi or the ESP32.
 - **The network profile applies per network.** The Wi-Fi network must be Private too, not only Ethernet.
+
+### ⚠ After every move between locations: check the network profile
+- **Windows may register a known network as a new one** and give it the default `Public` profile. It identifies a network mainly by the router's MAC address plus the adapter used.
+- **Possible triggers:** a router or modem firmware update, reset or replacement; a different dock or USB-Ethernet adapter; a Windows feature update.
+- **Recognisable by a number appended to the name**, e.g. `homeNet1 2`.
+- **On a `Public` network, the 1883 rule and mDNS are both closed.** The ESP32 then fails with `state=-2` (seen 18 Nov 2026, back at Merelbeke).
+
+Check first, before anything else (admin cmd):
+```
+powershell -Command "Get-NetConnectionProfile"
+```
+If the active adapter shows `Public`, set it to Private with the `Set-NetConnectionProfile` command above. The ESP32 reconnects by itself within seconds.
 
 ---
 
@@ -386,7 +399,7 @@ Gives remote access to the test Node-RED dashboard from your own devices, just a
   - authenticated devices on your own tailnet
 - **No open router ports or port forwarding**, the same as production.
 - **Consequence:** every device on the tailnet can open the flow editor, not only the dashboard.
-- **Read-only gate:** a Tailscale client arrives from a `100.x` address, not from the LAN, so the local-access gate (`socketIp`) should keep PID control locked, the same as production. Expected, but not yet verified.
+- **Read-only gate:** a Tailscale client arrives from a `100.x` address, not from the LAN, so the local-access gate (`socketIp`) keeps PID control locked, the same as production. Verified 11 Oct 2026.
 
 ### Limits
 - Only reachable while the laptop is awake and online.
@@ -401,11 +414,14 @@ Phone with Wi-Fi **off** (mobile data only) and Tailscale connected → open the
 
 Each step proves one more link in the chain. Don't skip ahead.
 
+### Step 0: after a move between locations
+Check the network profile first (section 4). It must be `Private`.
+
 ### Step 1: broker running
 ```
 sc query mosquitto
 ```
-Expect `RUNNING`, still running a few seconds later.
+Expect `RUNNING`, still running a few seconds later. In PowerShell, type `sc.exe`, not `sc`.
 
 ### Step 2: local publish/subscribe (two admin cmd windows, Mosquitto folder)
 Window 1:
@@ -491,6 +507,8 @@ The log file existing at all proves the new config was loaded; local-only mode w
 | `mosquitto_sub` hangs silently | Not a fault: connected and waiting | Publish something |
 | `ssh` to the Pi hangs | Bitwarden *Enable SSH agent* ticked without keys in Bitwarden | Untick it in Bitwarden settings |
 | `Ctrl+V` does nothing in SSH | Classic console passes it to the Pi | Right-click, or use Windows Terminal |
-| ESP32 `state=-2` with a correct broker name | Name passed to `setServer()`; PubSubClient tried unicast DNS | Pass the resolved `IPAddress` |
+| ESP32 `state=-2` after moving location, worked before | Windows registered the network as new (`[name] 2`) with the `Public` profile, which closes 1883 and mDNS | `Get-NetConnectionProfile`, then `Set-NetConnectionProfile ... -NetworkCategory Private` (section 4) |
+| ESP32 `state=-2` right after a firmware change, broker name correct | Name passed to `setServer()`; PubSubClient tried unicast DNS | Pass the resolved `IPAddress` |
+| `sc query mosquitto` prints nothing (PowerShell) | `sc` is PowerShell's alias for `Set-Content`; it created a file `query` | Use `sc.exe`; delete the stray `query` file |
 | Broker "unreachable" although Mosquitto runs (ESP32) | `MDNS.begin()` failed, so every resolve fails | Check the logged `mDNSsuccess` |
 | Dashboard unreachable via Tailscale | Port 1880 blocked, or Tailscale adapter not Private | Node-RED firewall rule and adapter profile (section 8) |
