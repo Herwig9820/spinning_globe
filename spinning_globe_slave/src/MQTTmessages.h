@@ -33,14 +33,14 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #ifndef FG_MQTT_MESSAGES_h
 #define FG_MQTT_MESSAGES_h
 
-#include "../secrets.h"
+#include <spinning_globe_secrets.h>         // in library folder spinning_globe_secrets
 #include "bridge_context.h"
 
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <PubSubClient.h>
 
-class Diagnostics;              // forward declaration
+class Diagnostics;                          // forward declaration
 
 class MQTTmessages {
 

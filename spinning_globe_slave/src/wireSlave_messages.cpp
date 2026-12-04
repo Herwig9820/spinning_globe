@@ -33,7 +33,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include "wireSlave_messages.h"
 
 #include "json_helpers.h"
-#include "shared/wire_hw_config.h"
+#include <wire_hw_config.h>		        // in library folder spinning_globe_shared
 
 WireSlaveMessages::WireSlaveMessages(SharedContext& sharedContext) : _sharedContext(sharedContext) {
 };
@@ -45,11 +45,12 @@ bool WireSlaveMessages::loop() {
 
     static uint32_t lastCommStatsAt{ millis() };
 
-    uint8_t messageTypeIn{};          // as received
-    uint8_t payloadSizeIn{};          // as received
+    uint8_t messageTypeIn{};            // as received
+    uint8_t payloadSizeIn{};            // as received
     uint8_t msgSequence{};
     uint8_t payloadIn[MASTER_PAYLOAD_MAX];
 
+    wireSlave.appLayerUp();
     wireSlave.superviseWire();
 
     // periodically, calculate wire comm. quality and publish to MQTT (2560 = 20 x 128 ms)
@@ -71,55 +72,55 @@ bool WireSlaveMessages::loop() {
 
     switch (messageTypeIn)
     {
-       // ========== message types in: RECEIVE DATA from wire master after an event ==========
+        // ========== message types in: RECEIVE DATA from wire master after an event ==========
 
-        case MsgType::M_MSG_PING:
-        {
-            // a wire master ping message does not trigger an MQTT message, but master expects an ack reply
-            // pings are sent often to (1) get fast ACK replies, possibly containing requests, (2) be used as slave comm. stat. input
-            replyAndFlagSlaveDataAvailable(msgSequence);
-            pingCount++;
-        }
-        break;
+    case MsgType::M_MSG_PING:
+    {
+        // a wire master ping message does not trigger an MQTT message, but master expects an ack reply
+        // pings are sent often to (1) get fast ACK replies, possibly containing requests, (2) be used as slave comm. stat. input
+        replyAndFlagSlaveDataAvailable(msgSequence);
+        pingCount++;
+    }
+    break;
 
-        case MsgType::M_MSG_STATUS:
-        {
-            I2C_m_status* pStatus = reinterpret_cast<I2C_m_status*>(payloadIn);
-            convertGlobeStatusToMQTT(pStatus);
-            replyAndFlagSlaveDataAvailable(msgSequence);
-        }
-        break;
+    case MsgType::M_MSG_STATUS:
+    {
+        I2C_m_status* pStatus = reinterpret_cast<I2C_m_status*>(payloadIn);
+        convertGlobeStatusToMQTT(pStatus);
+        replyAndFlagSlaveDataAvailable(msgSequence);
+    }
+    break;
 
-        case MsgType::M_MSG_GREENWICH:
-        {
-            I2C_m_greenwich* pGreenwich = reinterpret_cast<I2C_m_greenwich*>(payloadIn);
-            convertGlobeGreenwichCueToMQTT(pGreenwich);
-            replyAndFlagSlaveDataAvailable(msgSequence);
-        }
-        break;
+    case MsgType::M_MSG_GREENWICH:
+    {
+        I2C_m_greenwich* pGreenwich = reinterpret_cast<I2C_m_greenwich*>(payloadIn);
+        convertGlobeGreenwichCueToMQTT(pGreenwich);
+        replyAndFlagSlaveDataAvailable(msgSequence);
+    }
+    break;
 
-        case MsgType::M_MSG_TELEMETRY:
-        {
-            I2C_m_telemetry* pTelemetry = reinterpret_cast<I2C_m_telemetry*>(payloadIn);
-            convertTelemetryToMQTT(pTelemetry);
-            replyAndFlagSlaveDataAvailable(msgSequence);
-        }
-        break;
+    case MsgType::M_MSG_TELEMETRY:
+    {
+        I2C_m_telemetry* pTelemetry = reinterpret_cast<I2C_m_telemetry*>(payloadIn);
+        convertTelemetryToMQTT(pTelemetry);
+        replyAndFlagSlaveDataAvailable(msgSequence);
+    }
+    break;
 
-        case MsgType::M_MSG_TELEMETRY_EXTRA:
-        {
-            I2C_m_telemetry_extra* pTelemetryExtra = reinterpret_cast<I2C_m_telemetry_extra*>(payloadIn);
-            convertTelemetryExtraToMQTT(pTelemetryExtra);
-            replyAndFlagSlaveDataAvailable(msgSequence);
-        }
-        break;
+    case MsgType::M_MSG_TELEMETRY_EXTRA:
+    {
+        I2C_m_telemetry_extra* pTelemetryExtra = reinterpret_cast<I2C_m_telemetry_extra*>(payloadIn);
+        convertTelemetryExtraToMQTT(pTelemetryExtra);
+        replyAndFlagSlaveDataAvailable(msgSequence);
+    }
+    break;
 
 
-        // ========== message types in: RECEIVE DATA from wire master when requested by slave ==========
+    // ========== message types in: RECEIVE DATA from wire master when requested by slave ==========
 
-        // receive wire master library tx stats 
-        case MsgType::M_MSG_SEND_STATS:
-        {
+    // receive wire master library tx stats 
+    case MsgType::M_MSG_SEND_STATS:
+    {
         // detailed master-side statistics are not used to calculate wire comm. quality
         /*
             I2C_m_masterSendStats* pMasterSendStats = reinterpret_cast<I2C_m_masterSendStats*>(payloadIn);
@@ -127,13 +128,13 @@ bool WireSlaveMessages::loop() {
             wireStatSummary.masterErrorMsgCount += pMasterSendStats->errorMsgCount();  // let aside retry warnings
             pMasterSendStats->zeroMembers();
         */
-            replyAndFlagSlaveDataAvailable(msgSequence);
-        }
-        break;
+        replyAndFlagSlaveDataAvailable(msgSequence);
+    }
+    break;
 
-        // receive wire master library rx stats
-        case MsgType::M_MSG_RECEIVE_STATS:
-        {
+    // receive wire master library rx stats
+    case MsgType::M_MSG_RECEIVE_STATS:
+    {
         // detailed master-side statistics are not used to calculate wire comm. quality
         /*
             I2C_m_masterReceiveStats* pMasterReceiveStats = reinterpret_cast<I2C_m_masterReceiveStats*>(payloadIn);
@@ -141,82 +142,82 @@ bool WireSlaveMessages::loop() {
             wireStatSummary.masterErrorMsgCount += pMasterReceiveStats->errorMsgCount();
             pMasterReceiveStats->zeroMembers();
         */
-            replyAndFlagSlaveDataAvailable(msgSequence);
-        }
-        break;
+        replyAndFlagSlaveDataAvailable(msgSequence);
+    }
+    break;
 
-        // receive globe settings from master (changeable globe attributes)
-        case MsgType::M_MSG_GLOBE_SETTINGS:
-        {
-            I2C_m_globeSettings* pGlobeIn = reinterpret_cast<I2C_m_globeSettings*>(payloadIn);
-            convertGlobeSettingsToMQTT(pGlobeIn);
-            replyAndFlagSlaveDataAvailable(msgSequence);
-        }
-        break;
+    // receive globe settings from master (changeable globe attributes)
+    case MsgType::M_MSG_GLOBE_SETTINGS:
+    {
+        I2C_m_globeSettings* pGlobeIn = reinterpret_cast<I2C_m_globeSettings*>(payloadIn);
+        convertGlobeSettingsToMQTT(pGlobeIn);
+        replyAndFlagSlaveDataAvailable(msgSequence);
+    }
+    break;
 
-        // receive PID controller settings from master
-        case MsgType::M_MSG_PID_SETTINGS:
-        {
-            I2C_m_PIDsettings* pPIDin = reinterpret_cast<I2C_m_PIDsettings*>(payloadIn);
-            convertPIDsettingsToMQTT(pPIDin);
-            replyAndFlagSlaveDataAvailable(msgSequence);
-        }
-        break;
+    // receive PID controller settings from master
+    case MsgType::M_MSG_PID_SETTINGS:
+    {
+        I2C_m_PIDsettings* pPIDin = reinterpret_cast<I2C_m_PIDsettings*>(payloadIn);
+        convertPIDsettingsToMQTT(pPIDin);
+        replyAndFlagSlaveDataAvailable(msgSequence);
+    }
+    break;
 
-        // receive vertical position setpoint (mV) from master
-        case MsgType::M_MSG_VERT_POS_SETPOINT:
-        {
-            I2C_m_vertPosSetpoint* pVertPosIn = reinterpret_cast<I2C_m_vertPosSetpoint*>(payloadIn);
-            convertVertPosSetpointToMQTT(pVertPosIn);
-            replyAndFlagSlaveDataAvailable(msgSequence);
-        }
-        break;
+    // receive vertical position setpoint (mV) from master
+    case MsgType::M_MSG_VERT_POS_SETPOINT:
+    {
+        I2C_m_vertPosSetpoint* pVertPosIn = reinterpret_cast<I2C_m_vertPosSetpoint*>(payloadIn);
+        convertVertPosSetpointToMQTT(pVertPosIn);
+        replyAndFlagSlaveDataAvailable(msgSequence);
+    }
+    break;
 
-        // receive coil phase adjust (degrees) from master
-        case MsgType::M_MSG_COIL_PHASE_ADJUST:
-        {
-            I2C_m_coilPhaseAdjust* pCoilPhaseIn = reinterpret_cast<I2C_m_coilPhaseAdjust*>(payloadIn);
-            convertCoilPhaseAdjustmentToMQTT(pCoilPhaseIn);
-            replyAndFlagSlaveDataAvailable(msgSequence);
-        }
-        break;
+    // receive coil phase adjust (degrees) from master
+    case MsgType::M_MSG_COIL_PHASE_ADJUST:
+    {
+        I2C_m_coilPhaseAdjust* pCoilPhaseIn = reinterpret_cast<I2C_m_coilPhaseAdjust*>(payloadIn);
+        convertCoilPhaseAdjustmentToMQTT(pCoilPhaseIn);
+        replyAndFlagSlaveDataAvailable(msgSequence);
+    }
+    break;
 
-        // ========== message types in: RECEIVE REQUEST from master to send data to master ==========
+    // ========== message types in: RECEIVE REQUEST from master to send data to master ==========
 
-        case MsgType::M_MSG_GLOBE_SETTINGS_REQ:
-        {
-            // but master needs to observe a delay between this message it sent and the response expected, because this response will only be enqueued now.
-            // alternatively, let the slave first inform the master that data is available and let the master then request to send it
-            // note: lockStep. Answer is mandatory, even if no data available yet (master can test .slaveHasData)
-            wireSlave.pushOutgoingWireMsg(MsgType::S_MSG_GLOBE_SETTINGS_SET, &_sharedContext.committedGlobeSettings, sizeof(I2C_s_globeSettings_set), msgSequence);
-            _sharedContext.committedGlobeSettings.slaveHasData = 0;
-        }
-        break;
+    case MsgType::M_MSG_GLOBE_SETTINGS_REQ:
+    {
+        // but master needs to observe a delay between this message it sent and the response expected, because this response will only be enqueued now.
+        // alternatively, let the slave first inform the master that data is available and let the master then request to send it
+        // note: lockStep. Answer is mandatory, even if no data available yet (master can test .slaveHasData)
+        wireSlave.pushOutgoingWireMsg(MsgType::S_MSG_GLOBE_SETTINGS_SET, &_sharedContext.committedGlobeSettings, sizeof(I2C_s_globeSettings_set), msgSequence);
+        _sharedContext.committedGlobeSettings.slaveHasData = 0;
+    }
+    break;
 
-        case MsgType::M_MSG_PID_SETTINGS_REQ:
-        {
-            wireSlave.pushOutgoingWireMsg(MsgType::S_MSG_PID_SETTINGS_SET, &_sharedContext.committedPIDsettings, sizeof(I2C_s_PIDsettings_set), msgSequence);
-            _sharedContext.committedPIDsettings.slaveHasData = 0;
-        }
-        break;
+    case MsgType::M_MSG_PID_SETTINGS_REQ:
+    {
+        wireSlave.pushOutgoingWireMsg(MsgType::S_MSG_PID_SETTINGS_SET, &_sharedContext.committedPIDsettings, sizeof(I2C_s_PIDsettings_set), msgSequence);
+        _sharedContext.committedPIDsettings.slaveHasData = 0;
+    }
+    break;
 
-        case MsgType::M_MSG_VERT_POS_SETPOINT_REQ:
-        {
-            wireSlave.pushOutgoingWireMsg(S_MSG_VERT_POS_SETPOINT_SET, &_sharedContext.committedVertPosSetpoint, sizeof(I2C_s_vertPosSetpoint_set), msgSequence);
-            _sharedContext.committedVertPosSetpoint.slaveHasData = 0;
-        }
-        break;
+    case MsgType::M_MSG_VERT_POS_SETPOINT_REQ:
+    {
+        wireSlave.pushOutgoingWireMsg(S_MSG_VERT_POS_SETPOINT_SET, &_sharedContext.committedVertPosSetpoint, sizeof(I2C_s_vertPosSetpoint_set), msgSequence);
+        _sharedContext.committedVertPosSetpoint.slaveHasData = 0;
+    }
+    break;
 
-        case MsgType::M_MSG_COIL_PHASE_ADJUST_REQ:
-        {
-            wireSlave.pushOutgoingWireMsg(S_MSG_COIL_PHASE_ADJUST_SET, &_sharedContext.committedCoilPhaseAdjust, sizeof(I2C_s_coilPhaseAdjust_set), msgSequence);
-            _sharedContext.committedCoilPhaseAdjust.slaveHasData = 0;
-        }
-        break;
+    case MsgType::M_MSG_COIL_PHASE_ADJUST_REQ:
+    {
+        wireSlave.pushOutgoingWireMsg(S_MSG_COIL_PHASE_ADJUST_SET, &_sharedContext.committedCoilPhaseAdjust, sizeof(I2C_s_coilPhaseAdjust_set), msgSequence);
+        _sharedContext.committedCoilPhaseAdjust.slaveHasData = 0;
+    }
+    break;
 
-        default:
-        {}  // unknown message type: do nothing (master will time out)
-        break;
+    default:
+    {}  // unknown message type: do nothing (master will time out)
+    break;
 
     }
     return true;
@@ -349,15 +350,15 @@ void WireSlaveMessages::prepareWirecommStatsForMQTT() {
     // - rx: count number of valid pings received in period (master pings each 128 ms, the 8th ping is replaced by a status message which is not counted)
     // - tx: calculate ratio of sent messages without error / all sent attempts
     // multiply the two (valid because of lockstep)
-    
+
     // calculate rx quality
-    static uint32_t prevEvalMs{0};
+    static uint32_t prevEvalMs{ 0 };
     static float pingCarry{ 0.f };
 
     uint32_t now = millis();
     uint32_t elapsed = now - prevEvalMs;                     // wrap-safe
     prevEvalMs = now;
-    float expectedPingCount = elapsed * 7.0f / 1024.0f; 
+    float expectedPingCount = elapsed * 7.0f / 1024.0f;
 
     // edge jitter moves one ping between adjacent windows (-1/+1 pairs): absorb via carry, clipped to ±1
     // carry reaching -2 = two pings cumulatively unaccounted for; which time windows they belong to cannot be determined
@@ -482,26 +483,26 @@ topic      bridge      message
       -->                           Node-RED publishes PID settings. PID settings record is temporarily stored in the 'pending' stage of the
                                     intermediate PID settings buffer overwriting any previous message stored there.
                                     The pending record will be promoted to 'committed' at the next ACK reply opportunity, provided the committed slot is empty.
-                      
+
                   <--               Spinning globe (wire master) transmits a message requiring an ACK response
-                      
+
                   -->               Wire slave replies with ACK message, payload is 'wire master must request PID settings'
                                     A next ACK reply 'wire master must publish PID settings' is temporarily stored in intermediate ACK reply queue.
                                     It will be sent at the next ACK reply opportunity.
                                     This ensures the committed settings are confirmed back to MQTT once the master has accepted them.
-                      
+
                   <--               Spinning globe requests the PID settings
-                      
+
                   -->               The PID settings (in the slave's intermediate PID settings buffer) are sent to the spinning globe
-                      
+
                   <--               Spinning globe (wire master) transmits a message requiring an ACK response
-                      
+
                   -->               Wire slave replies with ACK message, payload (popped from common intermediate buffer) is 'wire master must publish PID settings'
-                      
+
                   <--               The spinning globe transmits the PID settings
-                      
+
                   -->               An ACK message is sent to the spinning globe
-                      
+
       <--                           Wire slave publishes the received PID settings to MQTT
 
 */

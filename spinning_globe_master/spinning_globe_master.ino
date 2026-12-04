@@ -24,7 +24,7 @@ See GitHub for more information and documentation: https://github.com/Herwig9820
 A complete description of this project can be found here:
 https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
-===============================================================================================
+
 Spinning globe extension: using the Wire interface to exchange messages with an Arduino nano esp32.
 ---------------------------------------------------------------------------------------------------
 Include this line:
@@ -39,20 +39,21 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 */
 
 
-#include <LiquidCrystal.h>                                  // LCD
-#include <util/atomic.h>                                    // atomic operations
-#include <avr/wdt.h>                                        // watchdog timer
-#include <limits.h>                                         // specific constants
+#include <LiquidCrystal.h>                                      // LCD
+#include <util/atomic.h>                                        // atomic operations
+#include <avr/wdt.h>                                            // watchdog timer
+#include <limits.h>                                             // specific constants
 
-#include "src/shared/wire_hw_config.h"
+#include <wire_hw_config.h>                                     // library folder spinning_globe_shared
 #include "src/master_context.h"
-#if WITH_WIRE_COMM                                          // 0: earlier floating globe version without WiFi
+
+#if WITH_WIRE_COMM                                              // 0: earlier floating globe version without WiFi
 #include "src/master_messages.h"
 #include "src/shared/wire_protocol.h"  
 #endif
 
 #define SPINNING_GLOBE_VERSION 2.00
-#define BOARD_VERSION 101                                   // main globe board version: 100 = hardware v1, 101 = v1 rev A and B
+#define BOARD_VERSION 101                                       // main globe board version: 100 = hardware v1, 101 = v1 rev A and B
 
 // ========== enumerations ==========
 
@@ -60,9 +61,9 @@ enum userCmds :int {
     uNoCmd = -1,
     uPrevious, uNext, uDown, uUp, uEdit, uReset, uCancel, uShowAll, uLive, uTimeStamp, uHelp,   // cmds without parameters: 0 - 99
     uAttributeChangeMode = 20,
-    uMeasure = 100,                                                                             // cmds with 1 parameter: 100-199
-    uLedstripSettings = 200,                                                                    // cmds with 2 parameters: 200-299
-    uUnknownCmd = 999                                                                           // unknown command receives code 999
+    uMeasure = 100,                                             // cmds with 1 parameter: 100-199
+    uLedstripSettings = 200,                                    // cmds with 2 parameters: 200-299
+    uUnknownCmd = 999                                           // unknown command receives code 999
 };
 
 
@@ -200,7 +201,7 @@ constexpr const char* const globeMetricsLabels[] PROGMEM = { str_rotTimeSet, str
 static_assert(globeMetricsCount == sizeof(globeMetricsLabels) / sizeof(globeMetricsLabels[0]), "review globe metrics count");
 
 // globe attributes: '1': editable setting / '0': calculated value
-constexpr long const globeMetrics_editableFlags{ 0b11110000000010000001 };                         // LSB: first globe selGlobeAttribute in list
+constexpr long const globeMetrics_editableFlags{ 0b11110000000010000001 };          // LSB: first globe selGlobeAttribute in list
 
 
 constexpr uint8_t eepromByteIndex_rotTime{ 0 };
@@ -406,8 +407,9 @@ SmoothedMeasurements smoothedMeasurements{};
 PIDsettings pidSettings{};
 LedStripSettings ledStripSettings{};
 
-LedStripCtrl ledStripCtrl{};                                                // led strip control 
-uint8_t colorGammaCorrected[LSbrightnessItemCount + 1]{ 0xFF, 0x00, 0x00, 0x00 };    // ledstrip: for each led color 4 bytes: 0xFF and 3 8-bit RGB values, gamma corrected. Main led: first byte is not used 
+LedStripCtrl ledStripCtrl{};                                    // led strip control 
+// ledstrip: for each led color 4 bytes: 0xFF and 3 8-bit RGB values, gamma corrected. Main led: first byte is not used 
+uint8_t colorGammaCorrected[LSbrightnessItemCount + 1]{ 0xFF, 0x00, 0x00, 0x00 };
 
 // pointers into event message buffer
 FastRateData* fastRateDataPtr;
@@ -439,7 +441,7 @@ void processEvent();
 void processCommand();                                          // process one user command, if available
 void checkSwitches(bool forceSwitchCheck = false);              // if SW3 to SW0 to be interpreted as switches only (instead of buttons
 
-void writeStatus();                                             // 
+void writeStatus();
 void writeAttributeLabelAndValue();                             // print on event or on command
 
 
@@ -479,11 +481,11 @@ void setup()
         resetCount++;
     }
 
-    Serial.begin(115200);                                       // baud rate as entered
+    Serial.begin(115200);
+
 #if     !WITH_WIRE_COMM
     lcd.begin(16, 2);                                           // 16 characters, 2 rows
 #endif
-    delay(4000);
 
     // ========== hardware: initialize ports ==========
 
@@ -498,8 +500,8 @@ void setup()
     pinMode(A3, INPUT_PULLUP);                                  // not used
 #endif
 
-    pinMode(A4, INPUT_PULLUP);                                  // not used
-    pinMode(A5, INPUT_PULLUP);                                  // not used
+    pinMode(A4, INPUT_PULLUP);                                  // wire SDA
+    pinMode(A5, INPUT_PULLUP);                                  // wire SCL
 
     PORTC = (PORTC | portC_IOdisableBit);                       // disable I/O hardware
 
@@ -678,64 +680,78 @@ void loop()
 #if WITH_WIRE_COMM
 
     constexpr MsgType initialMessages[4]{ M_MSG_GLOBE_SETTINGS, M_MSG_PID_SETTINGS, M_MSG_VERT_POS_SETPOINT, M_MSG_COIL_PHASE_ADJUST };
+    constexpr int8_t initialMessagesCount{ sizeof(initialMessages) / sizeof(initialMessages[0]) };
 
     static MsgType nextMsgTypeOut{ MsgType::M_MSG_NONE };               // next to enqueue
-    static uint8_t initialMsgIndex{ 0 };
     static MsgType slaveRequestNextMsgTypeOut{ MsgType::M_MSG_NONE };   // master message type requested by slave
-    static bool readyForNext{ true };
-    static uint8_t initMsgFlags{ 0x00 };
 
-    uint8_t isInitMsg{ 0 };
+    // control sending initial master messages after enabling wire comm. 
+    static uint8_t initialMsgIndex{ 0 };
+    static bool initialMsgInFlight{ false };
+    static bool msgHandled{ true };
+    static bool appMsgReplyOK{ false };                                 // init
+
+
     Action slaveRequestNextAction{ Action::M_ACTION_NONE };
 
-    if (!messageHandling.commEnabled()) {
-        initialMsgIndex = 0; slaveRequestNextMsgTypeOut = M_MSG_NONE;   // keep initialised (once wire comm. is enabled, restart with initial messages) 
+    if (!messageHandling.commEnabled()) {                               // even if slave app layer not yet active
+        slaveRequestNextMsgTypeOut = M_MSG_NONE;   // keep initialized (once wire comm. is enabled, restart with initial messages) 
         getEventOrUserCommand();                                        // get ONE event or (local mode only) assembled user command; exit anyway if none available
         processEvent();                                                 // process event, if available
         nextMsgTypeOut = M_MSG_NONE;
-        readyForNext = true;                                                   // init only
-        initMsgFlags = 0x00;
-        isInitMsg = 0x00;
+
+        // control sending initial master messages after enabling wire comm. 
+        initialMsgIndex = 0;
+        initialMsgInFlight = false;
+        msgHandled = true;
+        appMsgReplyOK = false;
     }
     else {
         // priority 1: answer slave request (requested in last (slave reply) MSG_ACK message) by sending a message
         if (slaveRequestNextMsgTypeOut != M_MSG_NONE) {
-            Serial.println("opt 1");
+#if DEBUG_WIRE_MASTER
+            Serial.println(F("** 1"));
+#endif
             nextMsgTypeOut = slaveRequestNextMsgTypeOut; slaveRequestNextMsgTypeOut = M_MSG_NONE;
-            isInitMsg = 0x00;
         }
 
         // priority 2: messages after startup
-        else if (initialMsgIndex < sizeof(initialMessages) / sizeof(initialMessages[0])) {
-            Serial.println("opt 2, enqueue ?");
-            Serial.print(readyForNext); Serial.println(!messageHandling.TxFull());
-            if (!messageHandling.TxFull()) {                                // the message will be enqueued
-                readyForNext = false;
-                nextMsgTypeOut = initialMessages[initialMsgIndex++]; Serial.println("  -- do");
+        else if (initialMsgIndex < initialMessagesCount) {
+            if (msgHandled && (initialMsgIndex < initialMessagesCount)) {
+#if DEBUG_WIRE_MASTER
+                Serial.println(F("** 2"));
+#endif
+                nextMsgTypeOut = initialMessages[initialMsgIndex]; initialMsgInFlight = true;
             }
-            isInitMsg = 0x01;
         }
 
         // priority 3: messages in response to an ISR event (or user command, but none are available in 'wire comm' mode)
         else {
-            Serial.println("opt 3");
-            getEventOrUserCommand();                                        // get ONE event or (local mode only) assembled user command; exit anyway if none available
-            nextMsgTypeOut = processEvent();                                // process event, if available
-            isInitMsg = 0x00;
+            getEventOrUserCommand();                // get ONE event or (local mode only) assembled user command; exit anyway if none available
+            nextMsgTypeOut = processEvent();        // process event, if available
+            if (nextMsgTypeOut != M_MSG_NONE) {
+#if DEBUG_WIRE_MASTER
+                Serial.println(F("** 3"));
+#endif
+            }
         }
     }
 
-    if (messageHandling.enqueueI2CmessageToSlave(nextMsgTypeOut)) { initMsgFlags = (initMsgFlags << 1) | isInitMsg; };           // if outgoing i2c message available, enqueue
-    messageHandling.sendAndReceiveMessage();                            // SEND and RECEIVE (returns 'no error' or master or slave message error number)
-    if (messageHandling.dequeueI2CmessageFromSlave(slaveRequestNextMsgTypeOut, slaveRequestNextAction, dashboardIsAliveAt)) {   // if incoming i2c message available, dequeue
-        if (initMsgFlags & 0x01) { initialMsgIndex++; readyForNext = true;}; initMsgFlags >> 1;         // initial message reply ? get ready for next
-    };   
+    // during initial message phase, only ONE message is in flight at any one time -> sendAndReceiveMessage() arguments report status of LAST msg enqueued
+    messageHandling.enqueueI2CmessageToSlave(nextMsgTypeOut);
+    messageHandling.sendAndReceiveMessage(msgHandled, appMsgReplyOK);       // SEND and RECEIVE (returns 'no error' or master or slave message error number)
+    messageHandling.dequeueI2CmessageFromSlave(slaveRequestNextMsgTypeOut, slaveRequestNextAction, dashboardIsAliveAt);   // if incoming i2c message available, dequeue
     handleActions(slaveRequestNextAction);
+
+    if (initialMsgInFlight && msgHandled) {         // initial message in flight was handled ? (with or without error). Reset to 'not handled' 
+        if (appMsgReplyOK) { initialMsgIndex++; }   // if valid reply received, add one to initial msg index
+        initialMsgInFlight = false;                 // reset flag
+    }
 
     // stop ring or alarm if contact with dashboard lost
     if (millis() - dashboardIsAliveAt > DASHBOARD_ALIVE_TIMEOUT) { visualRing.stopRing(); }
 
-#if PRINT_STATUS_IN_WIRE_COMM_MODE
+#if DEBUG_WIRE_COMM_MODE_STATUS
     writeStatus();
 #endif
 
@@ -781,8 +797,8 @@ void getISRevent() {
     // select an ISR event (greenwich, status change, second cue, blink, fast rate data events, ...) for processing
     // note that pressing and releasing HW buttons results in updating a character buffer, NOT in setting an event
 
-    globeEvents.takeSnapshot(&globeEventSnapshot);                          // current event status (active event data & statistics)
-    ISRevent = globeEventSnapshot.activeEventType;                          // event type to process now (oldest), if any
+    globeEvents.takeSnapshot(&globeEventSnapshot);          // current event status (active event data & statistics)
+    ISRevent = globeEventSnapshot.activeEventType;          // event type to process now (oldest), if any
 
     // handle ISR events
     if (ISRevent != eNoEvent) {
@@ -1342,7 +1358,7 @@ void checkUnusedRam() {
 
 #if WITH_WIRE_COMM
 
-#if PRINT_STATUS_IN_WIRE_COMM_MODE
+#if DEBUG_WIRE_COMM_MODE_STATUS
 
 // ========== write status and other info to LCD and Serial ==========
 void writeStatus() {
@@ -1394,7 +1410,7 @@ void writeStatus() {
         Serial.print(F("led timing>    ")); Serial.println(ledStripSettings.ledCycleSpeed + 1); Serial.println();
     }
 }
-#endif  // #if PRINT_STATUS_IN_WIRE_COMM_MODE
+#endif  // #if DEBUG_WIRE_COMM_MODE_STATUS
 
 
 #else   // #if WITH_WIRE_COMM ... #else
@@ -1556,7 +1572,7 @@ void writeAttributeLabelAndValue() {
     if (LCDwriteValue) {
         lcd.setCursor(0, 1);
         lcd.print(longText);
-        //// !!!! new version of printAttributeValue(...) not yet tested for LCD !!!!
+        // !!!! new version of printAttributeValue(...) not yet tested for LCD !!!!
         printAttributeValue(lcd, selGlobeAttribute.attributeIndex, selGlobeAttribute.attributeValue);
     }
 
@@ -1633,7 +1649,7 @@ void printAttributeValue(Print & print, long attributeIndex, int attributeValue)
         break;
     }
     case 8: {                                               // error signal variance in milliVolt as read by Arduino (sensor value x analog gain)
-        if (!statusData.isFloating) {                        // from latest fast rate update event before write
+        if (!statusData.isFloating) {                       // from latest fast rate update event before write
             print.print(F(" ---mV"));
         }
         else {
@@ -1892,7 +1908,7 @@ void formatTime(bool doPrint, uint32_t totalSeconds, uint32_t millis, uint16_t *
     if (seconds != nullptr) { *seconds = sec; }
     if (!doPrint) { return; }
 
-    Serial.print(d); Serial.print("d ");
+    Serial.print(d); Serial.print(F("d "));
     print2(Serial, hr); Serial.print(':'); print2(Serial, mn); Serial.print(':'); print2(Serial, sec); Serial.print(' '); printUnsignedLongPadZeros(Serial, millis, 3);
 }
 
@@ -1952,7 +1968,7 @@ void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue)
         long targetHaRe_ADCst = ((float)(ADCsteps * hallmVoltRef)) / ADCvolt;
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             targetHallRef_ADCsteps = targetHaRe_ADCst;
-            forceStatusEvent = true;                                    // will force rewriting serial and LCD
+            forceStatusEvent = true;                                // will force rewriting serial and LCD
         }
         eeprom_update_byte((uint8_t*)eepromByteIndex_vertSetPoint, (uint8_t)attributeValue);   // eeprom write can take longer than 1 mS (with no interrupts), but lifting magnet will hold
     }
@@ -1963,7 +1979,7 @@ void saveAndUseGlobeAttribute(uint8_t attributeIndex, uint8_t attributeValue)
     {
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
             phaseAdjustSteps = attributeValue;
-            forceStatusEvent = true;                                    // will force rewriting serial and LCD
+            forceStatusEvent = true;                                // will force rewriting serial and LCD
         }
         eeprom_update_byte((uint8_t*)eepromByteIndex_coilPhaseAdjust, (uint8_t)attributeValue);   // update eeprom for the selected ('1') attribute
     }
@@ -2071,13 +2087,13 @@ void setColorCycle(uint8_t newColorCycle, uint8_t newColorTiming, bool initColor
         lsCtrl = ledStripCtrl;
     }
 
-    lsCtrl.LStransitionStops = (newColorCycle <= cWhiteBlue) ? 2L : 6L;                       // no of 'frozen brightness' stops within a brightness cycle: MUST be > 0 => set LSbrightnessFreezeTime = 0 if no transition stops desired
+    lsCtrl.LStransitionStops = (newColorCycle <= cWhiteBlue) ? 2L : 6L;                         // no of 'frozen brightness' stops within a brightness cycle: MUST be > 0 => set LSbrightnessFreezeTime = 0 if no transition stops desired
     int8_t cycleType = (newColorCycle <= cWhiteBlue) ? 0 : 1;
-    lsCtrl.LSbrightnessTransitionTime = ledstripTimings[cycleType][newColorTiming];                        // total brightness transition time (in a complete color cycle), in milliseconds - excludes 'frozen brightness' times                                           
-    lsCtrl.LSlongTimeUnit = lsCtrl.LSbrightnessTransitionTime >= 3600 * 1000L;                                    // prevent overflow LSscaledDelay variable for long cycle times: time unit is now 128 milliseconds instead of 1 ms
-    if (lsCtrl.LSlongTimeUnit) { lsCtrl.LSbrightnessTransitionTime >>= 7; }                                       // will introduce small cumulative timing error if led strip cycle time not a multiple of 128 ms
+    lsCtrl.LSbrightnessTransitionTime = ledstripTimings[cycleType][newColorTiming];             // total brightness transition time (in a complete color cycle), in milliseconds - excludes 'frozen brightness' times                                           
+    lsCtrl.LSlongTimeUnit = lsCtrl.LSbrightnessTransitionTime >= 3600 * 1000L;                  // prevent overflow LSscaledDelay variable for long cycle times: time unit is now 128 milliseconds instead of 1 ms
+    if (lsCtrl.LSlongTimeUnit) { lsCtrl.LSbrightnessTransitionTime >>= 7; }                     // will introduce small cumulative timing error if led strip cycle time not a multiple of 128 ms
 
-    lsCtrl.LSbrightnessFreezeTime = ((newColorCycle <= cWhiteBlue) ? 0L : 0L) * 1000L;        // total 'frozen brightness' time (summed up constant brightness time between all transitions), in milliseconds (minimum = 0)
+    lsCtrl.LSbrightnessFreezeTime = ((newColorCycle <= cWhiteBlue) ? 0L : 0L) * 1000L;          // total 'frozen brightness' time (summed up constant brightness time between all transitions), in milliseconds (minimum = 0)
     lsCtrl.LSbrightnessCycleTime = lsCtrl.LSbrightnessFreezeTime + lsCtrl.LSbrightnessTransitionTime;                    // COMPLETE color cycle in milliseconds
 
     lsCtrl.LSminBrightnessTime = (newColorCycle <= cWhiteBlue) ? 0 : lsCtrl.LSbrightnessTransitionTime / 3;        // if 3 colors: 1/3 of cycle time (only two primary colors at the same time - no white)
@@ -2090,12 +2106,12 @@ void setColorCycle(uint8_t newColorCycle, uint8_t newColorTiming, bool initColor
     lsCtrl.LSbrightnessMaxLvlSteps = (LSbrightnessUpDownSteps * lsCtrl.LSmaxBrightnessTime) / (lsCtrl.LSbrightnessTransitionTime - lsCtrl.LSminBrightnessTime - lsCtrl.LSmaxBrightnessTime);
     lsCtrl.LSbrightnessTransitionSteps = (LSbrightnessUpDownSteps + lsCtrl.LSbrightnessMinLvlSteps + lsCtrl.LSbrightnessMaxLvlSteps);
 
-    long LSscaledDelay = lsCtrl.LSbrightnessDelay * lsCtrl.LSbrightnessTransitionSteps;                                // delay between brightness cycles, scaled by total no of brightness steps
+    long LSscaledDelay = lsCtrl.LSbrightnessDelay * lsCtrl.LSbrightnessTransitionSteps;                                 // delay between brightness cycles, scaled by total no of brightness steps
 
-    lsCtrl.LSbrightnessFreezeTimer = -lsCtrl.LSbrightnessCycleTime - 0 * lsCtrl.LSbrightnessTransitionTime;              // optional: skip first 'frozen brightness' step if a brightness is still missing (if starting from 'all brightness values OFF')
+    lsCtrl.LSbrightnessFreezeTimer = -lsCtrl.LSbrightnessCycleTime - 0 * lsCtrl.LSbrightnessTransitionTime;             // optional: skip first 'frozen brightness' step if a brightness is still missing (if starting from 'all brightness values OFF')
 
     for (uint8_t i = 0; i < LSbrightnessItemCount; i++) {
-        lsCtrl.LScolor[i] = ((i == 0) && (newColorCycle > cLedstripOff)) ? LSmaxBrightnessLevel : LSminBrightnessLevel;    // initial brightness levels (not yet assigned to specific colors or leds)
+        lsCtrl.LScolor[i] = ((i == 0) && (newColorCycle > cLedstripOff)) ? LSmaxBrightnessLevel : LSminBrightnessLevel; // initial brightness levels (not yet assigned to specific colors or leds)
         lsCtrl.LSminBrightnessStepNo[i] = 0;
         lsCtrl.LSmaxBrightnessStepNo[i] = (i == 0) ? lsCtrl.LSbrightnessMaxLvlSteps >> 1 : 0;
         // initial values per brightness step timer: step size and delay between brightness cycle, scaled by total no of brightness steps (step size x no of brightness steps = total transition time)
@@ -2108,8 +2124,8 @@ void setColorCycle(uint8_t newColorCycle, uint8_t newColorTiming, bool initColor
     lsCtrl.LSmaxReached = B000;
 
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-        ledStripSettings.ledEffect = newColorCycle;                                                     // color cycle
-        ledStripSettings.ledCycleSpeed = newColorTiming;                                                // color cycle timing
+        ledStripSettings.ledEffect = newColorCycle;             // color cycle
+        ledStripSettings.ledCycleSpeed = newColorTiming;        // color cycle timing
         ledStripCtrl = lsCtrl;
     }
 
@@ -2428,22 +2444,22 @@ SIGNAL(ADC_vect) {
 
         if (targetGlobeRotationTime > 0) {
 
-            bool fastSpeed = globeRotationTime < 2000L;                                         // 1 rotation faster than 2 seconds ?
+            bool fastSpeed = globeRotationTime < 2000L;                                     // 1 rotation faster than 2 seconds ?
             long greenwichDebounceTime = fastSpeed ? (defaultGreenwichDebounceTime >> 1) : defaultGreenwichDebounceTime;
 
-            greenwichBounceTimer++;                                                             // measure globe rotation time
+            greenwichBounceTimer++;                                                         // measure globe rotation time
             if (greenwichBounceTimer > greenwichDebounceTime) { greenwichBounceTimer = greenwichDebounceTime; }
 
-            bool g = (dataInBuffer & pinD_greenwichBit) == pinD_greenwichBit;                   // 1 if fixed globe position (magnet) is currently passing sensor 
+            bool g = (dataInBuffer & pinD_greenwichBit) == pinD_greenwichBit;               // 1 if fixed globe position (magnet) is currently passing sensor 
             isGreenwich = g && (!GreenwichPositionSync) &&
-                (greenwichBounceTimer >= greenwichDebounceTime);                                // fixed globe position (magnet) just STARTED passing sensor (position sync) ?
-            if (g != GreenwichPositionSync) { greenwichBounceTimer = 0; }                       // debounce: reset timer on both edges (XOR)
-            GreenwichPositionSync = g;                                                          // remember
+                (greenwichBounceTimer >= greenwichDebounceTime);                            // fixed globe position (magnet) just STARTED passing sensor (position sync) ?
+            if (g != GreenwichPositionSync) { greenwichBounceTimer = 0; }                   // debounce: reset timer on both edges (XOR)
+            GreenwichPositionSync = g;                                                      // remember
 
 
             // is this a globe position sync ?
             // -------------------------------
-            if (isGreenwich) {                                                                  // is a globe position sync (magnet just STARTED passing sensor)
+            if (isGreenwich) {                                                              // is a globe position sync (magnet just STARTED passing sensor)
 
                 // switch: test status of completed turn and, if condition is met, set status for next turn
                 switch (rotationStatus) {
@@ -2669,19 +2685,19 @@ SIGNAL(ADC_vect) {
             // green led is either ON or flashing (period = 256 mS, 1/4 on), depending floating status
             greenLedOn = isFloating ? (targetGlobeRotationTime != 0) || (liftingSecond <= 5) : (millis16bits & 0b11111111) < 0b111111;  // not floating: green led flashes, period = 256 mS, 1/4 on
             break;
-        case rotFreeRunning:                                                                // NOT USED
+        case rotFreeRunning:                                                                    // NOT USED
             greenLedOn = !stepTick;
             break;
-        case rotMeasuring:                                                                  // measuring
+        case rotMeasuring:                                                                      // measuring
             // measuring: green led flickers, period = 64 mS, 3/4 on
             greenLedOn = (millis16bits & B111111) >= B010000;
             break;
-        case rotUnlocked:                                                                   // not locked
+        case rotUnlocked:                                                                       // not locked
             // blue led signals step ticks; green led signals magnet passing sensor ('Greenwich' event)
             blueLedOn = (dimmed || stepTick) && !greenwichTick;
             greenLedOn = greenwichTick;
             break;
-        case rotLocked:                                                                     // locked
+        case rotLocked:                                                                         // locked
             // LED OFF
             break;
         }
@@ -2750,30 +2766,30 @@ SIGNAL(ADC_vect) {
                 // => if result > 0 : move to the next brightness step
 
                 for (uint8_t i = 0; i < LSbrightnessItemCount; i++) {
-                    if ((ledStripSettings.ledEffect == cWhiteBlue) && (i > 0)) { continue; }            // brightness values either fixed or adapted outside this loop ? skip 
+                    if ((ledStripSettings.ledEffect == cWhiteBlue) && (i > 0)) { continue; }                                // brightness values either fixed or adapted outside this loop ? skip 
 
-                    ledStripCtrl.LSbrightnessStepTimer[i] += ledStripCtrl.LSbrightnessTransitionSteps;                            // count step time, scaled by no of brightness steps 
-                    if (ledStripCtrl.LSbrightnessStepTimer[i] > 0) {                                                 // time to start next brightness step ?
-                        ledStripCtrl.LSbrightnessStepTimer[i] -= ledStripCtrl.LSbrightnessTransitionTime;                         // reset step timer (transition time = brightness step time scaled by total no of brightness steps)
+                    ledStripCtrl.LSbrightnessStepTimer[i] += ledStripCtrl.LSbrightnessTransitionSteps;                      // count step time, scaled by no of brightness steps 
+                    if (ledStripCtrl.LSbrightnessStepTimer[i] > 0) {                                                        // time to start next brightness step ?
+                        ledStripCtrl.LSbrightnessStepTimer[i] -= ledStripCtrl.LSbrightnessTransitionTime;                   // reset step timer (transition time = brightness step time scaled by total no of brightness steps)
 
-                        if ((ledStripCtrl.LScolor[i] == LSminBrightnessLevel) && !(ledStripCtrl.LSup & (1 << i))) {               // min. brightness and counting down ?
-                            if (ledStripCtrl.LSminBrightnessStepNo[i]++ == ledStripCtrl.LSbrightnessMinLvlSteps) {                // if specified, keep this brightness cst for a number of brightness steps
-                                ledStripCtrl.LSminBrightnessStepNo[i] = 0;                                           // min. brightness period reached: reset constant brightness step counter
-                                ledStripCtrl.LSup = ledStripCtrl.LSup | (1 << i);                                                 // now counting up again
-                                ledStripCtrl.LSminReached = ledStripCtrl.LSminReached | (1 << i);                                 // adjust flag for this color
+                        if ((ledStripCtrl.LScolor[i] == LSminBrightnessLevel) && !(ledStripCtrl.LSup & (1 << i))) {         // min. brightness and counting down ?
+                            if (ledStripCtrl.LSminBrightnessStepNo[i]++ == ledStripCtrl.LSbrightnessMinLvlSteps) {          // if specified, keep this brightness cst for a number of brightness steps
+                                ledStripCtrl.LSminBrightnessStepNo[i] = 0;                                                  // min. brightness period reached: reset constant brightness step counter
+                                ledStripCtrl.LSup = ledStripCtrl.LSup | (1 << i);                                           // now counting up again
+                                ledStripCtrl.LSminReached = ledStripCtrl.LSminReached | (1 << i);                           // adjust flag for this color
                             }
                         }
-                        else if ((ledStripCtrl.LScolor[i] == LSmaxBrightnessLevel) && (ledStripCtrl.LSup & (1 << i))) {           // max. brightness and counting up ?
-                            if (ledStripCtrl.LSmaxBrightnessStepNo[i]++ == ledStripCtrl.LSbrightnessMaxLvlSteps) {                // if specified, keep this brightness cst for a number of brightness steps
-                                ledStripCtrl.LSmaxBrightnessStepNo[i] = 0;                                           // max. brightness period reached: reset constant brightness step counter
-                                ledStripCtrl.LSup = ledStripCtrl.LSup & ~(1 << i);                                                // now counting down again
-                                ledStripCtrl.LSmaxReached = ledStripCtrl.LSmaxReached | (1 << i);                                 // adjust flag for this color
+                        else if ((ledStripCtrl.LScolor[i] == LSmaxBrightnessLevel) && (ledStripCtrl.LSup & (1 << i))) {     // max. brightness and counting up ?
+                            if (ledStripCtrl.LSmaxBrightnessStepNo[i]++ == ledStripCtrl.LSbrightnessMaxLvlSteps) {          // if specified, keep this brightness cst for a number of brightness steps
+                                ledStripCtrl.LSmaxBrightnessStepNo[i] = 0;                                                  // max. brightness period reached: reset constant brightness step counter
+                                ledStripCtrl.LSup = ledStripCtrl.LSup & ~(1 << i);                                          // now counting down again
+                                ledStripCtrl.LSmaxReached = ledStripCtrl.LSmaxReached | (1 << i);                           // adjust flag for this color
                             }
                         }
 
-                        if ((ledStripCtrl.LSminBrightnessStepNo[i] == 0) && (ledStripCtrl.LSmaxBrightnessStepNo[i] == 0)) {       // not in a period of constant (min or max) brightness
-                            (ledStripCtrl.LSup & (1 << i)) ? ledStripCtrl.LScolor[i]++ : ledStripCtrl.LScolor[i]--;                            // increase or decrease brightness ?
-                            ledStripCtrl.LSupdate = ledStripCtrl.LSupdate | (1 << i);                                             // flag that a brightness is changed: leds need to be re-written
+                        if ((ledStripCtrl.LSminBrightnessStepNo[i] == 0) && (ledStripCtrl.LSmaxBrightnessStepNo[i] == 0)) { // not in a period of constant (min or max) brightness
+                            (ledStripCtrl.LSup & (1 << i)) ? ledStripCtrl.LScolor[i]++ : ledStripCtrl.LScolor[i]--;         // increase or decrease brightness ?
+                            ledStripCtrl.LSupdate = ledStripCtrl.LSupdate | (1 << i);                                       // flag that a brightness is changed: leds need to be re-written
                         }
                     }
                 }
@@ -2943,8 +2959,8 @@ SIGNAL(ADC_vect) {
             ((GreenwichData*)messagePtr)->eventSecond = globeTime.getSecond();
             ((GreenwichData*)messagePtr)->globeRotationTime = globeRotationTime;
             ((GreenwichData*)messagePtr)->lockedRotations = lockedRotations;
-            ((GreenwichData*)messagePtr)->rotationOutOfSyncTime = rotationOutOfSyncTime;            // drift since first locked rotations (v2.00: not used any more)
-            ((GreenwichData*)messagePtr)->globeBehindCoilField_time = globeBehindCoilField_time;  // globe rotation start versus magnetic field rotation start (coils)
+            ((GreenwichData*)messagePtr)->rotationOutOfSyncTime = rotationOutOfSyncTime;        // drift since first locked rotations (v2.00: not used any more)
+            ((GreenwichData*)messagePtr)->globeBehindCoilField_time = globeBehindCoilField_time;// globe rotation start versus magnetic field rotation start (coils)
         }
     }
 

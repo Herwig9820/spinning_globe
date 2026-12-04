@@ -24,7 +24,7 @@ See GitHub for more information and documentation: https://github.com/Herwig9820
 A complete description of this project can be found here:
 https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
-===============================================================================================
+
 Spinning globe extension: using the Wire interface to exchange messages with an Arduino nano esp32.
 ---------------------------------------------------------------------------------------------------
 An Arduino nano esp32, acting as a bridge, will control the spinning globe (changing settings, checking states)
@@ -79,7 +79,7 @@ public:
     bool commEnabled();
     bool TxFull();
     bool TxEmpty();
-    bool sendAndReceiveMessage();
+    TransportMaster::returnCode sendAndReceiveMessage(bool& msgHandled, bool& lockstepReplyOK);
     bool enqueueI2CmessageToSlave(MsgType& msgTypeOut);
     bool dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action& nextAction, uint32_t& dashboardIsAliveAt);
 };

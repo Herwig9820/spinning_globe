@@ -141,6 +141,9 @@ void WireSlave::wireRequestEvent() {
     if (instance) instance->popOutgoingWireMsg();
 }
 
+void WireSlave::appLayerUp() { appLayerRunning = true; };
+
+
 // ========== enqueue message out to wire master: producer ==========
 
 bool WireSlave::pushOutgoingWireMsg(uint8_t messageType, void* payload, uint8_t payloadSize, uint8_t msgSequenceNumber) {
@@ -165,9 +168,9 @@ bool WireSlave::pushOutgoingWireMsg(uint8_t messageType, void* payload, uint8_t 
     }
 
 #if TEST_INJECT_SEQ_ERROR    
-    static uint32_t previous {millis()};
+    static uint32_t previous{ millis() };
     uint32_t now = millis();
-    if (now - previous > 50000) { ++msgSequenceNumber; previous = millis();  }  // inject Wrong sequence
+    if (now - previous > 50000) { ++msgSequenceNumber; previous = millis(); }  // inject Wrong sequence
 #endif
 
     ACQUIRE_BARRIER();
@@ -244,12 +247,12 @@ bool WireSlave::popIncomingWireMsg(uint8_t& messageType, void* payload, uint8_t&
 
 // ========== Deferred Interrupt Processing (DIP) ==========
 
-// ---------- DIP: handle (enqueue) message in from wire master: producer ----------
+// ---------- DIP: handle (enqueue) message in from wire master to buffer: producer ----------
 
 void WireSlave::pushIncomingWireMsg(int byteCount) {
 
     lastWireActivityTime = millis();     // any callback at all proves the peripheral is alive
-    
+
     // 1. Test for valid packet lengths and for WireTransport::M_CTRL_POLL control messages
     // ------------------------------------------------------------------------------------
 
@@ -260,7 +263,7 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
         ============================================================*/
         if (Wire.read() == (uint8_t)WireTransport::M_CTRL_POLL) {
             nextSend_isPollReply = true;                            // new state: wait for wire master request to send poll reply ctrl message
-            Serial.println(); Serial.print(millis()); Serial.write(" rec poll "); Serial.println((uint8_t)WireTransport::M_CTRL_POLL, HEX); ////
+            ////Serial.print(millis()); Serial.print(" *2* read poll "); Serial.println((uint8_t)WireTransport::M_CTRL_POLL, HEX); ////
         }
         else {
             while (Wire.available()) { Wire.read(); }               // not a M_CTRL_POLL message: invalid message, flush
@@ -297,58 +300,66 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
         return;
     }
 
+
+    // 3. Lockstep SPSC with release fence
+    // -----------------------------------
+
     // is the message received a resync handshake message ?
     isSyncHandshake = (tmp[WireFrame::OFFSET_MSG_TYPE] == WireTransport::M_CTRL_MSG_RESYNC);
+
+    /*===============================================================================
+    == std flow step 1 option A : read handshake CONTROL MESSAGE M_CTRL_MSG_RESYNC ==
+    ===============================================================================*/
     if (isSyncHandshake) {
+        // always allowed (even before the slave app layer is running - all it does is transport level master & slave sync)
         wireSlaveCommStats.W_stats_syncHandshake++;
 
-        /*===============================================================================
-        == std flow step 1 option A : read handshake CONTROL message S_CTRL_MSG_RESYNC ==
-        ===============================================================================*/
         // one consistent set (rule 4): the version verdict, both slots emptied, and the epoch
         // bump that tells the loop task any slot work in progress is now worthless
         portENTER_CRITICAL(&wireMux);
         slaveIsSynced = (tmp[WireFrame::OFFSET_SEQ_NUM] == WIRE_SLAVE_VERSION);
         txEmpty = rxEmpty = true;                           // reset wire buffers to empty
         ++syncEpoch;                                        // invalidate loop task work in progress
-        uint8_t resyncReason = tmp[WireFrame::OFFSET_MSG_PARAM]; //// local->global ???
+        resyncReason = tmp[WireFrame::OFFSET_MSG_PARAM]; // received from master
         portEXIT_CRITICAL(&wireMux);
-        Serial.print("**** resync reason"); Serial.println(resyncReason);
+
+        ////(millis()); Serial.print(" *<1A* read handshake msg: resync reason = "); Serial.println(resyncReason);
         return;             // do not copy in rx buffer
     }
-    else if (!slaveIsSynced) {
-        /*===================================================================================
-        == std flow step 1 option B : discard master APPLICATION wire message (not synced) ==
-        ====================================================================================*/
-        // happens after reset or after a previous S_CTRL_MSG_RESYNC message indicating wire versions disagree
+
+    /*===================================================================================================================
+    == std flow step 1 option B : discard master APPLICATION wire message (app not running or master/slave not synced) ==
+    ===================================================================================================================*/
+    // not synced: after reset or slave after a previous S_CTRL_MSG_RESYNC message indicating wire versions disagree
+    else if (!appLayerRunning || !slaveIsSynced) {
+        portENTER_CRITICAL(&wireMux);
+        txEmpty = rxEmpty = true;                           // reset wire buffers to empty
+        ++syncEpoch;                                        // invalidate loop task work in progress
+        portEXIT_CRITICAL(&wireMux);
+        ////Serial.print(millis()); Serial.println(!appLayerRunning ? " *<1B* app layer down" : " *<1B* not synced");
         return;
     }
 
-
-    // 3. Lockstep SPSC with release fence
-    // -----------------------------------
-
-    bool empty = rxEmpty;
-    if (!empty) {                               // Buffer full -> drop packet
-        wireSlaveCommStats.E_stats_rx_full++;
-        return;
-    }
 
     /*============================================================================
     == std flow step 1 option C : read master APPLICATION wire message (synced) ==
     ============================================================================*/
+    // if rx buffer taken, silently drop message
+    if (!rxEmpty) { wireSlaveCommStats.E_stats_rx_full++; return; }   // only application messages need the slot
+
     ACQUIRE_BARRIER();
     for (int i = 0; i < byteCount; i++) { rxQueue[i] = tmp[i]; }
     RELEASE_BARRIER();                          // Ensure packet bytes are visible BEFORE publishing
     wireSlaveCommStats.I_stats_received++;
 
+    ////Serial.print(millis()); Serial.print(" *<1C* read msg type "); Serial.println(rxQueue[0]);
     rxFilledTime = millis();                    // for the stale-message test in popIncomingWireMsg
     rxEmpty = false;                            // publish 'buffer full' state
     return;
 }
 
 
-// ---------- DIP: handle (dequeue) message out to wire master: consumer ----------
+// ---------- DIP: handle (dequeue) message out from buffer to wire master: consumer ----------
 
 void WireSlave::popOutgoingWireMsg() {
 
@@ -365,25 +376,27 @@ void WireSlave::popOutgoingWireMsg() {
         /*
         reply to master polling: truth table
         ------------------------------------
-        isSyncHandshake | slaveIsSynced | tx buffer empty | reply            | comment
-        --------------- | ------------- | --------------- | ---------------- | -------------------------------------------------------
-        1               | x             | x               | S_CTRL_READY     | whether sync handshake result is 'synced' or 'unsynced'
-        0               | 1             | 1               | S_CTRL_BUSY      | no data available for wire master
-        0               | 1             | 0               | S_CTRL_READY     | data available for wire master
-        0               | 0             | x               | S_CTRL_WAIT_SYNC | currently unsynced, waiting for a sync handshake
+        isSyncHandshake | app layer up  | slaveIsSynced | tx buffer empty | reply                 | comment
+        --------------- | ------------- | ------------- | --------------- | ----------------      | -------------------------------------------------------
+        1               | x             | x             | x               | S_CTRL_READY          | whether sync handshake result is 'synced' or 'unsynced'
+        0               | 0             | x             | x               | S_CTRL_APP_LAYER_DOWN | app layer is not running yet
+        0               | 1             | 0             | x               | S_CTRL_WAIT_SYNC      | currently unsynced, waiting for a sync handshake
+        0               | 1             | 1             | 1               | S_CTRL_BUSY           | no data available for wire master
+        0               | 1             | 1             | 0               | S_CTRL_READY          | data available for wire master
 
-        Row 1: the resync reply is built from constants, so it is ALWAYS ready to send. Answering
+        The resync reply is built from constants, so it is ALWAYS ready to send. Answering
         anything else on a version mismatch would stop the master from ever reading the reply,
         and with it the slave version - leaving a version mismatch indistinguishable from a dead
-        slave. The slave reverts to S_CTRL_WAIT_SYNC from the NEXT poll on (row 4).
+        slave. The slave reverts to S_CTRL_WAIT_SYNC from the NEXT poll on.
         */
 
         uint8_t reply{};
-        if (isSyncHandshake) { reply = (uint8_t)WireTransport::S_CTRL_READY; }
-        else if (slaveIsSynced) { reply = empty ? (uint8_t)WireTransport::S_CTRL_BUSY : (uint8_t)WireTransport::S_CTRL_READY; }
-        else { reply = (uint8_t)WireTransport::S_CTRL_WAIT_SYNC; }
-        Wire.write(reply);
-        Serial.print(millis()); Serial.write(" poll reply "); Serial.println(reply, HEX); ////
+        if (isSyncHandshake) { reply = (uint8_t)WireTransport::S_CTRL_READY; }              // does not indicate that app layer is runing
+        else if (!appLayerRunning) { reply = (uint8_t)WireTransport::S_CTRL_APP_LAYER_DOWN; }
+        else if (!slaveIsSynced) { reply = (uint8_t)WireTransport::S_CTRL_WAIT_SYNC; }                          // waiting for a sync handshake
+        else { reply = empty ? (uint8_t)WireTransport::S_CTRL_BUSY : (uint8_t)WireTransport::S_CTRL_READY; }
+        Wire.write(reply);                                                                  // send poll reply (1 byte)
+        ////Serial.print(millis()); Serial.print(" *>3* poll reply "); Serial.println(reply, HEX); ////
 
         nextSend_isPollReply = false;
         return;
@@ -399,14 +412,18 @@ void WireSlave::popOutgoingWireMsg() {
         Wire.write(syncReply, sizeof(syncReply));
         wireSlaveCommStats.I_stats_sent++;
         isSyncHandshake = false;
+        ////Serial.print(millis()); Serial.println(" *>4A* sync reply "); 
         return;
     }
 
-    if (empty) { return; }                      // safety (buffer should not be empty)
+    if (empty) {
+        // safety (buffer should not be empty). If a reply message was expected and not a poll reply, S_CTRL_BUSY will be followed by padding and checksum woill fail
+        Wire.write((uint8_t)WireTransport::S_CTRL_BUSY);  return;                   
+    }   
 
-    /*==================================================================
-    == std flow step 4 option B: reply with slave APPLICATION MESSAGE ==
-    ==================================================================*/
+/*==================================================================
+== std flow step 4 option B: reply with slave APPLICATION MESSAGE ==
+==================================================================*/
     ACQUIRE_BARRIER();                          // Ensure we see fully published packet
     uint8_t msgSize = txQueue[WireFrame::OFFSET_PAYLOAD_SIZE] + HEADER_SIZE + 1;
     Wire.write((uint8_t*)(txQueue), msgSize);
@@ -414,6 +431,7 @@ void WireSlave::popOutgoingWireMsg() {
     wireSlaveCommStats.I_stats_sent++;
 
     txEmpty = true;
+    ////Serial.print(millis()); Serial.print(" *>4B* send msg type "); Serial.println(txQueue[0]);
     return;
 }
 
@@ -453,7 +471,7 @@ bool WireSlave::superviseWire() {
     portEXIT_CRITICAL(&wireMux);
 
     Wire.end();
-    delay(10);////                                  // let the driver settle; runs at most once per period
+    delay(10);                                  // let the driver settle; runs at most once per period
     Wire.begin(I2C_SLAVE_ADDR);
     Wire.onReceive(wireReceiveEvent);           // re-attach after begin() re-registers the driver
     Wire.onRequest(wireRequestEvent);

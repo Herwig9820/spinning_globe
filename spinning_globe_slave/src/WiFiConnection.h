@@ -33,7 +33,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #ifndef FG_WIFI_CONNECTION_h
 #define FG_WIFI_CONNECTION_h
 
-#include "../secrets.h"
+#include <spinning_globe_secrets.h>					// in library folder spinning_globe_secrets
 #include "bridge_context.h"
 #include "debug.h"
 

@@ -24,7 +24,7 @@ See GitHub for more information and documentation: https://github.com/Herwig9820
 A complete description of this project can be found here:
 https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
-===============================================================================================
+
 Spinning globe extension: using the Wire interface to exchange messages with an Arduino nano esp32.
 ---------------------------------------------------------------------------------------------------
 An Arduino nano esp32, acting as a bridge, will control the spinning globe (changing settings, checking states)
@@ -74,15 +74,15 @@ void printUnsignedLongPad(Print& print, uint32_t v, uint8_t width) {
 // print a signed long integer right-aligned in a fixed-width print field, padded with zeros
 // note: if the print field is too small, minus sign and/ormost significant digits will be truncated 
 void printSignedLongPad(Print& print, int32_t v, uint8_t width) {
-    uint8_t digits = (v < 0 ? 2 : 1);                             // at least one digit, one 'digit' extra for minus sign
-    for (uint32_t t = abs(v); t >= 10; t /= 10) { digits++;  }    // total digit count
+    uint8_t digits = (v < 0 ? 2 : 1);                               // at least one digit, one 'digit' extra for minus sign
+    for (uint32_t t = abs(v); t >= 10; t /= 10) { digits++; }       // total digit count
     while (digits++ < width) { print.write(' '); }
     print.print(v);
 }
 
 // print an unsigned long integer right-aligned in a fixed-width print field, padded with zeros
 // note: if the print field is too small, most significant digits will be truncated 
-void printUnsignedLongPadZeros(Print &print, uint32_t v, uint8_t width) {
+void printUnsignedLongPadZeros(Print& print, uint32_t v, uint8_t width) {
     uint32_t div = 1;
     for (uint8_t i = 1; i < width; i++) { div *= 10; }
     while (div > 0) {
@@ -107,15 +107,15 @@ void printFloatPad(Print& print, float x, uint8_t width, uint8_t decimals) {
 
     bool neg = (x < 0);
     if (neg) { x = -x; }
-    float scaledF = x * scale + 0.5f;                         // round half up, on the magnitude
-    if (scaledF > 4294967040.0f) { print.print(F("ovf")); return; }  // would not fit uint32_t
+    float scaledF = x * scale + 0.5f;                               // round half up, on the magnitude
+    if (scaledF > 4294967040.0f) { print.print(F("ovf")); return; } // would not fit uint32_t
 
     uint32_t scaled = (uint32_t)scaledF;
     uint32_t intPart = scaled / scale;
     uint32_t fracPart = scaled % scale;
-    if (scaled == 0) { neg = false; }                         // no "-0.00"
+    if (scaled == 0) { neg = false; }                               // no "-0.00"
 
-    uint8_t len = neg ? 1 : 0;                                // count output characters
+    uint8_t len = neg ? 1 : 0;                                      // count output characters
     uint32_t t = intPart;
     do { len++; t /= 10; } while (t);
     if (decimals) { len += 1 + decimals; }
@@ -125,7 +125,7 @@ void printFloatPad(Print& print, float x, uint8_t width, uint8_t decimals) {
     print.print(intPart);
     if (decimals) {
         print.write('.');
-        printUnsignedLongPadZeros(print, fracPart, decimals);                     // fraction always has exactly 'decimals' digits
+        printUnsignedLongPadZeros(print, fracPart, decimals);       // fraction always has exactly 'decimals' digits
     }
 }
 
@@ -306,7 +306,7 @@ void VisualRing::advanceRingOneStep() {
     switch (_ringState) {
     case ring_rest:
     {
-        return;                                         // nothing to do
+        return;                                             // nothing to do
     }
     break;
 
@@ -320,16 +320,16 @@ void VisualRing::advanceRingOneStep() {
     case ring_state_A:
     case ring_state_B:
     {
-        if (--_stepCounter == 0) {                      // last step within an alternating color (red or white) 
-            if (--_altColorCounter == 0) {              // this was the last color (red or white) in a sequence: go to pause or end ?      
-                _stepCounter = _pauseSteps;             // in case a pause still follows
+        if (--_stepCounter == 0) {                          // last step within an alternating color (red or white) 
+            if (--_altColorCounter == 0) {                  // this was the last color (red or white) in a sequence: go to pause or end ?      
+                _stepCounter = _pauseSteps;                 // in case a pause still follows
                 _ringState = ((_pauseCounter == 0) ? ring_rest : ring_pause);
-                if (_ringState == ring_rest) { _ringType = ring_off; }      // now switching off ring / alarm
+                if (_ringState == ring_rest) { _ringType = ring_off; }  // now switching off ring / alarm
                 _changeStateNow = true;
             }
 
             else {
-                _stepCounter = _altColorSteps;          // reload step counter
+                _stepCounter = _altColorSteps;              // reload step counter
                 _ringState = ((_ringState == ring_state_A) ? ring_state_B : ring_state_A);
                 _changeStateNow = true;
             }
@@ -340,7 +340,7 @@ void VisualRing::advanceRingOneStep() {
     // pause between two ring sequences
     case ring_pause:
     {
-        if (--_stepCounter == 0) {                      // this was the last step within a pause: a next sequence will follow
+        if (--_stepCounter == 0) {                          // this was the last step within a pause: a next sequence will follow
             _altColorCounter = _altColorChangesInSequence;
             if (_pauseCounter != 255) { _pauseCounter--; }  // 0 sequences = 255 pauses means never ending ring 
             _stepCounter = _altColorSteps;

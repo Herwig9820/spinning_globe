@@ -81,7 +81,7 @@ Polling does not advance protocol state
 #define FG_SLAVE_TRANSPORT_h
 
 #include "bridge_context.h"
-#include "shared/wire_protocol.h"
+#include <wire_protocol.h>		                                // in library folder spinning_globe_shared
 
 #include <arduino.h>
 
@@ -116,7 +116,7 @@ private:
 
     // wire peripheral supervision. The timeout must be well clear of the master's 30s sign-of-life
     // retry, so that a merely absent master does not make the slave churn its own peripheral
-    static constexpr uint32_t WIRE_ACTIVITY_TIMEOUT = 90000;         // milliseconds
+    static constexpr uint32_t WIRE_ACTIVITY_TIMEOUT = 10000;         // milliseconds
     uint32_t lastWireReinitTime{ 0 };                               // loop task only
 
     // A received message the loop task does not drain within this is discarded UNSERVED: the wire
@@ -137,6 +137,9 @@ private:
     // master-slave message sync control
     volatile bool slaveIsSynced{ false };                // slave is synced ONLY if last sync handshake showed master and slave wire versions match 
     volatile bool isSyncHandshake{ false };                         // within a master-slave resync msg exchange
+    volatile uint8_t resyncReason{};                            // reporting only
+
+    bool appLayerRunning{ false };
 
     volatile I2C_wireSlaveCommStats wireSlaveCommStats{};
 
@@ -148,6 +151,8 @@ private:
 public:
     WireSlave();
     ~WireSlave();
+
+    void appLayerUp();
 
     static void wireReceiveEvent(int byteCount);
     static void wireRequestEvent();

@@ -24,7 +24,7 @@ See GitHub for more information and documentation: https://github.com/Herwig9820
 A complete description of this project can be found here:
 https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
-===============================================================================================
+
 Spinning globe extension: using the Wire interface to exchange messages with an Arduino nano esp32.
 ---------------------------------------------------------------------------------------------------
 An Arduino nano esp32, acting as a bridge, will control the spinning globe (changing settings, checking states)
@@ -39,86 +39,131 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 
 /*
 ===============================================================================
-Wire Master State Machine - transport layer
+Wire master transport layer (class TransportMaster)
 ===============================================================================
 
-Current State	            Event	                            Action	                        Next State
--------------               -----                               ------                          ----------
-IDLE	                    TX buffer non - empty	            Copy TX → out buffer	        SEND
-SEND	                    MIN_CYCLE_TIME not elapsed	        Wait	                        SEND
-SEND	                    I2C write error	                    Retry(≤ MAX_RETRIES)	        SEND
-SEND	                    I2C write error, retries exceeded	Drop message	                IDLE
-SEND	                    Write OK, no reply expected	        Finalize	                    IDLE    [NOT APPLICBLE (always reply expected)]
-SEND	                    Write OK, reply expected	        Start delay	                    WAIT_BEFORE_POLL
-WAIT_BEFORE_POLL	        MIN_CYCLE_TIME elapsed	            Start polling	                WAIT_FOR_READY
-WAIT_FOR_READY	            Poll interval not elapsed	        Wait	                        WAIT_FOR_READY
-WAIT_FOR_READY	            READY received	                    Proceed	                        RECEIVE
-WAIT_FOR_READY	            MAX_REPLY_TIME exceeded	            Error	                        IDLE
-RECEIVE	                    MIN_CYCLE_TIME  not elapsed	        Wait	                        RECEIVE
-RECEIVE	                    Reply read OK	                    Deliver reply	                IDLE
-RECEIVE	                    Reply read error	                Error	                        IDLE
+Role
+----
+Sends application requests to the wire slave and receives the replies, following
+the protocol contract in wire_protocol.h (strict lockstep: one request in flight,
+exactly one reply per request). Also runs the resync handshake and supervises the link.
 
+Execution context
+-----------------
+All methods run in the main loop only (no ISR access): no memory barriers or atomic
+blocks are needed. The only variable shared with an ISR is the 'wire message received'
+LED trigger: a single byte, set here, read and cleared in the timer 1 ISR.
 
-During the execution of a resync cycle ('resync in progress' flag set), state transitions are slightly changed.
+Application interface
+---------------------
+- enqueueTx()               put a request in the send queue
+                            (refused while unsynced or when the queue is full)
+- sendAndReceiveMessage()   advances the state machine: call on every main loop pass.
+                            Reports, per call:
+                            - msgHandled: a transaction was completed (valid reply, error,
+                              or abandoned); reported once per transaction
+                            - appMsgReplyOK: that transaction delivered a valid
+                              application reply (a resync reply does not count)
+- dequeueRx()               take the oldest reply from the receive queue
+                            (nothing while unsynced)
+- applCommEnabled()         true while synced: application messages allowed
 
-Current State	            Event	                            Action	                        Next State
--------------               -----                               ------                          ----------
-MS_IDLE                     **** TABLE TO BE COMPLETED ****
-MS_SEND
-MS_POLL_UNTIL_SLAVE_READY
-MS_RECEIVE
-MS_RECEIVE
-MS_RECEIVE
-MS_POST_RX_ERROR_HOLDOFF
-
-
-===============================================================================
-Master-side design invariants
-===============================================================================
-
-Single in-flight wire transaction
-- The master state machine enforces that only one message may occupy
-  SEND / WAIT / RECEIVE states at a time.
-
-TX queue is local only
-- The master TX queue exists solely to absorb application jitter.
-- Queued messages are sent strictly one at a time in FIFO order.
-
-Message lifetime rule
-- A queued TX message is removed only after:
-    - a valid reply is received, or
-    - retry limit is exceeded.
-
-Retry consistency
-- Retries always resend the same message bytes.
-- Retry counters are reset only when advancing to the next message.
-
-Time arithmetic correctness
-- All time comparisons use unsigned wrap-safe subtraction.
-- No logic depends on absolute timestamps.
-- The master controls all timings.
-
-Key invariant:
-- The master leaves IDLE only when it owns the bus, and returns to IDLE only
-  when the transaction is fully resolved.
+Queues
+------
+Send and receive queues are ring buffers (FIFO), 4 slots each (3 usable).
+- The send queue absorbs application jitter; requests leave it strictly one at a
+  time, in FIFO order.
+- A request is removed from the send queue as soon as it was written successfully,
+  or after the last write attempt failed. Requests are never retransmitted.
+- No request is sent while the receive queue is full (back pressure).
+- A resync, a WAIT_SYNC and an APP_LAYER_DOWN poll answer empty both queues.
 
 ===============================================================================
-Polling / readiness invariants (if polling is used)
+State machine
 ===============================================================================
 
-READY is authoritative
-- READY means the reply is fully prepared and immutable.
-BUSY is non-destructive
-- BUSY does not change slave state and does not discard data.
-Polling does not advance protocol state
-- Only the actual reply read completes a transaction.
+State                       Event                                   Action                              Next state
+-----                       -----                                   ------                              ----------
+(any state)                 supervisor timeout                      request resync                      MS_IDLE
+
+MS_IDLE                     unsynced, no version mismatch           request resync (retry)              -
+                            resync requested                        empty queues, sequence nr = 0,
+                                                                    resync message -> out buffer        MS_SEND
+                            receive queue full                      wait                                MS_IDLE
+                            request in send queue                   request -> out buffer               MS_SEND
+                            send queue empty                        -                                   MS_IDLE
+
+MS_SEND                     MIN_CYCLE_PERIOD not elapsed            wait                                MS_SEND
+                            write error, attempts left              retry (same bytes)                  MS_SEND
+                            write error, no attempts left           drop request                        MS_IDLE
+                            write OK                                remove request from send queue
+                                                                    (resync message: not queued)        MS_WAIT_BEFORE_POLLING
+
+MS_WAIT_BEFORE_POLLING      MIN_CYCLE_PERIOD not elapsed            wait                                MS_WAIT_BEFORE_POLLING
+                            MIN_CYCLE_PERIOD elapsed                start polling                       MS_POLL_UNTIL_SLAVE_READY
+
+MS_POLL_UNTIL_SLAVE_READY   MAX_WAIT_FOR_SLAVE_READY exceeded       timeout: drop request               MS_IDLE
+                            SLAVE_POLL_INTERVAL not elapsed         wait                                MS_POLL_UNTIL_SLAVE_READY
+                            BUSY (or no valid poll answer)          wait                                MS_POLL_UNTIL_SLAVE_READY
+                            WAIT_SYNC                               empty queues, request resync        MS_IDLE
+                            APP_LAYER_DOWN                          empty queues, refresh supervisor    MS_IDLE
+                            READY                                   -                                   MS_RECEIVE
+
+MS_RECEIVE                  MIN_CYCLE_PERIOD not elapsed            wait                                MS_RECEIVE
+                            valid application reply                 reply -> receive queue              MS_IDLE
+                            valid resync reply                      enable application messages
+                                                                    if wire versions are equal          MS_IDLE
+                            read error, checksum error,
+                            wrong reply type, receive queue full    drop reply                          MS_POST_RX_ERROR_HOLDOFF
+                            sequence number mismatch                drop reply, request resync          MS_POST_RX_ERROR_HOLDOFF
+
+MS_POST_RX_ERROR_HOLDOFF    POST_ERROR_HOLDOFF not elapsed          wait                                MS_POST_RX_ERROR_HOLDOFF
+                            POST_ERROR_HOLDOFF elapsed              -                                   MS_IDLE
 
 ===============================================================================
-Wait times
+Timing
 ===============================================================================
 
-Wait times are non-blocking with one exception: timeout while reading
-incoming wire data in method 'i2cReadMessage()'.
+All waits are non-blocking (the state machine returns and continues on a later call);
+all time comparisons use unsigned, wrap-safe subtraction. The master controls all timing.
+
+MIN_CYCLE_PERIOD            minimum spacing: previous bus operation -> write request,
+                            write -> start polling, start polling -> read reply
+SLAVE_POLL_INTERVAL         spacing between two polls
+MAX_WAIT_FOR_SLAVE_READY    maximum polling time (from start of polling); then timeout
+POST_ERROR_HOLDOFF          extra pause after a receive error
+MAX_TRIES_PER_PACKET        write attempts per message
+Wire timeout (10 ms)        limits every Wire call (the only blocking parts); on timeout
+                            the Wire call returns an error and the I2C hardware is reset
+
+===============================================================================
+Resync and supervision
+===============================================================================
+
+A resync is requested on: master reset (at startup), sequence number mismatch, WAIT_SYNC
+poll answer, or supervisor timeout. The resync message carries the master wire version
+and the resync reason. Application messages are enabled only after a valid resync reply
+with an equal slave wire version.
+
+While unsynced, a failed resync (no valid reply) is retried right away, at the pace of
+the transaction timing above. After a valid reply with a different wire version, the
+master stays unsynced and retries only at the next supervisor timeout.
+
+Supervisor timer (supervisorCheckTime, timeout SUPERVISOR_TO)
+- refreshed by: a valid reply (application or resync), an APP_LAYER_DOWN poll answer,
+  and every resync retry while unsynced
+- on timeout: any transaction in progress is abandoned and a resync is started
+  (reason RR_SUPERVISOR_TO)
+- in practice it fires when the link is synced but no valid reply arrives, and it paces
+  the resync retries after a version mismatch
+
+===============================================================================
+Relied on from the slave
+===============================================================================
+
+- READY is authoritative: the reply is complete and will not change before it is read.
+- BUSY is non-destructive: it does not change the slave state or discard data.
+- Polling does not advance the protocol: only reading the reply completes a transaction.
 
 ===============================================================================
 */
@@ -132,9 +177,6 @@ incoming wire data in method 'i2cReadMessage()'.
 
 #define WIRE_MASTER_VERSION 1
 
-#define TEST_LOG_SEQ_MISMATCH 0                                 // testing only
-#define TEST_LOG_TX_SEQ 0
-
 class  TransportMaster {
 
     /* ================= CONSTANTS, STRUCTURES ================= */
@@ -143,18 +185,18 @@ private:
     static constexpr  uint8_t I2C_SLAVE_ADDR = 9;
     static constexpr uint32_t I2C_CLOCK = 100000UL;                 // 100 or 400 kHz
 
-    static constexpr uint8_t TX_QUEUE_SIZE = 4;                     // SPSC Tx and Rx ring buffer ('queue') depths     
+    static constexpr uint8_t TX_QUEUE_SIZE = 4;                     // Tx and Rx ring buffer ('FIFO queue') depths     
     static constexpr uint8_t RX_QUEUE_SIZE = 4;
 
-    static constexpr uint32_t SLAVE_DRAIN_INTERVAL_MICROS = 1500;           // time between two drain operations
-    static constexpr uint32_t SLAVE_POLL_INTERVAL_MICROS = 2000;            // time between two poll operations
+    static constexpr uint32_t SLAVE_DRAIN_INTERVAL_MICROS = 1500;   // time between two drain operations
+    static constexpr uint32_t SLAVE_POLL_INTERVAL_MICROS = 2000;    // time between two poll operations
 
     // minimum spacing between operations: end of send => start polling; start polling => start receive; between end receive => start next send
     static constexpr uint32_t MIN_CYCLE_PERIOD_MICROS = 10000;
-    static constexpr uint32_t POST_ERROR_HOLDOFF_MICROS = 20000;            // applied before next send only if coming out from a receive error
-    static constexpr uint32_t MAX_WAIT_FOR_SLAVE_READY_MICROS = 30000; // MAXIMUM time waiting for a slave reply (from start of polling to slave ready to reply)
+    static constexpr uint32_t POST_ERROR_HOLDOFF_MICROS = 20000;    // applied before next send only if coming out from a receive error
+    static constexpr uint32_t MAX_WAIT_FOR_SLAVE_READY_MICROS =  30000; // MAXIMUM time waiting for a slave reply (from start of polling to slave ready to reply)
 
-    static constexpr uint32_t SIGN_OF_LIFE_TO = 30000;             //  milliseconds            
+    static constexpr uint32_t SUPERVISOR_TO = 30000;                //  30 seconds    
 
     // Retries
     static constexpr uint8_t MAX_TRIES_PER_PACKET = 3;              // max. retries allowed per message (send)
@@ -167,8 +209,9 @@ private:
     };
 
     uint8_t resyncReason{ ResyncReason::RR_MASTER_RESET };
+    bool versionMismatch{ false };                       // last resync got a valid reply with a different wire version
 
-    uint8_t msgSeqNum{ 0 };                                         // 7-bit sequence number
+    uint8_t msgSeqNum{ 0 };                                         // 8-bit sequence number, wraps 255 -> 0 (only compared for equality: wrap is harmless)
 
 
     /* ================= TX: RING BUFFER, RX: RING BUFFER ================= */
@@ -179,11 +222,11 @@ private:
 
     volatile uint8_t rxQueue[RX_QUEUE_SIZE][HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];   // message header + payload + checksum
 
-    // producer owned (SPSC)
-    volatile uint8_t rxHead = 0;                                    // next free slot (main or ISR will write here)
-    volatile uint8_t txHead = 0;                                    // next free slot (main or ISR will write here)
+    // producer owned
+    volatile uint8_t rxHead = 0;                                    // next free slot
+    volatile uint8_t txHead = 0;                                    // next free slot
 
-    // consumer owned (SPSC)
+    // consumer owned
     volatile uint8_t txTail = 0;                                    // oldest queued (main reads here)
     volatile uint8_t rxTail = 0;                                    // oldest queued (main reads here)
 
@@ -202,16 +245,18 @@ public:
         I_idle = 0,
         I_waitForCue,                                               // counting time until next cue
         I_xmitOK,                                                   // sent/receive went OK
+ 
         I_rx_backPressure,                                          // wait with pushing a new msg in *tx* buffer until *rx* buffer isn't full any more
-        I_slaveRequestsVersion,
-        
+        I_slaveRequestsVersion,        
+        I_slaveAppLayerDown,           
+
         W_tx_retrying=10, 
         
         ErrorRange = 20, 
         E_tx_wireXmitError= ErrorRange,
         E_rx_checksum,
         E_rx_typeMismatch,
-        E_rx_timeOut,
+        E_rx_timeOut,                  
         E_rx_seqMismatch,
         E_rx_full
     };
@@ -219,7 +264,7 @@ public:
 private:
     volatile bool& _triggerWireCommLed;
 
-    uint32_t lastSignOfLife{};             // last time slave sent a message without errors. Auto reloaded when it times out
+    uint32_t supervisorCheckTime{};                 
 
     ReSyncFlags resyncFlags;
 
@@ -234,15 +279,13 @@ public:
     TransportMaster(volatile bool& triggerWireCommLed);
     ~TransportMaster();
 
-    // safe to call from ISR
-    // enqueue with expReplyPayloadSize = 0xff: no return message requested, = 0x00: requested, without payload
     bool TxFull();
     bool TxEmpty();
     bool enqueueTx(uint8_t msgType, uint8_t payloadSize, const void* payload, uint8_t expReplyMsgType, uint8_t expReplyPayloadSize);
     bool dequeueRx(uint8_t& msgType, uint8_t& payloadSize, void* payload);
 
     // should be called frequently from application main loop
-    returnCode sendAndReceiveMessage();
+    TransportMaster::returnCode sendAndReceiveMessage(bool& msgHandled, bool& lockstepReplyOK);
 
     bool applCommEnabled();
 

@@ -34,7 +34,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include "src/diagnostics.h"
 #include <esp_task_wdt.h>
 #include "src/wireSlave_messages.h"
-#include "secrets.h"
+#include <spinning_globe_secrets.h>	        // in library folder spinning_globe_secrets
 #include "src/WiFiConnection.h"
 #include "src/MQTTmessages.h"
 #include "src/time_helpers.h"
@@ -60,7 +60,11 @@ void printWelcome();
 void setup()
 {
     Serial.begin(115200);
-    delay(5000);//// lager
+    for (uint32_t t0 = millis(); !Serial && millis() - t0 < 2000; ) { delay(10); }
+#if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE == 1
+    Serial.setTxTimeoutMs(0);   // ESP32 C3/C6/S3 native USB: never stall without a host
+#endif
+
     printWelcome();
 
     setenv("TZ", timeHelpers::TZ_BELGIUM, 1);

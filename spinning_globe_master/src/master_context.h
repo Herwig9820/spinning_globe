@@ -24,7 +24,7 @@ See GitHub for more information and documentation: https://github.com/Herwig9820
 A complete description of this project can be found here:
 https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
-===============================================================================================
+
 Spinning globe extension: using the Wire interface to exchange messages with an Arduino nano esp32.
 ---------------------------------------------------------------------------------------------------
 An Arduino nano esp32, acting as a bridge, will control the spinning globe (changing settings, checking states)
@@ -55,8 +55,9 @@ Spinning globe declarations shared with messageHandling library
 #define HIGH_ANALOG_GAIN 1                                  // 0: analog gain is 10, 1: analog gain is 15 (defined by resistors R9 to R12)
 
 // use for debugging
-#define PRINT_STATUS_IN_WIRE_COMM_MODE 0                    // report status to Serial once per second in wire comm mode
-#define PRINT_UNTOUCHED_RAM 0                               // report untouched RAM since power on to Serial
+#define DEBUG_WIRE_COMM_MODE_STATUS 0                       // report status to Serial once per second in wire comm mode
+#define DEBUG_WIRE_MASTER 0
+#define PRINT_UNTOUCHED_RAM 1                               // report untouched RAM since power on to Serial
 
 constexpr uint8_t globeMetricsCount PROGMEM{ 20 };          // count of globe metrics
 
@@ -101,22 +102,22 @@ static_assert(globeMetricsCount == sizeof(globeMetrics_valueListsPointers) / siz
 
 // ========== communication between (1) ISR and main, and (2) between main and message handling ==========
 
-struct GreenwichData {                                                              // initialize members, awaiting first event
+struct GreenwichData {                                      // initialize members, awaiting first event
     uint32_t eventMilliSecond{ 0 }, eventSecond{ 0 };
     long globeRotationTime{ 0 };
-    long rotationOutOfSyncTime{ 0 };                                                // change v2.00: only used for internal calculations, not for reporting
-    long globeBehindCoilField_time{ 0 };                                            // versus (steady) magnetic field rotation (coils), when globe rotation is locked to it
+    long rotationOutOfSyncTime{ 0 };                        // change v2.00: only used for internal calculations, not for reporting
+    long globeBehindCoilField_time{ 0 };                    // versus (steady) magnetic field rotation (coils), when globe rotation is locked to it
     long lockedRotations{ 0 };
 };
 
-struct StatusData {                                                                 // initialize members, awaiting first event
+struct StatusData {                                         // initialize members, awaiting first event
     uint32_t eventMilliSecond{ 0 }, eventSecond{ 0 };
     uint8_t rotationStatus{ rotNoPosSync }, errorCondition{ errNoError };
     bool isGreenwich{ false };
     bool isFloating{ false };
 };
 
-struct SecondData {                                                                 // initialize members, awaiting first event
+struct SecondData {                                         // initialize members, awaiting first event
     uint32_t eventSecond{ 0 };
     long liftingSecond{ 0 }, lockedSecond{ 0 };
     long realTTTintegrationTerm{ 0 };
@@ -132,20 +133,20 @@ struct FastRateData {
 };
 
 struct LedstripData {
-    uint8_t LSupdate, LSmaxReached, LSminReached;                                   // flags for each color (RGB): update color now, min & max color reached
-    uint8_t LScolor[LSbrightnessItemCount];                                         // counting towards next color change
+    uint8_t LSupdate, LSmaxReached, LSminReached;           // flags for each color (RGB): update color now, min & max color reached
+    uint8_t LScolor[LSbrightnessItemCount];                 // counting towards next color change
 };
 
 struct EventData {
     uint8_t* activeMsgPtr{ nullptr };
     uint8_t activeEventType{ eNoEvent };
-    uint8_t eventsPending{ 0 }, largestEventsPending{ 0 };                          // No of ISR events currently logged for processing in main loop 
-    unsigned int eventBufferBytesUsed{ 0 }, largestEventBufferBytesUsed{ 0 };       // No of ISR events logged for processing in main loop: all-time max
-    uint32_t eventsMissed{ 0 };                                                     // total keeps track of events missed (not used at this stage)
+    uint8_t eventsPending{ 0 }, largestEventsPending{ 0 };  // No of ISR events currently logged for processing in main loop 
+    unsigned int eventBufferBytesUsed{ 0 }, largestEventBufferBytesUsed{ 0 };    // No of ISR events logged for processing in main loop: all-time max
+    uint32_t eventsMissed{ 0 };                             // total keeps track of events missed (not used at this stage)
 };
 
 struct LedStripSettings {
-    volatile uint8_t ledEffect;                                                     // led strip settings
+    volatile uint8_t ledEffect;                             // led strip settings
     volatile uint8_t ledCycleSpeed;
 };
 
@@ -173,24 +174,24 @@ struct PIDsettings {
 
 struct LedStripCtrl {
     // interface between ISR and main
-    bool LSlongTimeUnit{ false };                                              // 128 ms instead of 1 ms
-    uint8_t LScolor[LSbrightnessItemCount];                                    // brightness levels (not yet assigned to specific colors or leds)
+    bool LSlongTimeUnit{ false };                           // 128 ms instead of 1 ms
+    uint8_t LScolor[LSbrightnessItemCount];                 // brightness levels (not yet assigned to specific colors or leds)
 
-    uint8_t LStransitionStops;                                                 // MUST be > 0 => set LSbrightnessFreezeTime = 0 if no transition stops desired
-    long LSbrightnessTransitionTime;                                           // total brightness transition time (in a complete color cycle), in milliseconds - excludes 'frozen brightness' times                                           
-    long LSbrightnessFreezeTime;                                               // total 'frozen brightness' time (summed up constant brightness time between all transitions), in milliseconds (minimum = 0)
-    long LSbrightnessCycleTime;                                                // COMPLETE color cycle in milliseconds
+    uint8_t LStransitionStops;                              // MUST be > 0 => set LSbrightnessFreezeTime = 0 if no transition stops desired
+    long LSbrightnessTransitionTime;                        // total brightness transition time (in a complete color cycle), in milliseconds - excludes 'frozen brightness' times                                           
+    long LSbrightnessFreezeTime;                            // total 'frozen brightness' time (summed up constant brightness time between all transitions), in milliseconds (minimum = 0)
+    long LSbrightnessCycleTime;                             // COMPLETE color cycle in milliseconds
 
-    long LSminBrightnessTime;                                                  // if 3 colors: 1/3 of cycle time (only two primary colors at the same time - no white)
-    long LSmaxBrightnessTime;                                                  // min 0: primary stronger than CMY), max 1/(no of colors) of cycle time (CMY stronger than primary) 
-    long LSbrightnessDelay;                                                    // delay between brightness cycles (here: between to or three brightness values)
+    long LSminBrightnessTime;                               // if 3 colors: 1/3 of cycle time (only two primary colors at the same time - no white)
+    long LSmaxBrightnessTime;                               // min 0: primary stronger than CMY), max 1/(no of colors) of cycle time (CMY stronger than primary) 
+    long LSbrightnessDelay;                                 // delay between brightness cycles (here: between to or three brightness values)
 
     // number of brightness steps, including steps of min / max brightness (but excluding 'frozen brightness' time)
     long LSbrightnessMinLvlSteps;
     long LSbrightnessMaxLvlSteps;
     long LSbrightnessTransitionSteps;
-    
-    long LSbrightnessFreezeTimer;                                              // optional: skip first 'frozen brightness' step because a brightness is still missing (is starting from 'all brightness values OFF')
+
+    long LSbrightnessFreezeTimer;                           // optional: skip first 'frozen brightness' step because a brightness is still missing (is starting from 'all brightness values OFF')
 
     // flags for each color (RGB): color brightness up/down, update color now, min & max color reached flags
     uint8_t LSup;
@@ -204,15 +205,15 @@ struct LedStripCtrl {
 
 struct GlobeAttribute {
     bool attributeChangeMode{ false };
-    long attributeIndex{ 0 };                                   // index of a particular selGlobeAttribute
-    int attributeValue{ 0 };                                    // value of that same selGlobeAttribute
+    long attributeIndex{ 0 };                               // index of a particular selGlobeAttribute
+    int attributeValue{ 0 };                                // value of that same selGlobeAttribute
 };
 
 struct SmoothedMeasurements {
     int32_t tempSmooth{ 0 };
     float idleLoopMicrosSmooth{ 0 };
     float magnetOnCyclesSmooth{ 0 };
-    float ISRdurationSmooth{ 0 };                               // values smoothed by first order filter
+    float ISRdurationSmooth{ 0 };                           // values smoothed by first order filter
     float errSignalMagnitudeSmooth{ 0 };
 };
 
@@ -262,23 +263,23 @@ private:
     RingState _ringState{ ring_rest };
     RingType _ringType{ ring_off };
 
-    uint8_t _altColorChangesInSequence;         // number of color changes in 1 sequence (counted in steps)
-    uint8_t _altColorSteps;                     // duration of an alternating color within a sequence (counted in steps)
-    uint8_t _pauseSteps;                        // pause duration (counted in steps)
+    uint8_t _altColorChangesInSequence;                     // number of color changes in 1 sequence (counted in steps)
+    uint8_t _altColorSteps;                                 // duration of an alternating color within a sequence (counted in steps)
+    uint8_t _pauseSteps;                                    // pause duration (counted in steps)
 
-    uint8_t _altColorCounter;                   // remaining color changes in current sequence; counts down; b0: state A or B, b7: 'state changes NOW'
-    uint8_t _pauseCounter;                      // remaining sequences in the ring; counts down
-    uint8_t _stepCounter;                       // remaining steps to next color change (in steps); counts down
+    uint8_t _altColorCounter;                               // remaining color changes in current sequence; counts down; b0: state A or B, b7: 'state changes NOW'
+    uint8_t _pauseCounter;                                  // remaining sequences in the ring; counts down
+    uint8_t _stepCounter;                                   // remaining steps to next color change (in steps); counts down
 
     uint8_t _colorScheme{ 0 };
 
 public:
     // ========== stop a ring ==========
     bool inline stopRing() {
-        if (_ringState == ring_rest) { return false; }          // not during an ongoing ring
+        if (_ringState == ring_rest) { return false; }      // not during an ongoing ring
         // immediately stop ring or alarm
-        _ringState = ring_rest;                                 // will be stopped now in advanceRing()
-        _ringType = ring_off;                                   // ring, alarm or off
+        _ringState = ring_rest;                             // will be stopped now in advanceRing()
+        _ringType = ring_off;                               // ring, alarm or off
         return true;
     }
 
@@ -287,11 +288,11 @@ public:
         // 'changeNow': state just changed: the calling program should take appropriate action BEFORE the next call to ringState()
         changeNow = _changeStateNow;
         ringColorScheme = _colorScheme;
-        return _ringState;                                      // return 'ring state was changed'
+        return _ringState;                                  // return 'ring state was changed'
     };
 
     VisualRing::RingType inline ringType() {
-        return _ringType;                                       // return 'ring state was changed'
+        return _ringType;                                   // return 'ring state was changed'
     };
 
     // public interface
@@ -330,11 +331,11 @@ public:
         return sec;
     }
 
-    uint32_t inline getMillis(uint32_t* secondsPtr = nullptr) {             // return millis in current second & seconds as well (run time in micros = seconds * 1E6 + micros)
+    uint32_t inline getMillis(uint32_t* secondsPtr = nullptr) {     // return millis in current second & seconds as well (run time in micros = seconds * 1E6 + micros)
         uint32_t ms;
         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-            if (secondsPtr != nullptr) { *secondsPtr = second; }            // total
-            ms= milliSecond;
+            if (secondsPtr != nullptr) { *secondsPtr = second; }    // total
+            ms = milliSecond;
         }
         return ms;
     }
@@ -343,14 +344,14 @@ public:
 
 class GlobeEvents {
 private:
-    static constexpr uint8_t eventBufferSize{ 127 };                        // max 255
+    static constexpr uint8_t eventBufferSize{ 127 };        // max 255
 
     uint8_t* oldestMessageStartPtr{ nullptr }, * newestMessageStartPtr{ nullptr };
     EventData eventData;
 
 public:
     // interface between ISR and main
-    uint8_t eventBuffer[eventBufferSize];                                   // dynamic memory to store event messages until they are processed
+    uint8_t eventBuffer[eventBufferSize];                   // dynamic memory to store event messages until they are processed
 
     bool addChunk(uint8_t eventType, uint8_t newChunkSize, uint8_t** messagePtrPtr);
     bool removeOldestChunk(bool remove);

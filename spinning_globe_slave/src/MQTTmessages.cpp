@@ -32,7 +32,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
 #include <WiFi.h>
 #include "MQTTmessages.h"
-#include "../secrets.h"
+#include <spinning_globe_secrets.h>					// in library folder spinning_globe_secrets
 #include "debug.h"
 #include "json_helpers.h"
 #include "time_helpers.h"
@@ -421,7 +421,7 @@ MQTTmessages::ConnectionState MQTTmessages::maintainMQTT(bool WiFiConnected) {
             _MQTTclient.setServer(loc->mqttServer, loc->mqttPort);  // TLS: name needed for SNI + certificate
 #else
             IPAddress brokerIp;
-            if (!resolveBroker(loc->mqttServer, brokerIp)) { Serial.print(' '); return _mqttState; }
+            if (!resolveBroker(loc->mqttServer, brokerIp)) { return _mqttState; }
             _MQTTclient.setServer(brokerIp, loc->mqttPort);
 #endif
 

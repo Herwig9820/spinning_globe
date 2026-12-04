@@ -24,7 +24,7 @@ See GitHub for more information and documentation: https://github.com/Herwig9820
 A complete description of this project can be found here:
 https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
-===============================================================================================
+
 Spinning globe extension: using the Wire interface to exchange messages with an Arduino nano esp32.
 ---------------------------------------------------------------------------------------------------
 An Arduino nano esp32, acting as a bridge, will control the spinning globe (changing settings, checking states)
@@ -69,8 +69,8 @@ MessageHandling::MessageHandling(GreenwichData& greenwichData, StatusData& statu
 
 MessageHandling::~MessageHandling() {};
 
-bool MessageHandling::sendAndReceiveMessage() {
-    return (_transportMaster.sendAndReceiveMessage() < TransportMaster::returnCode::ErrorRange);       // lockstep send/receive error
+TransportMaster::returnCode MessageHandling::sendAndReceiveMessage(bool& msgHandled, bool& appMsgReplyOK) {
+    return _transportMaster.sendAndReceiveMessage(msgHandled, appMsgReplyOK);       // lockstep send/receive info/warning/message
 }
 
 bool MessageHandling::commEnabled() {
@@ -90,7 +90,7 @@ bool MessageHandling::TxEmpty() {
 bool MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
 
     bool enqueued{ false };
-    
+
     if (!_transportMaster.applCommEnabled()) { return false; }
 
     if (msgTypeOut == MsgType::M_MSG_NONE) { return false; }
@@ -176,7 +176,9 @@ bool MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
     // send user settings to wire slave
     case MsgType::M_MSG_GLOBE_SETTINGS:
     {
-        Serial.println("*enq 44");
+#if DEBUG_WIRE_MASTER        
+        Serial.println("*enq 44");      // message sent immediately after boot
+#endif
         I2C_m_globeSettings p{};
         // set rotation time is stored in globe attributes array, not in a struct
         p.rotationPeriodIndex = _globeMetrics[attributeIndex_rotTimes];      // index
@@ -189,7 +191,9 @@ bool MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
     // send PID settings to wire slave
     case MsgType::M_MSG_PID_SETTINGS:
     {
-        Serial.println("*enq 45");
+#if DEBUG_WIRE_MASTER        
+        Serial.println("*enq 45");      // message sent immediately after boot
+#endif
         I2C_m_PIDsettings p{};
         p.gainAdjustSteps = _pidSettings.gainAdjustSteps;
         p.difTimeCstAdjustSteps = _pidSettings.difTimeCstAdjustSteps;
@@ -202,7 +206,9 @@ bool MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
     // send globe vertical position setpoint to wire slave
     case MsgType::M_MSG_VERT_POS_SETPOINT:
     {
-        Serial.println("*enq 46");
+#if DEBUG_WIRE_MASTER        
+        Serial.println("*enq 46");      // message sent immediately after boot
+#endif
         I2C_m_vertPosSetpoint p{};
         // vertical position (in mVolt) is stored in the globe metrics array, not in a struct
         p.vertPosIndex = _globeMetrics[attributeIndex_hallmVoltRefs];
@@ -213,7 +219,9 @@ bool MessageHandling::enqueueI2CmessageToSlave(MsgType& msgTypeOut) {
     // send coil phase adjustment setting to wire slave
     case MsgType::M_MSG_COIL_PHASE_ADJUST:
     {
-        Serial.println("*enq 47");
+#if DEBUG_WIRE_MASTER        
+        Serial.println("*enq 47");      // message sent immediately after boot
+#endif
         I2C_m_coilPhaseAdjust p{};
         // set coil phase adjust is stored in the globe attributes array, not in a struct
         p.coilPhaseAdjust = _globeMetrics[attributeIndex_coilPhaseAdjust];               // 0 to 179
