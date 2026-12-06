@@ -39,7 +39,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include "src/MQTTmessages.h"
 #include "src/time_helpers.h"
 
-#define SPINNING_GLOBE_BRIDGE_VERSION 1.00
+#define SPINNING_GLOBE_WIRE_MQTT_BRIDGE_VERSION 1.01    // December 6, 2026
 
 constexpr uint32_t WDT_TIMEOUT = 60;        // watchdog timeout 60 seconds
 
@@ -66,6 +66,9 @@ void setup()
 #endif
 
     printWelcome();
+
+    Serial.print(F("Wire slave - transport library version ")); Serial.println(WIRE_SLAVE_VERSION);
+    Serial.println();
 
     setenv("TZ", timeHelpers::TZ_BELGIUM, 1);
     tzset();
@@ -101,7 +104,7 @@ void loop()
     WiFiConnection::ConnectionState wifiConnectionState = pWiFiConnection->maintainWiFi();
     bool wifiUp = (wifiConnectionState == WiFiConnection::WiFi_connected);
     MQTTmessages::ConnectionState mqttConnectionState = pMqttMessages->loop(wifiUp);
-    pSupervisor->supervise();          
+    pSupervisor->supervise();
 
     wireSlaveMessages.loop();
 
@@ -134,12 +137,10 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
 
     constexpr int32_t LED_CONN_BLINK_PERIOD = 0x100;    // led blink control while WiFi / MQTT are connecting: led on if (millis() & LED_CONN_BLINK_PERIOD): 256 ms ON + 256 ms OFF = 512 ms blink period
     constexpr int32_t LED_NEW_MSG_PERIOD = 0xC8;        // new message flash: change color for 200 ms if MQTT message is sent to, or received from broker
-    constexpr int32_t LED_DIM_MASK = 0xF;               // led brightness control: reduce brightness to 1 / 16; fastest led state change = 1 ms; T = 16 ms(62.5 Hz: no flicker visible)
 
-    enum COMM_STATE { LED_WiFiNotConnected, LED_WiFiConnecting, LED_WiFiConnected, LED_MQTTconnecting, LED_MQTTconnectedIdle, LED_MQTTconnectedNewMessage };    //  small state machine
+    enum COMM_STATE { LED_WiFiNotConnected, LED_WiFiConnecting, LED_WiFiConnected, LED_MQTTnoBroker, LED_MQTTconnecting, LED_MQTTconnectedIdle, LED_MQTTconnectedNewMessage };
 
     static bool red{}, green{}, blue{};
-    static bool lastRed{ !red }, lastGreen{ !green }, lastBlue{ !blue };
 
     static uint32_t mqttTxmit_startTime{ now };
     static bool newMQTTmessage{ false };
@@ -154,6 +155,7 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
     comm_state = (wifiState == WiFiConnection::WiFi_notConnected) ? LED_WiFiNotConnected :
         (wifiState == WiFiConnection::WiFi_waitForConnecton) ? LED_WiFiConnecting :
         (mqttState == MQTTmessages::MQTT_notConnected) ? LED_WiFiConnected :
+        (mqttState == MQTTmessages::MQTT_noBroker) ? LED_MQTTnoBroker :
         (mqttState == MQTTmessages::MQTT_waitForConnecton) ? LED_MQTTconnecting :
         newMQTTmessage ? LED_MQTTconnectedNewMessage : LED_MQTTconnectedIdle;
 
@@ -168,7 +170,7 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
         blue = false;
         break;
 
-    case LED_WiFiConnected:                                     // RGB led: yellow 
+    case LED_WiFiConnected:                                     // RGB led: yellow, steady 
         red = green = true;
         blue = false;
         break;
@@ -178,7 +180,12 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
         red = blue = false;
         break;
 
-    case LED_MQTTconnectedIdle:                                 // RGB led: green                               
+    case LED_MQTTnoBroker:
+        red = true;
+        green = blue = false;                                   // RGB led: red
+        break;
+
+    case LED_MQTTconnectedIdle:                                 // RGB led: green, steady                               
         green = true;
         red = blue = false;
         break;
@@ -188,7 +195,18 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
         break;
     }
 
-    // 4. reduce brightness 
+    // hardware PWM dimming (LEDC keeps running while loop() is blocked); RGB led is active LOW
+    constexpr uint8_t LED_DIM_LEVEL = 0x08;                   // ~1/16 brightness
+    static bool lastR{ true }, lastG{ true }, lastB{ true }; // force first write
+    if (red != lastR) { lastR = red;   analogWrite(LED_RED, red ? 255 - LED_DIM_LEVEL : 255); }
+    if (green != lastG) { lastG = green; analogWrite(LED_GREEN, green ? 255 - LED_DIM_LEVEL : 255); }
+    if (blue != lastB) { lastB = blue;  analogWrite(LED_BLUE, blue ? 255 - LED_DIM_LEVEL : 255); }
+
+    /*
+    // software PWM dimming: replaced with hardware PWM
+
+    // 4. reduce brightness
+    constexpr int32_t LED_DIM_MASK = 0xF;               // led brightness control: reduce brightness to 1 / 16; fastest led state change = 1 ms; T = 16 ms(62.5 Hz: no flicker visible)
     bool dimmedRed{}, dimmedGreen{}, dimmedBlue{};
 
     dimmedRed = red && !((now & LED_DIM_MASK));
@@ -196,15 +214,16 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
     dimmedBlue = blue && !((now & LED_DIM_MASK));
 
     // 5. only write to pins when pin output changes
-    if (dimmedRed != lastRed) { lastRed = dimmedRed; digitalWrite(LED_RED, !dimmedRed); }             // note that RGB led is ON when pin output is LOW          
+    static bool lastRed{ !red }, lastGreen{ !green }, lastBlue{ !blue };
+    if (dimmedRed != lastRed) { lastRed = dimmedRed; digitalWrite(LED_RED, !dimmedRed); }             // note that RGB led is ON when pin output is LOW
     if (dimmedGreen != lastGreen) { lastGreen = dimmedGreen; digitalWrite(LED_GREEN, !dimmedGreen); }
     if (dimmedBlue != lastBlue) { lastBlue = dimmedBlue; digitalWrite(LED_BLUE, !dimmedBlue); }
-
+    */
 
     // ---------- wire transmission ----------
 
     constexpr int32_t WIRE_LED_NEW_MSG_PERIOD = 0x64;    // new message flash: change color for 100 ms if MQTT message is sent to, or received from broker
-    constexpr int32_t WIRE_LED_DIM_MASK = 0xF;           // led brightness control: reduce brightness to 1 / 16; fastest led state change = 1 ms; T = 16 ms(62.5 Hz: no flicker visible)
+    constexpr int32_t WIRE_LED_DIM_LEVEL = 0x20;           // led brightness control: reduce brightness to 1 / 16; fastest led state change = 1 ms; T = 16 ms(62.5 Hz: no flicker visible)
 
     static bool ledState{ false }, lastLedState{ false };
     static uint32_t wireCommStartTime{};
@@ -213,9 +232,8 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
     if ((ledState) && (now - wireCommStartTime > WIRE_LED_NEW_MSG_PERIOD)) { ledState = false; }
 
     // led ON (1/16 brightness) for a full second each time a trigger occurs (prevents blinking)
-    bool dimmedLedState = ledState && !((now & WIRE_LED_DIM_MASK));
-    if (dimmedLedState != lastLedState) { lastLedState = dimmedLedState; digitalWrite(LED_BUILTIN, dimmedLedState); }
-
+    bool dimmedLedState = ledState && !((now & WIRE_LED_DIM_LEVEL));
+    if (dimmedLedState != lastLedState) { lastLedState = dimmedLedState; analogWrite(LED_BUILTIN, dimmedLedState ? LED_DIM_LEVEL : 0); }
 }
 
 
@@ -229,7 +247,7 @@ void printWelcome() {
 
     for (int i = 0; i < 46; i++) { Serial.print('*'); }; Serial.println();
 
-    Serial.print("Spinning Globe Wire Slave/MQTT bridge - v "); Serial.println(SPINNING_GLOBE_BRIDGE_VERSION);
+    Serial.print("Spinning Globe Wire Slave/MQTT bridge - v "); Serial.println(SPINNING_GLOBE_WIRE_MQTT_BRIDGE_VERSION);
 
 #if MQTT_PRODUCTION                                         // Production system (Mosquitto and node-Red on Pi 5)
     Serial.println("Production system. MQTT broker: Mosquitto on Raspberry Pi 5");
@@ -237,7 +255,7 @@ void printWelcome() {
 #if MQTT_USE_TLS
     Serial.println("Test system. MQTT broker: HiveMQ Serverless Cloud Cluster");
 #else
-    Serial.println("Test system. MQTT broker: Mosquitto on local PC"); 
+    Serial.println("Test system. MQTT broker: Mosquitto on local PC");
 #endif
 #endif
 

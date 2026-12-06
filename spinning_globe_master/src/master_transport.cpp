@@ -188,7 +188,7 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage(bool& msgHand
  if (millis() - supervisorCheckTime > SUPERVISOR_TO) {
         supervisorCheckTime = millis();
         resyncFlags.requestResync = 1;
-        resyncReason = ResyncReason::RR_SUPERVISOR_TO;
+        resyncReason = ResyncReason::RR_SUPERVISOR_TIMEOUT;
         state = MasterState::MS_IDLE;
 #if DEBUG_WIRE_MASTER
         Serial.print(millis()); Serial.println(F(" ! sign of life time out"));
@@ -324,6 +324,7 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage(bool& msgHand
 
             // nothing received
             else { reply = defaultReply; }     // reading BUSY (or WAIT FOR HELLO)/READY reply timeout error (although nothing is done with it)
+            
             if (reply != WireTransport::S_CTRL_READY) {
 #if DEBUG_WIRE_MASTER
                 Serial.print(millis()); Serial.print(F(" < poll reply: ")); Serial.println(reply, HEX);

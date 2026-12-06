@@ -173,7 +173,7 @@ Relied on from the slave
 
 #include "arduino.h"
 #include <util/atomic.h>                                            // atomic operations
-#include "shared/wire_protocol.h"
+#include <wire_protocol.h>                                          // library folder spinning_globe_shared
 
 #define WIRE_MASTER_VERSION 1
 

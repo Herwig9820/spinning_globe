@@ -86,6 +86,7 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
 
 
     static constexpr uint32_t MQTT_UP_CHECK_INTERVAL = 2000;
+    static constexpr int32_t MQTT_TCP_CONNECT_TIMEOUT_MS = 250;                 // LAN RTT is ~5–11 ms: generous
     static constexpr uint32_t MQTT_PUBLISH_TIMEOUT = 5UL * 60 * 1000; // 5 min
 
     bool _MQTTnewMessageFlag{ false };
@@ -93,6 +94,7 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
 public:
     enum ConnectionState {
         MQTT_notConnected,                              // MQTT not yet connected
+        MQTT_noBroker,                                  // no MQTT server //// pc
         MQTT_waitForConnecton,                          // waiting for MQTT to connect
         MQTT_connected                                  // MQTT connected
     };

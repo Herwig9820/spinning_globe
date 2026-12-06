@@ -51,15 +51,18 @@ MQTTmessages::MQTTmessages(SharedContext& sharedContext, Diagnostics* pDiagnosti
     _pDiagnostics(pDiagnostics), _sharedContext(sharedContext), _MQTTclient(_tlsSocket) {
     _instance = this;
     _tlsSocket.setCACert(ROOT_CA);                      // Set the Root CA for the secure client
+    _tlsSocket.setHandshakeTimeout(10);                 // seconds; default 120 s exceeds the 60 s task WDT
     _MQTTclient.setCallback(mqttCallback);
     _MQTTclient.setKeepAlive(60);                       // seconds; HiveMQ free tier disconnects after this idle time
     _MQTTclient.setBufferSize(MQTT_BUFFER_SIZE);
+    _MQTTclient.setSocketTimeout(2);
 #else
     _pDiagnostics(pDiagnostics), _sharedContext(sharedContext), _MQTTclient(_socket) {
     _instance = this;
     _MQTTclient.setCallback(mqttCallback);
     _MQTTclient.setKeepAlive(60);                       // seconds; HiveMQ free tier disconnects after this idle time
     _MQTTclient.setBufferSize(MQTT_BUFFER_SIZE);
+    _MQTTclient.setSocketTimeout(2);
 #endif
 }
 
@@ -394,6 +397,7 @@ MQTTmessages::ConnectionState MQTTmessages::maintainMQTT(bool WiFiConnected) {
         // state: MQTT is currently not connected
         // --------------------------------------
     case MQTT_notConnected:
+    case MQTT_noBroker:
     {
         // time for a next MQTT connection attempt ?
         if (now - _lastMqttMaintenanceTime > MQTT_UP_CHECK_INTERVAL) {
@@ -421,7 +425,12 @@ MQTTmessages::ConnectionState MQTTmessages::maintainMQTT(bool WiFiConnected) {
             _MQTTclient.setServer(loc->mqttServer, loc->mqttPort);  // TLS: name needed for SNI + certificate
 #else
             IPAddress brokerIp;
-            if (!resolveBroker(loc->mqttServer, brokerIp)) { return _mqttState; }
+            if (!resolveBroker(loc->mqttServer, brokerIp)) {
+                _mqttState = MQTT_noBroker;
+                _lastMqttMaintenanceTime = millis();        // retry after MQTT_UP_CHECK_INTERVAL, not on the next pass
+                return _mqttState;
+            }
+            _mqttState = MQTT_notConnected;
             _MQTTclient.setServer(brokerIp, loc->mqttPort);
 #endif
 
@@ -435,12 +444,19 @@ MQTTmessages::ConnectionState MQTTmessages::maintainMQTT(bool WiFiConnected) {
 
             char clientId[48];
             snprintf(clientId, sizeof(clientId), "spinning-globe-esp32-%s", WiFi.macAddress().c_str());
-            if (!_MQTTclient.connect(clientId, MQTT_USER, MQTT_PASS, TOPIC_STATUS, 0, true, "99", true)) {     // last will: status "99" means 'offline'
+            // note: the TCP connect inside _MQTTclient.connect is blocking (3s timeout): do it in a separate step with a smaller timeout
+#if MQTT_USE_TLS
+            bool tcpUp = true;                                                  // TLS: let PubSubClient connect (needs host name for SNI)
+#else
+            bool tcpUp = _socket.connect(brokerIp, loc->mqttPort, MQTT_TCP_CONNECT_TIMEOUT_MS);  // fail fast; PubSubClient reuses the open socket
+#endif
+            if (!tcpUp || !_MQTTclient.connect(clientId, MQTT_USER, MQTT_PASS, TOPIC_STATUS, 0, true, "99", true)) {
                 if (DEBUG) {
                     char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
                         snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
                     }
-                    DEBUG_PRINTLNF("-- %s : ERROR - MQTT connect failed, state=%s", timeBuf, MQTTstatusStr(_MQTTclient.state()));
+                    if (tcpUp) { DEBUG_PRINTLNF("-- %s : ERROR - MQTT connect failed, state=%s", timeBuf, MQTTstatusStr(_MQTTclient.state())); }
+                    else { DEBUG_PRINTLNF("-- %s : ERROR - TCP connect failed, state=%s", timeBuf, MQTTstatusStr(_MQTTclient.state())); }
                 }
             }
 

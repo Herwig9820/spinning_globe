@@ -49,10 +49,10 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 
 #if WITH_WIRE_COMM                                              // 0: earlier floating globe version without WiFi
 #include "src/master_messages.h"
-#include "src/shared/wire_protocol.h"  
+#include <wire_protocol.h>                                      // library folder spinning_globe_shared
 #endif
 
-#define SPINNING_GLOBE_VERSION 2.00
+#define SPINNING_GLOBE_VERSION 2.01                             // December 6, 2026
 #define BOARD_VERSION 101                                       // main globe board version: 100 = hardware v1, 101 = v1 rev A and B
 
 // ========== enumerations ==========
@@ -483,6 +483,7 @@ void setup()
 
     Serial.begin(115200);
 
+
 #if     !WITH_WIRE_COMM
     lcd.begin(16, 2);                                           // 16 characters, 2 rows
 #endif
@@ -629,6 +630,10 @@ void setup()
     Serial.print(__DATE__); Serial.print(F("  ")); Serial.println(__TIME__);
     Serial.print(strcpy_P(shortText, str_star_line));
     Serial.println(strcpy_P(shortText, str_star_line));
+    Serial.println();
+
+    Serial.print(F("Reset count since last power on: ")); Serial.println(resetCount);
+    Serial.print(F("Wire master - transport library version ")); Serial.println(WIRE_MASTER_VERSION);
     Serial.println();
 
 

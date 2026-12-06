@@ -5,6 +5,13 @@ VisualStudioVersion = 17.14.37906.3
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "spinning_globe_master", "spinning_globe_master.vcxproj", "{56B812C3-910D-B5D5-078F-16DC528ABAF1}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "own lib files (separate repo)", "own lib files (separate repo)", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
+	ProjectSection(SolutionItems) = preProject
+		..\..\libraries\spinning_globe_secrets\spinning_globe_secrets.h = ..\..\libraries\spinning_globe_secrets\spinning_globe_secrets.h
+		..\..\libraries\spinning_globe_shared\wire_hw_config.h = ..\..\libraries\spinning_globe_shared\wire_hw_config.h
+		..\..\libraries\spinning_globe_shared\wire_protocol.h = ..\..\libraries\spinning_globe_shared\wire_protocol.h
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|ARM = Debug|ARM

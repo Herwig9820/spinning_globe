@@ -16,9 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="spinning_globe_slave.ino" />
-    <ClCompile Include="secrets.h">
-      <Filter>Header Files</Filter>
-    </ClCompile>
     <ClCompile Include="src\MQTTmessages.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

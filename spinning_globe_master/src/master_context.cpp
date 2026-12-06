@@ -39,7 +39,7 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 #include <util/atomic.h>
 #include <math.h>
 #include "master_context.h"
-#include "shared/wire_hw_config.h"
+#include <wire_hw_config.h>         // library folder spinning_globe_shared
 
 // values must be divisible by 12 (steps), 0 means OFF
 const uint16_t rotationTimes[9] PROGMEM = { 0, 900, 1500, 3000, 4500, 6000, 7500, 9000, 12000 };
