@@ -1,5 +1,5 @@
 - id: '1778864891777'
-  alias: coming home
+  alias: switch on driveway light when coming home at night
   description: ''
   triggers:
   - trigger: zone
@@ -21,15 +21,25 @@
         hours: -1
         minutes: 0
         seconds: 0
+  - condition: device
+    type: is_off
+    device_id: c1fe80911f55b9967e75ba625bb68737
+    entity_id: 5bc8f12730ecf6e282808beeae0527c2
+    domain: switch
   actions:
   - action: switch.turn_on
     metadata: {}
     target:
       device_id: c1fe80911f55b9967e75ba625bb68737
     data: {}
+  - action: timer.start
+    metadata: {}
+    target:
+      entity_id: timer.driveway_light_on_time_when_coming_home
+    data: {}
   mode: single
 - id: '1778923491501'
-  alias: Leaving home
+  alias: switch off driveway light after leaving home at night
   description: ''
   triggers:
   - trigger: zone
@@ -57,6 +67,11 @@
     data: {}
     target:
       device_id: c1fe80911f55b9967e75ba625bb68737
+  - action: timer.cancel
+    metadata: {}
+    target:
+      entity_id: timer.driveway_light_on_time_when_coming_home
+    data: {}
   mode: single
 - id: '1778925666521'
   alias: Turn Niko power outlet on (webhook)
@@ -174,4 +189,115 @@
         }}
 
         '
+  mode: single
+- id: '1792860879646'
+  alias: switch off driveway light after sunrise
+  description: ''
+  triggers:
+  - trigger: sun
+    event: sunrise
+    offset: 01:00:00
+  conditions:
+  - condition: device
+    type: is_on
+    device_id: c1fe80911f55b9967e75ba625bb68737
+    entity_id: 5bc8f12730ecf6e282808beeae0527c2
+    domain: switch
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    target:
+      entity_id: switch.0x1cc089fffe2c620a
+    data: {}
+  - action: timer.cancel
+    metadata: {}
+    target:
+      entity_id: timer.driveway_light_on_time_when_coming_home
+    data: {}
+  mode: single
+- id: '1792861798540'
+  alias: hobby room led color follows relay state
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.0x180df9fffe349df7
+  - trigger: homeassistant
+    event: start
+  conditions: []
+  actions:
+  - action: select.select_option
+    target:
+      entity_id: select.0x180df9fffe349df7_led_color
+    data:
+      option: '{{ ''ON'' if is_state(''switch.0x180df9fffe349df7'', ''on'') else ''Blue''
+        }}
+
+        '
+  mode: single
+- id: '1792862205169'
+  alias: driveway switch led color follows relay state
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id:
+    - switch.0x1cc089fffe2c620a
+  - trigger: homeassistant
+    event: start
+  conditions: []
+  actions:
+  - action: select.select_option
+    target:
+      entity_id:
+      - select.0x1cc089fffe2c620a_led_color
+    data:
+      option: '{{ ''ON'' if is_state(''switch.0x1cc089fffe2c620a'', ''on'') else ''Blue''
+        }}
+
+        '
+  mode: single
+- id: '1796572168447'
+  alias: switch off driveway light after 10 minutes after coming home
+  description: only if driveway light was switched on by coming home event
+  triggers:
+  - trigger: timer.finished
+    target:
+      entity_id: timer.driveway_light_on_time_when_coming_home
+    options:
+      behavior: each
+      for: 00:00:00
+  conditions:
+  - condition: switch.is_on
+    target:
+      device_id: c1fe80911f55b9967e75ba625bb68737
+    options:
+      behavior: any
+      for: 00:00:00
+  actions:
+  - action: switch.turn_off
+    metadata: {}
+    target:
+      device_id: c1fe80911f55b9967e75ba625bb68737
+    data: {}
+  mode: single
+- id: '1796573691670'
+  alias: manual driveway light change state cancels timer
+  description: ''
+  triggers:
+  - trigger: state
+    entity_id: switch.0x1cc089fffe2c620a
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.to_state.context.parent_id is none }}
+
+      '
+    note: this indicates that the state toggle came from a physical key press or a
+      button click on the HA dashboard, and not from another event (purpose is to
+      filter out entering/leaving zone events
+  actions:
+  - action: timer.cancel
+    metadata: {}
+    target:
+      entity_id: timer.driveway_light_on_time_when_coming_home
+    data: {}
   mode: single

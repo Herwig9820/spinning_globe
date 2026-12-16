@@ -33,7 +33,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #ifndef FG_SLAVE_CONTEXT_h
 #define FG_SLAVE_CONTEXT_h
 
-#include <wire_protocol.h>	    // in library folder spinning_globe_shared
+#include <wire_message_defs.h>
 
 #include <pins_arduino.h>
 #include <stddef.h>
@@ -43,8 +43,6 @@ enum rotStatus :uint8_t {
     rotNoPosSync, rotFreeRunning, rotMeasuring, rotUnlocked, rotLocked, // rotNoPosSync: also if rotation OFF or not floating   
     errDroppedGlobe = 0x11, errStickyGlobe, errMagnetLoad, errTemp
 };
-enum colorCycles :uint8_t { cLedstripOff = 0, cCstBrightWhite, cCstBrightMagenta, cCstBrightBlue, cWhiteBlue, cRedGreenBlue };      // led strip color cycle 
-enum colorTiming :uint8_t { cLedstripVeryFast = 0, cLedstripFast, cLedstripSlow, cLedStripVerySlow };                               // led strip color cycle 
 
 
 // ========== MQTT topics ==========
@@ -53,7 +51,7 @@ static constexpr size_t MQTT_TOPIC_BUF_SIZE = 128;
 static constexpr size_t MQTT_PAYLOAD_BUF_SIZE = 320;
 
 // ---------- publish ----------
-inline constexpr char TOPIC_STATUS[] = "globe/status";                                    // publish spinning globe status and settings
+inline constexpr char TOPIC_STATUS[] = "globe/status";                                  // publish spinning globe status and settings
 inline constexpr char TOPIC_GREENWICH[] = "globe/greenwich";
 inline constexpr char TOPIC_TELEMETRY[] = "globe/telemetry";
 inline constexpr char TOPIC_TELEMETRY_EXTRA[] = "globe/telemetryExtra";
@@ -67,18 +65,19 @@ inline constexpr char TOPIC_IP_ADDRESS[] = "globe/ipAddress";
 inline constexpr char TOPIC_WIRE_COMM_QUALITY[] = "globe/wireCommQuality";
 inline constexpr char TOPIC_WIRE_BOOT_REPORT[] = "globe/bootReport";
 inline constexpr char TOPIC_WIRE_RECYCLE_REPORT[] = "globe/recycleReport";
+inline constexpr char TOPIC_WIRE_CONNECT_REPORT[] = "globe/connectReport";              // MQTT (re)connected and stable after dwell
 
 // ---------- subscribed to ----------
 
 // node-red publishes settings
-inline constexpr char TOPIC_GLOBE_SETTINGS_SET[] = "globe/settings/set";                  // spinning globe settings published by node-red or other dashboard
+inline constexpr char TOPIC_GLOBE_SETTINGS_SET[] = "globe/settings/set";                // spinning globe settings published by node-red or other dashboard
 inline constexpr char TOPIC_PID_SETTINGS_SET[] = "globe/PIDsettings/set";
 inline constexpr char TOPIC_VERT_POS_SETPOINT_SET[] = "globe/vertPosSetpoint/set";
 inline constexpr char TOPIC_COIL_PHASE_ADJUST_SET[] = "globe/coilPhaseAdjust/set";
 inline constexpr char TOPIC_HEARTBEAT_SET[] = "globe/heartbeat/set";
 
 // node-red requests settings
-inline constexpr char TOPIC_GLOBE_SETTINGS_REQUEST[] = "globe/settings/request";          // node-red (or other dashboard) request to publish spinning globe settings
+inline constexpr char TOPIC_GLOBE_SETTINGS_REQUEST[] = "globe/settings/request";        // node-red (or other dashboard) request to publish spinning globe settings
 inline constexpr char TOPIC_PID_SETTINGS_REQUEST[] = "globe/PIDsettings/request";
 inline constexpr char TOPIC_VERT_POS_SETPOINT_REQUEST[] = "globe/vertPosSetpoint/request";
 inline constexpr char TOPIC_COIL_PHASE_ADJUST_REQUEST[] = "globe/coilPhaseAdjust/request";
@@ -108,6 +107,12 @@ inline constexpr char PL_KEY_AT_BOOT_NUM[] = "atBootNumber";              // boo
 // ---------- settings ----------
 inline constexpr char PAYLOAD_SECRET_TOKEN[] = "token";                   // proves 'local network' for sensitive settings
 
+// connect report (MQTT became stable)
+inline constexpr char PL_KEY_CONNECT_EPOCH[] = "connectEpoch";      // UTC seconds when MQTT became stable
+inline constexpr char PL_KEY_BOOT_EPOCH[] = "bootEpoch";            // UTC seconds when this boot started
+inline constexpr char PL_KEY_RECYCLE_TRIES[] = "recycleTries";      // supervisor recycles needed to reach this connect
+inline constexpr char PL_KEY_FIRST_SINCE_BOOT[] = "firstSinceBoot"; // true = first stable connect since boot
+
 inline constexpr char PL_KEY_SET_ROT_TIME[] = "setRotTime";
 inline constexpr char PL_KEY_SET_LED_EFFECT[] = "setLedEffect";
 inline constexpr char PL_KEY_SET_LED_EFFECT_SPEED[] = "setLedEffectSpeed";
@@ -118,8 +123,8 @@ inline constexpr char PL_KEY_SET_VERT_POS_SETPOINT[] = "setVertPosSetpoint";
 inline constexpr char PL_KEY_SET_COIL_PHASE_ADJUST[] = "setCoilPhaseAdjust";
 
 // ---------- actual values, measurements ----------
-inline constexpr char PL_KEY_STATUS[] = "s";                              // globe (error) status (frequent messages: keep length short)
-inline constexpr char PL_KEY_FLAGS[] = "f";                               // globe state flags  (frequent messages: keep length short)
+inline constexpr char PL_KEY_STATUS[] = "s";                        // globe (error) status (frequent messages: keep length short)
+inline constexpr char PL_KEY_FLAGS[] = "f";                         // globe state flags  (frequent messages: keep length short)
 inline constexpr char PL_KEY_ACT_TIME[] = "actRotTime";
 inline constexpr char PL_KEY_GLOBE_SLIP_MS[] = "globeSlip_ms";
 inline constexpr char PL_KEY_GLOBE_SLIP_DEGREES[] = "globeSlip_degrees";
@@ -141,22 +146,6 @@ inline constexpr char PL_KEY_START_RING[] = "start ring";
 inline constexpr char PL_KEY_STOP_RING[] = "stop ring";
 inline constexpr char PL_KEY_START_ALARM[] = "start alarm";
 
-
-struct I2C_wireSlaveCommStats {
-    uint32_t I_stats_sent = 0;              // send: msg from tx queue -> wire out
-    uint32_t E_stats_tx_full = 0;           // send: tx queue full (enqueue failed)
-    uint32_t E_stats_tx_msgLength = 0;      // send: msg is too long (enqueue failed)
-
-    uint32_t I_stats_received = 0;          // receive: msg from wire in -> rx queue
-    uint32_t E_stats_rx_full = 0;           // receive: rx queue full (copy from wire failed)
-    uint32_t E_stats_rx_msgLength = 0;      // receive: msg either too long, too short or msg length byte disagrees with wire length
-    uint32_t E_stats_rx_invalidCtrl = 0;    // this is not a valid ctrl message
-    uint32_t E_stats_rx_checksum = 0;       // receive: checksum error
-
-    uint32_t W_stats_syncHandshake = 0;     // resync handshakes received from the wire master
-    uint32_t W_stats_wireReinit = 0;        // supervise: I2C peripheral re-initialised after no activity
-    uint32_t W_stats_rx_stale = 0;          // receive: msg discarded unserved (loop task did not drain the slot in time)
-};
 
 template<typename T, size_t N>
 
@@ -231,10 +220,6 @@ struct SharedContext {
 
     // MQTT publish timestamp
     uint32_t lastMQTTpublish = 0;
-
-    // Optional: MQTT shared counters
-    uint32_t mqttMessagesSent = 0;
-    uint32_t wireMessagesSent = 0;
 
 
     // ---------- wire slave has data for wire master ----------

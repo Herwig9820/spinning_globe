@@ -1,5 +1,5 @@
 === Z2M version (from package.json) ===
-    "version": "2.10.0",
+    "version": "2.14.4",
 
 === zigbee2mqtt.service ===
 is-enabled: enabled

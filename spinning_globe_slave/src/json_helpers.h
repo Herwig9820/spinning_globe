@@ -33,7 +33,6 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #ifndef FG_JSON_HELPERS_h
 #define FG_JSON_HELPERS_h
 
-#pragma once
 #include <stdarg.h>
 #include <stdio.h>
 #include <ctype.h>              

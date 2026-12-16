@@ -155,11 +155,13 @@ constexpr char str_notLocked[] PROGMEM = "not locked";
 constexpr char str_locked[] PROGMEM = "locked";
 constexpr char str_rotationOff[] PROGMEM = "rotation off";
 constexpr char str_notFloating[] PROGMEM = "not floating";
+constexpr char str_unknown[] PROGMEM = "unknown";
 
 constexpr char str_ErrDroppedGlobe[] PROGMEM = "E! dropped globe";
 constexpr char str_ErrStickyGlobe[] PROGMEM = "E! sticky globe";
 constexpr char str_ErrOverload[] PROGMEM = "E! overload";
 constexpr char str_ErrTemp[] PROGMEM = "E! temp too high";
+constexpr char str_ErrUnknown[] PROGMEM = "E! unknown";
 
 constexpr char str_rotTimeSet[] PROGMEM = "rot time>";          // '>': user setting         
 constexpr char str_rotTimeAct[] PROGMEM = "rot t act";
@@ -1387,6 +1389,7 @@ void writeStatus() {
         case rotMeasuring: strcpy_P(shortText, str_measuring); break;
         case rotUnlocked: strcpy_P(shortText, str_notLocked); break;
         case rotLocked: strcpy_P(shortText, str_locked); break;
+        default: strcpy_P(shortText, str_unknown); break;
         }
     }
 
@@ -1396,6 +1399,7 @@ void writeStatus() {
         case errStickyGlobe: strcpy_P(shortText, str_ErrStickyGlobe); break;
         case errMagnetLoad: strcpy_P(shortText, str_ErrOverload); break;
         case errTemp: strcpy_P(shortText, str_ErrTemp); break;
+        default: strcpy_P(shortText, str_ErrUnknown); break;
         }
     }
     Serial.print(F("Status: "));     Serial.println(shortText);

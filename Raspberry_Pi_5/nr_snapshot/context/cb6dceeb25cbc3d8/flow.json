@@ -1,5 +1,5 @@
 {
-    "lastSeen": 1792493045525,
+    "lastSeen": 1796639216233,
     "flash": true,
     "statusFlash": true,
     "lastStatus": {
@@ -10,6 +10,6 @@
     "ringActive": false,
     "alarmActive": false,
     "floatingSinceState": "floating",
-    "floatingSinceTime": 1792057964530,
+    "floatingSinceTime": 1796551687137,
     "offlineStrikes": 0
 }

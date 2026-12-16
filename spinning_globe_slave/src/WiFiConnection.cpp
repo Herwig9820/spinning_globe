@@ -39,6 +39,12 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include <ESPmDNS.h>
 #include <time.h>
 
+namespace {
+    // The 'ping esp32' exec node in node-red uses the 'NANO_ESP32_MQTT_BRIDGE' value + .local to ping the nano esp32 (mDNS),
+    // allowing the nano esp32 not to have a fixed IP¨address (static IP or static DHCP lease not mandatory).
+    constexpr char NANO_ESP32_MQTT_BRIDGE[] = "spinning-globe-mqtt-bridge";
+}
+
 // ============================================================================
 // WiFi MAINTENANCE: state machine (call regularly from main loop() )
 // ============================================================================

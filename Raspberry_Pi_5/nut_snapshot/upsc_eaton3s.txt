@@ -1,7 +1,7 @@
 Init SSL without certificate database
 battery.charge: 100
 battery.charge.low: 50
-battery.runtime: 3840
+battery.runtime: 4320
 battery.runtime.low: -1
 battery.type: PbAc
 device.mfr: EATON

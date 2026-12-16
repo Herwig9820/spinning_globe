@@ -31,12 +31,51 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
 
 #include <WiFi.h>
+#include <ESPmDNS.h>                    // MDNS.queryHost() in resolveBroker()
 #include "MQTTmessages.h"
-#include <spinning_globe_secrets.h>					// in library folder spinning_globe_secrets
+#include <spinning_globe_secrets.h>	    // in library folder spinning_globe_secrets
 #include "debug.h"
 #include "json_helpers.h"
 #include "time_helpers.h"
-#include "diagnostics.h"
+
+#if MQTT_USE_TLS 
+namespace{
+    // Certificate is only used if broker is hiveMQ
+    constexpr char ROOT_CA[] = R"EOF(
+-----BEGIN CERTIFICATE-----
+MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
+TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh
+cmNoIEdyb3VwMRUwEwYDVQQDEwxJU1JHIFJvb3QgWDEwHhcNMTUwNjA0MTEwNDM4
+WhcNMzUwNjA0MTEwNDM4WjBPMQswCQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJu
+ZXQgU2VjdXJpdHkgUmVzZWFyY2ggR3JvdXAxFTATBgNVBAMTDElTUkcgUm9vdCBY
+MTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAK3oJHP0FDfzm54rVygc
+h77ct984kIxuPOZXoHj3dcKi/vVqbvYATyjb3miGbESTtrFj/RQSa78f0uoxmyF+
+0TM8ukj13Xnfs7j/EvEhmkvBioZxaUpmZmyPfjxwv60pIgbz5MDmgK7iS4+3mX6U
+A5/TR5d8mUgjU+g4rk8Kb4Mu0UlXjIB0ttov0DiNewNwIRt18jA8+o+u3dpjq+sW
+T8KOEUt+zwvo/7V3LvSye0rgTBIlDHCNAymg4VMk7BPZ7hm/ELNKjD+Jo2FR3qyH
+B5T0Y3HsLuJvW5iB4YlcNHlsdu87kGJ55tukmi8mxdAQ4Q7e2RCOFvu396j3x+UC
+B5iPNgiV5+I3lg02dZ77DnKxHZu8A/lJBdiB3QW0KtZB6awBdpUKD9jf1b0SHzUv
+KBds0pjBqAlkd25HN7rOrFleaJ1/ctaJxQZBKT5ZPt0m9STJEadao0xAH0ahmbWn
+OlFuhjuefXKnEgV4We0+UXgVCwOPjdAvBbI+e0ocS3MFEvzG6uBQE3xDk3SzynTn
+jh8BCNAw1FtxNrQHusEwMFxIt4I7mKZ9YIqioymCzLq9gwQbooMDQaHWBfEbwrbw
+qHyGO0aoSCqI3Haadr8faqU9GY/rOPNk3sgrDQoo//fb4hVC1CLQJ13hef4Y53CI
+rU7m2Ys6xt0nUW7/vGT1M0NPAgMBAAGjQjBAMA4GA1UdDwEB/wQEAwIBBjAPBgNV
+HRMBAf8EBTADAQH/MB0GA1UdDgQWBBR5tFnme7bl5AFzgAiIyBpY9umbbjANBgkq
+hkiG9w0BAQsFAAOCAgEAVR9YqbyyqFDQDLHYGmkgJykIrGF1XIpu+ILlaS/V9lZL
+ubhzEFnTIZd+50xx+7LSYK05qAvqFyFWhfFQDlnrzuBZ6brJFe+GnY+EgPbk6ZGQ
+3BebYhtF8GaV0nxvwuo77x/Py9auJ/GpsMiu/X1+mvoiBOv/2X/qkSsisRcOj/KK
+NFtY2PwByVS5uCbMiogziUwthDyC3+6WVwW6LLv3xLfHTjuCvjHIInNzktHCgKQ5
+ORAzI4JMPJ+GslWYHb4phowim57iaztXOoJwTdwJx4nLCgdNbOhdjsnvzqvHu7Ur
+TkXWStAmzOVyyghqpZXjFaH3pO3JLF+l+/+sKAIuvtd7u+Nxe5AW0wdeRlN8NwdC
+jNPElpzVmbUq4JUagEiuTDkHzsxHpFKVK7q4+63SM1N95R1NbdWhscdCb+ZAJzVc
+oyi3B43njTOQ5yOf+1CceWxG1bQVs5ZufpsMljq4Ui0/1lvh+wjChP4kqKOJ2qxq
+4RgqsahDYVvTH9w7jXbyLeiNdd8XM2w9U/t7y0Ff/9yi0GE44Za4rF2LN9d11TPA
+mRGunUHBcnWEvgJBQl9nJEiU0Zsnvgc/ubhPgXRR4Xq37Z0j4r7g1SgEEzwxA57d
+emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
+-----END CERTIFICATE-----
+)EOF";
+}
+#endif
 
 // trampoline
 MQTTmessages* MQTTmessages::_instance = nullptr;
@@ -45,10 +84,10 @@ MQTTmessages* MQTTmessages::_instance = nullptr;
 // ============================================================================
 // MQTT messages: constructor
 // ============================================================================
-MQTTmessages::MQTTmessages(SharedContext& sharedContext, Diagnostics* pDiagnostics) :
+MQTTmessages::MQTTmessages(SharedContext& sharedContext) :
 
 #if MQTT_USE_TLS
-    _pDiagnostics(pDiagnostics), _sharedContext(sharedContext), _MQTTclient(_tlsSocket) {
+    _sharedContext(sharedContext), _MQTTclient(_tlsSocket) {
     _instance = this;
     _tlsSocket.setCACert(ROOT_CA);                      // Set the Root CA for the secure client
     _tlsSocket.setHandshakeTimeout(10);                 // seconds; default 120 s exceeds the 60 s task WDT
@@ -57,7 +96,7 @@ MQTTmessages::MQTTmessages(SharedContext& sharedContext, Diagnostics* pDiagnosti
     _MQTTclient.setBufferSize(MQTT_BUFFER_SIZE);
     _MQTTclient.setSocketTimeout(2);
 #else
-    _pDiagnostics(pDiagnostics), _sharedContext(sharedContext), _MQTTclient(_socket) {
+    _sharedContext(sharedContext), _MQTTclient(_socket) {
     _instance = this;
     _MQTTclient.setCallback(mqttCallback);
     _MQTTclient.setKeepAlive(60);                       // seconds; HiveMQ free tier disconnects after this idle time
@@ -90,6 +129,43 @@ void MQTTmessages::forceDisconnect() {
 
 
 // ============================================================================
+// Publish a 'connection became stable' report (non-retained log event)
+// ============================================================================
+void MQTTmessages::publishConnectReport(bool firstSinceBoot, uint32_t recycleTries,
+    uint32_t bootNumber, int resetReason,
+    uint32_t bootEpoch, uint32_t connectEpoch) {
+    char json[MQTT_PAYLOAD_BUF_SIZE];
+    const size_t n = sizeof(json);
+    JsonAssemble::startJson(json, n);
+    JsonAssemble::add(json, n, PL_KEY_CONNECT_EPOCH, "%lu", (unsigned long)connectEpoch);
+    JsonAssemble::add(json, n, PL_KEY_RECYCLE_TRIES, "%lu", (unsigned long)recycleTries);
+    JsonAssemble::add(json, n, PL_KEY_FIRST_SINCE_BOOT, "%s", firstSinceBoot ? "true" : "false");
+    if (firstSinceBoot) {                                   // boot context only on the first connect after a boot
+        JsonAssemble::add(json, n, PL_KEY_BOOT_NUM, "%lu", (unsigned long)bootNumber);
+        JsonAssemble::add(json, n, PL_KEY_BOOT_EPOCH, "%lu", (unsigned long)bootEpoch);
+        JsonAssemble::add(json, n, PL_KEY_LAST_RESET_REASON, "%d", resetReason);
+    }
+    JsonAssemble::closeJson(json, n);
+
+    MQTTmsgFromWire msg{};
+    snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_WIRE_CONNECT_REPORT);
+    snprintf(msg.payload, sizeof(msg.payload), "%s", json);
+    msg.retain = false;                                     // log event: not retained (no replay on resubscribe)
+    bool ok = _sharedContext.queueToMQTT.push(msg);
+    if (DEBUG) {
+        char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
+            snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", millis() / 1000.);
+        }
+        if (ok) {
+            DEBUG_PRINTLNF("-- %s : connect report queued for MQTT: tries=%lu firstSinceBoot=%d",
+                timeBuf, (unsigned long)recycleTries, (int)firstSinceBoot);
+        }
+        else { DEBUG_PRINTLNF("-- %s : connect report: MQTT QUEUE FULL", timeBuf); }
+    }
+}
+
+
+// ============================================================================
 // MQTT messages loop: call directly from main loop(), call regularly 
 // ============================================================================
 MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
@@ -99,45 +175,7 @@ MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
 
     if (_mqttState == MQTT_connected) {
 
-        // -------------------------------------------------------------------------
-        // upon MQTT connection: print latest boot report ONCE as soon as MQTT is up
-        // -------------------------------------------------------------------------
-        if (_pDiagnostics->_bootReportPending) {                            // set during boot when boot report is cereated from NVM
-            MQTTmsgFromWire msg{};
-            snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_WIRE_BOOT_REPORT);
-            snprintf(msg.payload, sizeof(msg.payload), "%s", _pDiagnostics->_bootReportJson);
-            msg.retain = true;
-            static bool bootPushWarned{ false };
-            bool ok = _sharedContext.queueToMQTT.push(msg);
-            if (ok) {
-                _pDiagnostics->_bootReportPending = false;
-                DEBUG_PRINTLN("   boot report: queued");
-                bootPushWarned = false;
-            }
-            else if (!bootPushWarned) {
-                DEBUG_PRINTLN("   boot report: QUEUE FULL, retrying");
-                bootPushWarned = true;
-            }
-        }
-
-        if (_pDiagnostics->_recycleReportPending) {
-            MQTTmsgFromWire msg{};
-            snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_WIRE_RECYCLE_REPORT);
-            snprintf(msg.payload, sizeof(msg.payload), "%s", _pDiagnostics->_recycleReportJson);
-            msg.retain = false;
-
-            static bool recyclePushWarned{ false };
-            bool ok = _sharedContext.queueToMQTT.push(msg);
-            if (ok) {
-                _pDiagnostics->_recycleReportPending = false;
-                DEBUG_PRINTLN("   recycle report: queued");
-                recyclePushWarned = false;
-            }
-            else if (!recyclePushWarned) {
-                DEBUG_PRINTLN("   recycle report: QUEUE FULL, retrying");
-                recyclePushWarned = true;
-            }
-        }
+        // (connect reports are queued by the supervisor via publishConnectReport)
 
         // ----------------------------------------------------------------
         // publish own IP: Node-RED uses it for the local-reachability ping
@@ -154,14 +192,19 @@ MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
                     (unsigned)ip[0], (unsigned)ip[1], (unsigned)ip[2], (unsigned)ip[3]);
                 msg.retain = true;
                 bool ok = _sharedContext.queueToMQTT.push(msg);
-                if (ok) {
-                    lastPublishedIP = currentIP;
-                    DEBUG_PRINTLNF("   IP address %s: queued", msg.payload);
-                    ipPushWarned = false;
-                }
-                else if (!ipPushWarned) {
-                    DEBUG_PRINTLN("   IP address: QUEUE FULL, retrying");
-                    ipPushWarned = true;
+                if (DEBUG) {
+                    char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
+                        snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", millis() / 1000.);
+                    }
+                    if (ok) {
+                        lastPublishedIP = currentIP;
+                        DEBUG_PRINTLNF("-- %s : IP address %s: queued for MQTT", timeBuf, msg.payload);
+                        ipPushWarned = false;
+                    }
+                    else if (!ipPushWarned) {
+                        DEBUG_PRINTLNF("-- %s : IP address: MQTT QUEUE FULL, retrying", timeBuf);
+                        ipPushWarned = true;
+                    }
                 }
             }
         }
@@ -184,7 +227,7 @@ MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
                     char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
                         snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", millis() / 1000.);
                     }
-                    DEBUG_PRINTLNF("-- %s : ERROR  publish failed. Topic=%s, payloadLen=%d, connected=%d, MQTT state=%s",
+                    DEBUG_PRINTLNF("-- %s : ERROR - MQTT publish failed. Topic=%s, payloadLen=%d, connected=%d, MQTT state=%s",
                         timeBuf, pMsgToMQTT->topic, payloadLen, connected, MQTTstatusStr(_MQTTclient.state()));
                 }
             }

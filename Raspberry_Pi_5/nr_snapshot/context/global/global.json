@@ -4,7 +4,7 @@
     "alarmActive": false,
     "localNetwork": true,
     "failCount": 0,
-    "espIP": "192.168.0.133",
-    "lastBoot": 398,
+    "espIP": "192.168.0.249",
+    "lastBoot": 1053,
     "connectedSince": null
 }

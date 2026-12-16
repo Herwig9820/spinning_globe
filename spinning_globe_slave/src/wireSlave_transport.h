@@ -80,26 +80,31 @@ Polling does not advance protocol state
 #ifndef FG_SLAVE_TRANSPORT_h
 #define FG_SLAVE_TRANSPORT_h
 
-#include "bridge_context.h"
-#include <wire_protocol.h>		                                // in library folder spinning_globe_shared
+#include <wire_transport_protocol.h>		                                // in library folder spinning_globe_shared
 
 #include <arduino.h>
-
-#define WIRE_SLAVE_VERSION 1                                    // must be equal to master wire version (no backward compatibility)
-
-#define TEST_INJECT_SEQ_ERROR 0                                 // testing only
-
-// Full memory fence for ESP32 / GCC
-#define MEMORY_BARRIER() __sync_synchronize()
-
-#define RELEASE_BARRIER() MEMORY_BARRIER()
-#define ACQUIRE_BARRIER() MEMORY_BARRIER()
 
 class  WireSlave {
 
     /* ================= constants ================= */
 
     static constexpr  uint8_t I2C_SLAVE_ADDR = 9;
+
+    struct I2C_wireSlaveCommStats {
+        uint32_t I_stats_sent = 0;              // send: msg from tx queue -> wire out
+        uint32_t E_stats_tx_full = 0;           // send: tx queue full (enqueue failed)
+        uint32_t E_stats_tx_msgLength = 0;      // send: msg is too long (enqueue failed)
+
+        uint32_t I_stats_received = 0;          // receive: msg from wire in -> rx queue
+        uint32_t E_stats_rx_full = 0;           // receive: rx queue full (copy from wire failed)
+        uint32_t E_stats_rx_msgLength = 0;      // receive: msg either too long, too short or msg length byte disagrees with wire length
+        uint32_t E_stats_rx_invalidCtrl = 0;    // this is not a valid ctrl message
+        uint32_t E_stats_rx_checksum = 0;       // receive: checksum error
+
+        uint32_t W_stats_syncHandshake = 0;     // resync handshakes received from the wire master
+        uint32_t W_stats_wireReinit = 0;        // supervise: I2C peripheral re-initialised after no activity
+        uint32_t W_stats_rx_stale = 0;          // receive: msg discarded unserved (loop task did not drain the slot in time)
+    };
 
 public:
     // Lockstep SPSC (single producer single consumer) single-slot buffer with time-phased reading & writing 
@@ -111,12 +116,12 @@ public:
 
 private:
     portMUX_TYPE wireMux = portMUX_INITIALIZER_UNLOCKED;
-    volatile uint32_t syncEpoch{ 0 };       // bumped on every resync; single writer (I2C task)
+    volatile uint32_t syncEpoch{ 0 };                               // bumped on every resync; single writer (I2C task)
     volatile uint32_t lastWireActivityTime{};                       // I2C task writes, loop task reads (rule 3)
 
     // wire peripheral supervision. The timeout must be well clear of the master's 30s sign-of-life
     // retry, so that a merely absent master does not make the slave churn its own peripheral
-    static constexpr uint32_t WIRE_ACTIVITY_TIMEOUT = 10000;         // milliseconds
+    static constexpr uint32_t WIRE_ACTIVITY_TIMEOUT = 10000;        // milliseconds
     uint32_t lastWireReinitTime{ 0 };                               // loop task only
 
     // A received message the loop task does not drain within this is discarded UNSERVED: the wire
@@ -135,9 +140,9 @@ private:
     volatile bool nextSend_isPollReply{ false };                    // slave received a poll message (M_CTRL_POLL byte) and must send a poll reply
 
     // master-slave message sync control
-    volatile bool slaveIsSynced{ false };                // slave is synced ONLY if last sync handshake showed master and slave wire versions match 
-    volatile bool isSyncHandshake{ false };                         // within a master-slave resync msg exchange
-    volatile uint8_t resyncReason{};                            // reporting only
+    volatile bool slaveIsSynced{ false };               // slave is synced ONLY if last sync handshake showed master and slave wire versions match 
+    volatile bool isSyncHandshake{ false };             // within a master-slave resync msg exchange
+    volatile uint8_t resyncReason{};                    // reporting only
 
     bool appLayerRunning{ false };
 

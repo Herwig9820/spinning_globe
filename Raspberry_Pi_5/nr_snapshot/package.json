@@ -5,6 +5,13 @@
   "private": true,
   "dependencies": {
     "@flowfuse/node-red-dashboard": "~1.30.2",
-    "node-red-dashboard": "~3.6.6"
+    "node-red-contrib-buffer-parser": "^3.2.2",
+    "node-red-contrib-play-audio": "^2.5.0",
+    "node-red-dashboard": "~3.6.6",
+    "node-red-node-pi-gpio": "^2.0.8",
+    "node-red-node-ping": "^0.3.3",
+    "node-red-node-random": "^0.4.1",
+    "node-red-node-serialport": "^2.1.0",
+    "node-red-node-smooth": "^0.1.2"
   }
 }

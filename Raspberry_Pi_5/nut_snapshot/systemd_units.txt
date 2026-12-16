@@ -5,4 +5,4 @@ nut-monitor                        active=active     enabled=enabled
 nut-driver-enumerator.path         active=active     enabled=enabled
 
 === Killpower shutdown hook ===
--rwxr-xr-x 1 root root 3796 Jun 27  2025 /usr/lib/systemd/system-shutdown/nutshutdown
+-rwxr-xr-x 1 root root 3796 Sep 16 15:25 /usr/lib/systemd/system-shutdown/nutshutdown

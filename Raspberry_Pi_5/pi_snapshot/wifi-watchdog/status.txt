@@ -3,14 +3,33 @@ is-enabled: enabled
 is-active:  active
 
 === Last / next run ===
-NEXT                             LEFT LAST                              PASSED UNIT                ACTIVATES
-Tue 2026-10-20 12:47:25 CEST 2min 52s Tue 2026-10-20 12:42:25 CEST 2min 7s ago wifi-watchdog.timer wifi-watchdog.service
+NEXT                            LEFT LAST                             PASSED UNIT                ACTIVATES
+Mon 2026-12-07 11:28:52 CET 1min 57s Mon 2026-12-07 11:23:52 CET 3min 2s ago wifi-watchdog.timer wifi-watchdog.service
 
 1 timers listed.
 Pass --all to see loaded but inactive timers, too.
 
 === Recent watchdog actions (journal, last 20) ===
-Oct 20 10:37:18 PI-HTA wifi-watchdog[187422]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 18:32:30 PI-HTA wifi-watchdog[258968]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 18:32:30 PI-HTA wifi-watchdog[258974]: reconnect attempt failed - will retry
+Oct 20 18:37:30 PI-HTA wifi-watchdog[259080]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 18:37:30 PI-HTA wifi-watchdog[259086]: reconnect attempt failed - will retry
+Oct 20 18:42:30 PI-HTA wifi-watchdog[259193]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 18:42:30 PI-HTA wifi-watchdog[259199]: reconnect attempt failed - will retry
+Oct 20 18:47:30 PI-HTA wifi-watchdog[259305]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 18:47:30 PI-HTA wifi-watchdog[259311]: reconnect attempt failed - will retry
+Oct 20 18:52:30 PI-HTA wifi-watchdog[259417]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 18:52:30 PI-HTA wifi-watchdog[259423]: reconnect attempt failed - will retry
+Oct 20 18:57:30 PI-HTA wifi-watchdog[259524]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 18:57:30 PI-HTA wifi-watchdog[259532]: reconnect attempt failed - will retry
+Oct 20 19:02:30 PI-HTA wifi-watchdog[259639]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 19:02:31 PI-HTA wifi-watchdog[259645]: reconnect attempt failed - will retry
+Oct 20 19:07:31 PI-HTA wifi-watchdog[259752]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 19:07:31 PI-HTA wifi-watchdog[259758]: reconnect attempt failed - will retry
+Oct 20 19:12:31 PI-HTA wifi-watchdog[259865]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 19:12:31 PI-HTA wifi-watchdog[259871]: reconnect attempt failed - will retry
+Oct 20 19:17:31 PI-HTA wifi-watchdog[259981]: wlan0 disconnected - asking NetworkManager to reconnect
+Oct 20 19:17:31 PI-HTA wifi-watchdog[259987]: reconnect attempt failed - will retry
 
 === WiFi profiles: password stored in profile? (psk-flags 0 = yes) ===
 homeNet1: psk-flags=0

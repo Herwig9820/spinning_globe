@@ -63,8 +63,5 @@
     <ClInclude Include="src\connectivitySupervisor.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\diagnostics.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
   </ItemGroup>
 </Project>

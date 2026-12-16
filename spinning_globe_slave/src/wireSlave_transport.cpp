@@ -108,6 +108,16 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 // Any new data crossing the task boundary MUST follow rule 1, 2, 3 or 4, or be documented here.
 // ================================================================================================
 
+
+#define TEST_INJECT_SEQ_ERROR 0                                 // 1: for testing only
+
+// Full memory fence for ESP32 / GCC
+#define MEMORY_BARRIER() __sync_synchronize()
+
+#define RELEASE_BARRIER() MEMORY_BARRIER()
+#define ACQUIRE_BARRIER() MEMORY_BARRIER()
+
+
 WireSlave* WireSlave::instance = nullptr;
 
 // Slave resync reply message: all five bytes are compile-time constants.
@@ -116,9 +126,9 @@ WireSlave* WireSlave::instance = nullptr;
 static constexpr uint8_t syncReply[HEADER_SIZE + 1] = {
     (uint8_t)WireTransport::S_CTRL_MSG_RESYNC,
     (uint8_t)0,                                                 // no payload
-    (uint8_t)WIRE_SLAVE_VERSION,                                // NOT a sequence number here
+    (uint8_t)WIRE_TRANSPORT_PROTOCOL_VERSION,                   // NOT a sequence number here
     (uint8_t)MSG_PARAM_NONE,
-    (uint8_t)((uint8_t)WireTransport::S_CTRL_MSG_RESYNC ^ (uint8_t)0 ^ (uint8_t)WIRE_SLAVE_VERSION ^ (uint8_t)MSG_PARAM_NONE)
+    (uint8_t)((uint8_t)WireTransport::S_CTRL_MSG_RESYNC ^ (uint8_t)0 ^ (uint8_t)WIRE_TRANSPORT_PROTOCOL_VERSION ^ (uint8_t)MSG_PARAM_NONE)
 };
 
 
@@ -163,7 +173,7 @@ bool WireSlave::pushOutgoingWireMsg(uint8_t messageType, void* payload, uint8_t 
     portEXIT_CRITICAL(&wireMux);
 
     if (!slotFree) {
-        if (isSynced) { wireSlaveCommStats.E_stats_tx_full++; }  // single writer; unsynced is not a 'full' error
+        if (isSynced) { wireSlaveCommStats.E_stats_tx_full++; } // single writer; unsynced is not a 'full' error
         return false;
     }
 
@@ -174,7 +184,7 @@ bool WireSlave::pushOutgoingWireMsg(uint8_t messageType, void* payload, uint8_t 
 #endif
 
     ACQUIRE_BARRIER();
-    txQueue[WireFrame::OFFSET_MSG_TYPE] = messageType;               // struct copy
+    txQueue[WireFrame::OFFSET_MSG_TYPE] = messageType;          // struct copy
     txQueue[WireFrame::OFFSET_PAYLOAD_SIZE] = payloadSize;
     txQueue[WireFrame::OFFSET_SEQ_NUM] = msgSequenceNumber;
     txQueue[WireFrame::OFFSET_MSG_PARAM] = MSG_PARAM_NONE;
@@ -184,7 +194,7 @@ bool WireSlave::pushOutgoingWireMsg(uint8_t messageType, void* payload, uint8_t 
         sum ^= ((uint8_t*)payload)[i];
     }
     txQueue[HEADER_SIZE + payloadSize] = sum;
-    RELEASE_BARRIER();                      // Ensure packet bytes are visible BEFORE publishing
+    RELEASE_BARRIER();                                          // Ensure packet bytes are visible BEFORE publishing
 
     // publish ONLY if no resync happened while the packet was being written: if one did, this
     // reply answers a request the master has since abandoned, and txEmpty must stay as the
@@ -210,7 +220,7 @@ bool WireSlave::popIncomingWireMsg(uint8_t& messageType, void* payload, uint8_t&
     uint32_t epochAtStart = syncEpoch;
     portEXIT_CRITICAL(&wireMux);
 
-    if (!slotFull) { return false; }        // not synced, or queue empty
+    if (!slotFull) { return false; }                            // not synced, or queue empty
 
     // Did THIS task sit on the message ? That happens during WiFi / MQTT bring-up, where the loop
     // task can stall for seconds while the I2C task keeps accepting. The wire master gave up on it
@@ -225,7 +235,7 @@ bool WireSlave::popIncomingWireMsg(uint8_t& messageType, void* payload, uint8_t&
         return false;
     }
 
-    ACQUIRE_BARRIER();                      // Ensure we see fully published packet
+    ACQUIRE_BARRIER();                                          // Ensure we see fully published packet
     // payloadSize is already validated in pushIncomingWireMsg()
     messageType = rxQueue[WireFrame::OFFSET_MSG_TYPE];
     payloadSize = rxQueue[WireFrame::OFFSET_PAYLOAD_SIZE];
@@ -262,18 +272,17 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
         == std flow step 2 : read master CONTROL signal M_CTRL_POLL ==
         ============================================================*/
         if (Wire.read() == (uint8_t)WireTransport::M_CTRL_POLL) {
-            nextSend_isPollReply = true;                            // new state: wait for wire master request to send poll reply ctrl message
-            ////Serial.print(millis()); Serial.print(" *2* read poll "); Serial.println((uint8_t)WireTransport::M_CTRL_POLL, HEX); ////
+            nextSend_isPollReply = true;                                // new state: wait for wire master request to send poll reply ctrl message
         }
         else {
-            while (Wire.available()) { Wire.read(); }               // not a M_CTRL_POLL message: invalid message, flush
+            while (Wire.available()) { Wire.read(); }                   // not a M_CTRL_POLL message: invalid message, flush
             wireSlaveCommStats.E_stats_rx_invalidCtrl++;
         }
         return;
     }
 
-    if ((byteCount < HEADER_SIZE + 1) || (byteCount > PACKET_IN_MAX)) {            // within message boundaries ?
-        while (Wire.available()) { Wire.read(); }                                   // flush
+    if ((byteCount < HEADER_SIZE + 1) || (byteCount > PACKET_IN_MAX)) { // within message boundaries ?
+        while (Wire.available()) { Wire.read(); }                       // flush
         wireSlaveCommStats.E_stats_rx_msgLength++;
         return;
     }
@@ -296,7 +305,7 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
     }
 
     if (tmp[WireFrame::OFFSET_PAYLOAD_SIZE] + HEADER_SIZE + 1 != byteCount) {
-        wireSlaveCommStats.E_stats_rx_msgLength++;  // // indicated payload length + header length + 1 disagrees with received length
+        wireSlaveCommStats.E_stats_rx_msgLength++;  // indicated payload length + header length + 1 disagrees with received length
         return;
     }
 
@@ -317,13 +326,12 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
         // one consistent set (rule 4): the version verdict, both slots emptied, and the epoch
         // bump that tells the loop task any slot work in progress is now worthless
         portENTER_CRITICAL(&wireMux);
-        slaveIsSynced = (tmp[WireFrame::OFFSET_SEQ_NUM] == WIRE_SLAVE_VERSION);
+        slaveIsSynced = (tmp[WireFrame::OFFSET_SEQ_NUM] == WIRE_TRANSPORT_PROTOCOL_VERSION);
         txEmpty = rxEmpty = true;                           // reset wire buffers to empty
         ++syncEpoch;                                        // invalidate loop task work in progress
-        resyncReason = tmp[WireFrame::OFFSET_MSG_PARAM]; // received from master
+        resyncReason = tmp[WireFrame::OFFSET_MSG_PARAM];    // received from master
         portEXIT_CRITICAL(&wireMux);
 
-        ////(millis()); Serial.print(" *<1A* read handshake msg: resync reason = "); Serial.println(resyncReason);
         return;             // do not copy in rx buffer
     }
 
@@ -336,7 +344,6 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
         txEmpty = rxEmpty = true;                           // reset wire buffers to empty
         ++syncEpoch;                                        // invalidate loop task work in progress
         portEXIT_CRITICAL(&wireMux);
-        ////Serial.print(millis()); Serial.println(!appLayerRunning ? " *<1B* app layer down" : " *<1B* not synced");
         return;
     }
 
@@ -352,7 +359,6 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
     RELEASE_BARRIER();                          // Ensure packet bytes are visible BEFORE publishing
     wireSlaveCommStats.I_stats_received++;
 
-    ////Serial.print(millis()); Serial.print(" *<1C* read msg type "); Serial.println(rxQueue[0]);
     rxFilledTime = millis();                    // for the stale-message test in popIncomingWireMsg
     rxEmpty = false;                            // publish 'buffer full' state
     return;
@@ -391,12 +397,11 @@ void WireSlave::popOutgoingWireMsg() {
         */
 
         uint8_t reply{};
-        if (isSyncHandshake) { reply = (uint8_t)WireTransport::S_CTRL_READY; }              // does not indicate that app layer is runing
+        if (isSyncHandshake) { reply = (uint8_t)WireTransport::S_CTRL_READY; }                  // does not indicate that app layer is runing
         else if (!appLayerRunning) { reply = (uint8_t)WireTransport::S_CTRL_APP_LAYER_DOWN; }
-        else if (!slaveIsSynced) { reply = (uint8_t)WireTransport::S_CTRL_WAIT_SYNC; }                          // waiting for a sync handshake
+        else if (!slaveIsSynced) { reply = (uint8_t)WireTransport::S_CTRL_WAIT_SYNC; }          // waiting for a sync handshake
         else { reply = empty ? (uint8_t)WireTransport::S_CTRL_BUSY : (uint8_t)WireTransport::S_CTRL_READY; }
-        Wire.write(reply);                                                                  // send poll reply (1 byte)
-        ////Serial.print(millis()); Serial.print(" *>3* poll reply "); Serial.println(reply, HEX); ////
+        Wire.write(reply);                                                                      // send poll reply (1 byte)
 
         nextSend_isPollReply = false;
         return;
@@ -412,18 +417,17 @@ void WireSlave::popOutgoingWireMsg() {
         Wire.write(syncReply, sizeof(syncReply));
         wireSlaveCommStats.I_stats_sent++;
         isSyncHandshake = false;
-        ////Serial.print(millis()); Serial.println(" *>4A* sync reply "); 
         return;
     }
 
     if (empty) {
         // safety (buffer should not be empty). If a reply message was expected and not a poll reply, S_CTRL_BUSY will be followed by padding and checksum woill fail
-        Wire.write((uint8_t)WireTransport::S_CTRL_BUSY);  return;                   
-    }   
+        Wire.write((uint8_t)WireTransport::S_CTRL_BUSY);  return;
+    }
 
-/*==================================================================
-== std flow step 4 option B: reply with slave APPLICATION MESSAGE ==
-==================================================================*/
+    /*==================================================================
+    == std flow step 4 option B: reply with slave APPLICATION MESSAGE ==
+    ==================================================================*/
     ACQUIRE_BARRIER();                          // Ensure we see fully published packet
     uint8_t msgSize = txQueue[WireFrame::OFFSET_PAYLOAD_SIZE] + HEADER_SIZE + 1;
     Wire.write((uint8_t*)(txQueue), msgSize);
@@ -431,7 +435,6 @@ void WireSlave::popOutgoingWireMsg() {
     wireSlaveCommStats.I_stats_sent++;
 
     txEmpty = true;
-    ////Serial.print(millis()); Serial.print(" *>4B* send msg type "); Serial.println(txQueue[0]);
     return;
 }
 

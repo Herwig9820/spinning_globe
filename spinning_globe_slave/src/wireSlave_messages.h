@@ -36,12 +36,9 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include "wireSlave_transport.h"
 #include "bridge_context.h"
 
-#define TEST_LOG_RX_SEQ 0
-
-// MASTER send & receive stats, received as message. Sole purpose: receive wire stats from master 
-
 class WireSlaveMessages {
 
+    // MASTER send & receive stats, received as message. Sole purpose: receive wire stats from master 
     struct WireStatSummary {
         uint32_t slaveErrorMsgCount{ 0 };
         uint32_t slaveValidMsgCount{ 0 };
@@ -54,8 +51,8 @@ class WireSlaveMessages {
     };
 
     static const uint32_t wireCommQuality_measPeriod = 128UL * 8UL * 2UL; // 16 * 128 ms
-    
-    uint32_t pingCount{0}; 
+
+    uint32_t pingCount{ 0 };
     WireSlave wireSlave;
 
     SharedContext& _sharedContext;
@@ -73,8 +70,6 @@ class WireSlaveMessages {
     void prepareWirecommStatsForMQTT();
 
     void replyAndFlagSlaveDataAvailable(uint8_t msgSequence);
-
-    void superviseWire();
 
 public:
     WireSlaveMessages(SharedContext& sharedContext);

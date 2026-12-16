@@ -31,24 +31,24 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
 
 #include "src/connectivitySupervisor.h"
-#include "src/diagnostics.h"
 #include <esp_task_wdt.h>
 #include "src/wireSlave_messages.h"
-#include <spinning_globe_secrets.h>	        // in library folder spinning_globe_secrets
+#include <spinning_globe_secrets.h>	    // in library folder spinning_globe_secrets
 #include "src/WiFiConnection.h"
 #include "src/MQTTmessages.h"
 #include "src/time_helpers.h"
+#include <Preferences.h>                // NVS boot counter
+#include <esp_system.h>                 // esp_reset_reason()
 
-#define SPINNING_GLOBE_WIRE_MQTT_BRIDGE_VERSION 1.01    // December 6, 2026
+#define SPINNING_GLOBE_WIRE_MQTT_BRIDGE_VERSION 1.01    // December 16, 2026
 
-constexpr uint32_t WDT_TIMEOUT = 60;        // watchdog timeout 60 seconds
+constexpr uint32_t WDT_TIMEOUT = 60;    // watchdog timeout 60 seconds
 
 SharedContext sharedContext;
 WireSlaveMessages wireSlaveMessages(sharedContext);
 WiFiConnection* pWiFiConnection = nullptr;
 MQTTmessages* pMqttMessages = nullptr;
 
-Diagnostics* pDiagnostics = nullptr;
 ConnectivitySupervisor* pSupervisor = nullptr;
 
 void setCommLeds(WiFiConnection::ConnectionState, MQTTmessages::ConnectionState);
@@ -59,6 +59,9 @@ void printWelcome();
 // ============================================================================
 void setup()
 {
+    // TEMP: wipe diag NVS once 
+    // { Preferences p; p.begin("diag", false); p.clear(); p.end(); }   
+
     Serial.begin(115200);
     for (uint32_t t0 = millis(); !Serial && millis() - t0 < 2000; ) { delay(10); }
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE == 1
@@ -67,19 +70,32 @@ void setup()
 
     printWelcome();
 
-    Serial.print(F("Wire slave - transport library version ")); Serial.println(WIRE_SLAVE_VERSION);
-    Serial.println();
-
     setenv("TZ", timeHelpers::TZ_BELGIUM, 1);
     tzset();
-    pDiagnostics = new Diagnostics();
-    pDiagnostics->reportBoot();
+
+    // read this boot's number (persistent counter in NVS) and reset reason;
+    // both are reported on the first stable MQTT connect after this boot
+    uint32_t bootNumber = 0;
+    {
+        Preferences prefs;
+        prefs.begin("diag", false);
+        bootNumber = prefs.getUInt("boots", 0) + 1;
+        prefs.putUInt("boots", bootNumber);
+        prefs.end();
+    }
+    int resetReason = (int)esp_reset_reason();
+    if (DEBUG) {
+        char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
+            snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", millis() / 1000.);
+        }
+        DEBUG_PRINTLNF("-- %s : BOOT #%lu, reset reason %d", timeBuf, (unsigned long)bootNumber, resetReason);
+    }
 
     // do not define before setup() runs
     pWiFiConnection = new WiFiConnection(knownLocations, knownLocationsCount);
     pWiFiConnection->begin();
-    pMqttMessages = new MQTTmessages(sharedContext, pDiagnostics);    // no WiFiConnection arg anymore
-    pSupervisor = new ConnectivitySupervisor(*pMqttMessages, *pWiFiConnection, *pDiagnostics);
+    pMqttMessages = new MQTTmessages(sharedContext);
+    pSupervisor = new ConnectivitySupervisor(*pMqttMessages, *pWiFiConnection, bootNumber, resetReason);
 
     pinMode(LED_BUILTIN, OUTPUT);
 
@@ -104,7 +120,7 @@ void loop()
     WiFiConnection::ConnectionState wifiConnectionState = pWiFiConnection->maintainWiFi();
     bool wifiUp = (wifiConnectionState == WiFiConnection::WiFi_connected);
     MQTTmessages::ConnectionState mqttConnectionState = pMqttMessages->loop(wifiUp);
-    pSupervisor->supervise();
+    pSupervisor->update();
 
     wireSlaveMessages.loop();
 
@@ -222,8 +238,8 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
 
     // ---------- wire transmission ----------
 
-    constexpr int32_t WIRE_LED_NEW_MSG_PERIOD = 0x64;    // new message flash: change color for 100 ms if MQTT message is sent to, or received from broker
-    constexpr int32_t WIRE_LED_DIM_LEVEL = 0x20;           // led brightness control: reduce brightness to 1 / 16; fastest led state change = 1 ms; T = 16 ms(62.5 Hz: no flicker visible)
+    constexpr int32_t WIRE_LED_NEW_MSG_PERIOD = 0x64;   // new message flash: change color for 100 ms if MQTT message is sent to, or received from broker
+    constexpr int32_t WIRE_LED_DIM_LEVEL = 0x20;        // led brightness control: reduce brightness to 1 / 16; fastest led state change = 1 ms; T = 16 ms(62.5 Hz: no flicker visible)
 
     static bool ledState{ false }, lastLedState{ false };
     static uint32_t wireCommStartTime{};
@@ -248,6 +264,7 @@ void printWelcome() {
     for (int i = 0; i < 46; i++) { Serial.print('*'); }; Serial.println();
 
     Serial.print("Spinning Globe Wire Slave/MQTT bridge - v "); Serial.println(SPINNING_GLOBE_WIRE_MQTT_BRIDGE_VERSION);
+    Serial.print("Wire transport library - v "); Serial.println(WIRE_TRANSPORT_PROTOCOL_VERSION);
 
 #if MQTT_PRODUCTION                                         // Production system (Mosquitto and node-Red on Pi 5)
     Serial.println("Production system. MQTT broker: Mosquitto on Raspberry Pi 5");

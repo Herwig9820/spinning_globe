@@ -1,9 +1,9 @@
-total 32
-drwxrwxr-x  3 herwig herwig 4096 Oct 20 12:41 .
-drwxr-xr-x 12 herwig herwig 4096 May  7 18:17 ..
--rw-rw-r--  1 herwig herwig 1491 May  7 18:12 configuration.example.yaml
--rw-rw-r--  1 herwig herwig 1040 Jul 24 14:52 configuration.yaml
--rw-r--r--  1 herwig herwig  781 Oct 19 15:25 coordinator_backup.json
--rw-r--r--  1 herwig herwig 4037 Oct 20 12:41 database.db
-drwxrwxr-x 12 herwig herwig 4096 Jul 28 14:44 log
--rw-rw-r--  1 herwig herwig 1108 Oct 20 12:41 state.json
+total 36
+drwxrwxr-x  3 herwig herwig 4096 Dec  7 11:24 .
+drwxr-xr-x 14 herwig herwig 4096 Dec  7 10:58 ..
+-rw-rw-r--  1 herwig herwig 1616 Dec  6 14:38 configuration.example.yaml
+-rw-rw-r--  1 herwig herwig 1100 Oct 24 18:17 configuration.yaml
+-rw-r--r--  1 herwig herwig  782 Dec  7 10:58 coordinator_backup.json
+-rw-r--r--  1 herwig herwig 5410 Dec  7 11:24 database.db
+drwxrwxr-x 12 herwig herwig 4096 Dec  7 10:59 log
+-rw-rw-r--  1 herwig herwig 1661 Dec  7 11:24 state.json

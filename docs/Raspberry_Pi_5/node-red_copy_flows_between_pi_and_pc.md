@@ -1,11 +1,14 @@
 # Copying Node-RED flows between Pi and PC
 
-*Spinning Globe project — revised 21 August 2026*
+*Spinning Globe project — revised 6 December 2026*
 
 | Machine | Host | Broker |
 |---|---|---|
 | **Pi** | `pi-hta` (home 1, permanent) | Mosquitto, local |
-| **PC** | `msi-herwig-2026` (dev, travels) | HiveMQ, cloud |
+| **PC** | `msi-herwig-2026` (dev, test rig) | Mosquitto, local |
+
+> 📋 **HiveMQ is no longer used** (its free tier ended). Both machines now run their
+> own Mosquitto with the same connection settings — see "After copying" below.
 
 ---
 
@@ -108,19 +111,22 @@ Ctrl+C leaves the tail without stopping the service.
 
 ---
 
-## After copying — the one machine-specific edit
+## After copying — check the broker credentials
 
 Open any MQTT In or Out node → pencil beside **Server** → broker config node.
 
-*Connection tab:*
+*Connection tab:* identical on both machines since HiveMQ was dropped — travels
+with the flows, no edit needed.
 
 | | Server | Port | TLS |
 |---|---|---|---|
 | Pi | `localhost` | 1883 | Off |
-| PC | `e303fcc2b2f344838220e08b26e702b3.s1.eu.hivemq.cloud` | 8883 | On |
+| PC | `localhost` | 1883 | Off |
 
 *Security tab:* verify username and password, as set in the slave firmware's
-`secrets.h` (`MQTT_USER`, `MQTT_PASS`).
+`secrets.h` (`MQTT_USER`, `MQTT_PASS`). They must also exist as a user on **that
+machine's** Mosquitto — the Pi and the PC each have their own broker and their own
+user list.
 
 > Credentials are keyed by config node ID. They survive if the broker node keeps
 > its ID, but a new or renamed node arrives with **empty** fields — and the

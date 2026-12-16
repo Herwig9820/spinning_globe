@@ -35,6 +35,42 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include "json_helpers.h"
 #include <wire_hw_config.h>		        // in library folder spinning_globe_shared
 
+
+namespace {     // file-local: wire payload size check for messages received from the wire master
+
+    struct MsgSizeEntry {
+        MsgType type;
+        uint8_t payloadSize;
+    };
+
+    constexpr MsgSizeEntry masterMsgSizes[]{
+        { MsgType::M_MSG_PING,                  0 },
+        { MsgType::M_MSG_GREENWICH,             sizeof(I2C_m_greenwich) },
+        { MsgType::M_MSG_STATUS,                sizeof(I2C_m_status) },
+        { MsgType::M_MSG_TELEMETRY,             sizeof(I2C_m_telemetry) },
+        { MsgType::M_MSG_TELEMETRY_EXTRA,       sizeof(I2C_m_telemetry_extra) },
+        { MsgType::M_MSG_SEND_STATS,            sizeof(I2C_m_masterSendStats) },
+        { MsgType::M_MSG_RECEIVE_STATS,         sizeof(I2C_m_masterReceiveStats) },
+        { MsgType::M_MSG_GLOBE_SETTINGS,        sizeof(I2C_m_globeSettings) },
+        { MsgType::M_MSG_PID_SETTINGS,          sizeof(I2C_m_PIDsettings) },
+        { MsgType::M_MSG_VERT_POS_SETPOINT,     sizeof(I2C_m_vertPosSetpoint) },
+        { MsgType::M_MSG_COIL_PHASE_ADJUST,     sizeof(I2C_m_coilPhaseAdjust) },
+        { MsgType::M_MSG_GLOBE_SETTINGS_REQ,    0 },
+        { MsgType::M_MSG_PID_SETTINGS_REQ,      0 },
+        { MsgType::M_MSG_VERT_POS_SETPOINT_REQ, 0 },
+        { MsgType::M_MSG_COIL_PHASE_ADJUST_REQ, 0 }
+    };
+
+    // returns true if the message type is known; expectedSize is only valid when it returns true
+    bool lookUpPayloadSize(uint8_t msgType, uint8_t& expectedSize) {
+        for (const MsgSizeEntry& entry : masterMsgSizes) {
+            if (entry.type == msgType) { expectedSize = entry.payloadSize; return true; }
+        }
+        return false;
+    }
+}
+
+
 WireSlaveMessages::WireSlaveMessages(SharedContext& sharedContext) : _sharedContext(sharedContext) {
 };
 
@@ -60,16 +96,19 @@ bool WireSlaveMessages::loop() {
     bool msgAvailable = wireSlave.popIncomingWireMsg(messageTypeIn, payloadIn, payloadSizeIn, msgSequence);
     if (!msgAvailable) { return false; }
 
-#if TEST_LOG_RX_SEQ
-    if (msgSequence == 0) {
-        Serial.print(F("RX0 type=")); Serial.print(messageTypeIn, HEX);
-        Serial.print(F(" size=")); Serial.println(payloadSizeIn);
-    }
-#endif
-
     // signal that wire data is received
     _sharedContext.triggerWireCommLed = true;
 
+    uint8_t expectedSize{};
+    if (!lookUpPayloadSize(messageTypeIn, expectedSize)) {
+        // unknown message type: your handling (count, reply or not)
+        return false;
+    }
+    if (payloadSizeIn != expectedSize) {
+        // payload size mismatch: your handling (count, reply or not)
+        return false;
+    }
+    
     switch (messageTypeIn)
     {
         // ========== message types in: RECEIVE DATA from wire master after an event ==========

@@ -1,9 +1,1 @@
-turn_niko_on:
-  sequence:
-  - action: switch.turn_on
-    metadata: {}
-    target:
-      entity_id: switch.niko_power_outlet_1
-    data: {}
-  alias: Turn Niko on
-  description: ''
+{}

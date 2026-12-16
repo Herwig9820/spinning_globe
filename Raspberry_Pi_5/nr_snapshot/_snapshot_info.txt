@@ -1,7 +1,7 @@
-Snapshot created: Tue 20 Oct 12:44:35 CEST 2026
+Snapshot created: Mon  7 Dec 11:26:57 CET 2026
 Hostname: PI-HTA
 Node-RED source: /home/herwig/.node-red
-Node-RED version: Node-RED v4.1.8
-Node.js v22.22.2
-Linux 6.18.29+rpt-rpi-2712 arm64 LE
+Node-RED version: Node-RED v5.0.4
+Node.js v24.23.0
+Linux 6.18.65+rpt-rpi-2712 arm64 LE
 Service status: active

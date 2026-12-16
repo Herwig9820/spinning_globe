@@ -4,71 +4,71 @@ NAME="Debian GNU/Linux"
 VERSION_ID="13"
 VERSION="13 (trixie)"
 VERSION_CODENAME=trixie
-DEBIAN_VERSION_FULL=13.7
+DEBIAN_VERSION_FULL=13.8
 ID=debian
 HOME_URL="https://www.debian.org/"
 SUPPORT_URL="https://www.debian.org/support"
 BUG_REPORT_URL="https://bugs.debian.org/"
 
 === uname -a ===
-Linux PI-HTA 6.18.29+rpt-rpi-2712 #1 SMP PREEMPT Debian 1:6.18.29-1+rpt1 (2026-05-12) aarch64 GNU/Linux
+Linux PI-HTA 6.18.65+rpt-rpi-2712 #1 SMP PREEMPT Debian 1:6.18.65-1+rpt1 (2026-11-27) aarch64 GNU/Linux
 
 === hostnamectl ===
  Static hostname: PI-HTA
        Icon name: computer
       Machine ID: 2c157f0128114c7b9be7a97b9fba05cc
-         Boot ID: 113d5e18ce6e4975b2ba597adabf4e43
+         Boot ID: 62216655ae2b40f2890fe23e3281d886
 Operating System: Debian GNU/Linux 13 (trixie)
-          Kernel: Linux 6.18.29+rpt-rpi-2712
+          Kernel: Linux 6.18.65+rpt-rpi-2712
     Architecture: arm64
 
 === Memory (free -h) ===
                total        used        free      shared  buff/cache   available
-Mem:           4.0Gi       1.7Gi       176Mi        51Mi       2.2Gi       2.2Gi
-Swap:          2.0Gi       421Mi       1.6Gi
+Mem:           4.0Gi       921Mi       360Mi        48Mi       2.8Gi       3.1Gi
+Swap:          2.0Gi       487Mi       1.5Gi
 
 === Disk (df -h) ===
 Filesystem      Size  Used Avail Use% Mounted on
 udev            2.0G     0  2.0G   0% /dev
-tmpfs           810M  6.0M  804M   1% /run
-/dev/sda2       229G   14G  206G   7% /
-tmpfs           2.0G  448K  2.0G   1% /dev/shm
+tmpfs           810M  5.9M  804M   1% /run
+/dev/sda2       229G   16G  204G   8% /
+tmpfs           2.0G  288K  2.0G   1% /dev/shm
 tmpfs           5.0M   48K  5.0M   1% /run/lock
 tmpfs           1.0M     0  1.0M   0% /run/credentials/systemd-journald.service
-tmpfs           2.0G     0  2.0G   0% /tmp
-/dev/sda1       505M   79M  426M  16% /boot/firmware
+tmpfs           2.0G   45M  2.0G   3% /tmp
+/dev/sda1       505M   80M  425M  16% /boot/firmware
 tmpfs           405M  256K  405M   1% /run/user/1000
-tmpfs           1.0M     0  1.0M   0% /run/credentials/serial-getty@ttyAMA10.service
 tmpfs           1.0M     0  1.0M   0% /run/credentials/getty@tty1.service
+tmpfs           1.0M     0  1.0M   0% /run/credentials/serial-getty@ttyAMA10.service
 
 === Uptime ===
- 12:44:33 up 83 days, 21:18,  4 users,  load average: 0.02, 0.04, 0.06
+ 11:26:55 up 21:03,  3 users,  load average: 0.05, 0.01, 0.00
 
 === Docker version ===
 Client: Docker Engine - Community
- Version:           29.5.2
- API version:       1.54
- Go version:        go1.26.3
- Git commit:        79eb04c
- Built:             Wed May 20 14:39:20 2026
+ Version:           29.10.1
+ API version:       1.57
+ Go version:        go1.27.4
+ Git commit:        c48360f
+ Built:             Tue Nov 24 19:44:06 2026
  OS/Arch:           linux/arm64
  Context:           default
 
 Server: Docker Engine - Community
  Engine:
-  Version:          29.5.2
-  API version:      1.54 (minimum version 1.40)
-  Go version:       go1.26.3
-  Git commit:       568f755
-  Built:            Wed May 20 14:39:20 2026
+  Version:          29.10.1
+  API version:      1.57 (minimum version 1.40)
+  Go version:       go1.27.4
+  Git commit:       54cd494
+  Built:            Tue Nov 24 19:44:21 2026
   OS/Arch:          linux/arm64
   Experimental:     false
  containerd:
-  Version:          v2.2.4
-  GitCommit:        193637f7ee8ae5f5aa5248f49e7baa3e6164966e
+  Version:          v2.4.2
+  GitCommit:        b7a25261e029d68978bbf290df0a62fc819b3c51
  runc:
-  Version:          1.3.5
-  GitCommit:        v1.3.5-0-g488fc13e
+  Version:          1.5.3
+  GitCommit:        v1.5.3-0-g46365c62
  docker-init:
   Version:          0.19.0
   GitCommit:        de40ad0

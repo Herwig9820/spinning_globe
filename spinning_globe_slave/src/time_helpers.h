@@ -40,9 +40,8 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 namespace timeHelpers {
     inline constexpr char TZ_BELGIUM[] = "CET-1CEST,M3.5.0/2,M10.5.0/3";
 
-    inline bool _ntpSynced{ false };
-
     inline bool ntpSynced() {
+        static bool _ntpSynced{ false };            // latched: once synced, stays true
         if (!_ntpSynced) { _ntpSynced = (sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED); } 
         return _ntpSynced;
     }

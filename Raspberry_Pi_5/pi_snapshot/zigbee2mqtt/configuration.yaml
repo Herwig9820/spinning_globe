@@ -58,3 +58,5 @@ devices:
   '0x1cc089fffe2c620a':
     friendly_name: Niko driveway light
     description: driveway light front door
+  '0x180df9fffe349df7':
+    friendly_name: hobby room light
