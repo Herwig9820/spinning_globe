@@ -39,6 +39,12 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include <stddef.h>
 
 
+#define MQTT_PRODUCTION 1   // production system: Mosquitto & Node-RED on Pi 5. Test system: same on PC
+
+#define MQTT_USE_TLS 0      // TLS path kept for reference only (HiveMQ serverless - retired end 2026, port 8883. Used for system testing only)
+// TODO: no fast-fail pre-connect and no MQTT_noBroker detection in the TLS build (untested, no TLS broker available)
+
+
 enum rotStatus :uint8_t {
     rotNoPosSync, rotFreeRunning, rotMeasuring, rotUnlocked, rotLocked, // rotNoPosSync: also if rotation OFF or not floating   
     errDroppedGlobe = 0x11, errStickyGlobe, errMagnetLoad, errTemp
@@ -90,7 +96,7 @@ inline constexpr char TOPIC_RING_REQUEST[] = "globe/ring/request";        // nod
 
 // ----------  boot and recycle report ----------
 inline constexpr char PL_KEY_HAS_RECORD[] = "hasBootRecord";
-inline constexpr char PL_KEY_BOOT_NUM[] = "bootNumber";                   // always: boot number when report is printed (incremented on each boot)   //// check
+inline constexpr char PL_KEY_BOOT_NUM[] = "bootNumber";                   // always: boot number when report is printed (incremented on each boot)
 inline constexpr char PL_KEY_RECYCLE_COUNT[] = "recycleCount";            // supervisor recycle count within one boot
 inline constexpr char PL_KEY_LAST_RESET_REASON[] = "lastResetReason";     // always: last reset reason (esp32 reset reason code)
 

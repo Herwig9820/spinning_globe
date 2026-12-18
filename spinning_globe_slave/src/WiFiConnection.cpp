@@ -81,8 +81,6 @@ WiFiConnection::ConnectionState WiFiConnection::maintainWiFi() {
             // WiFi.config(...) is only needed if using a static IP address (not if DHCP, whether you use DHCP reservation ('static lease') or not).
             // => Outcomment next line if using DHCP (with or without a static lease) instead of assigning a static IP.
 
-            ////WiFi.config(clientAddress, gatewayAddress, subnetMask, DNSaddress);
-
             if (DEBUG) {
                 char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
                     snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
@@ -215,7 +213,6 @@ void WiFiConnection::forceReconnect() {
     }
 
     WiFi.disconnect(true);          // true = power down radio; credentials retained
-    ////WiFi.mode(WIFI_STA);            // ready the interface for the next wifiMulti.run()
 
     // Hand control back to the normal connect path. Backdating the timestamp makes the
     // gate in WiFi_notConnected fire on the *next* maintainWiFi() tick instead of

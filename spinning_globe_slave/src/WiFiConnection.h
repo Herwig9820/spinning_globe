@@ -50,16 +50,6 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include <PubSubClient.h>
 #include <esp_sntp.h>                               // needed for sntp_get_sync_status()
 
-/*
-// Note that next 4 definitions will only be used if using a static IP address.
-// If using DHCP instead (with or without a static lease), outcomment line
-// "WiFi.config(clientAddress, gatewayAddress, subnetMask, DNSaddress)"  in WiFiConnection.cpp ////
-const IPAddress clientAddress(192, 168, 0, 95);     // STATIC client IP (LAN)
-const IPAddress gatewayAddress(192, 168, 0, 1);
-const IPAddress subnetMask(255, 255, 255, 0);
-const IPAddress DNSaddress(195, 130, 130, 5);
-*/
-
 class WiFiConnection {
 
     static constexpr uint32_t WIFI_UP_CHECK_INTERVAL = 3000;

@@ -56,7 +56,7 @@ class MQTTmessages {
 public:
     enum ConnectionState {
         MQTT_notConnected,                              // MQTT not yet connected
-        MQTT_noBroker,                                  // no MQTT server //// pc
+        MQTT_noBroker,                                  // no MQTT server
         MQTT_waitForConnecton,                          // waiting for MQTT to connect
         MQTT_connected                                  // MQTT connected
     };
