@@ -47,6 +47,7 @@ Wire master: message handling layer
 #define FG_MASTER_MESSAGES_h
 
 #include "master_context.h"
+#include "wire_message_defs.h"
 #include "master_transport.h"            
 
 class MessageHandling {
@@ -79,6 +80,8 @@ public:
     bool commEnabled();
     bool TxFull();
     bool TxEmpty();
+    void begin();
+
     TransportMaster::returnCode sendAndReceiveMessage(bool& msgHandled, bool& lockstepReplyOK);
     bool enqueueI2CmessageToSlave(MsgType& msgTypeOut);
     bool dequeueI2CmessageFromSlave(MsgType& nextMsgTypeOut, Action& nextAction, uint32_t& dashboardIsAliveAt);

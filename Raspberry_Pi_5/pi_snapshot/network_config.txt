@@ -27,7 +27,7 @@ docker0       9f2c78af-60e0-46e6-9523-363fb5986e4d  bridge    docker0
     inet 192.168.0.119/24 brd 192.168.0.255 scope global noprefixroute eth0
        valid_lft forever preferred_lft forever
     inet6 2a02:1811:e584:1f00:8aa2:9eff:fed6:a1f5/64 scope global dynamic noprefixroute 
-       valid_lft 43182sec preferred_lft 43182sec
+       valid_lft 43132sec preferred_lft 43132sec
     inet6 fe80::8aa2:9eff:fed6:a1f5/64 scope link noprefixroute 
        valid_lft forever preferred_lft forever
 3: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
@@ -35,7 +35,7 @@ docker0       9f2c78af-60e0-46e6-9523-363fb5986e4d  bridge    docker0
     inet 192.168.0.120/24 brd 192.168.0.255 scope global noprefixroute wlan0
        valid_lft forever preferred_lft forever
     inet6 2a02:1811:e584:1f00:35b3:e572:c7c5:7a22/64 scope global dynamic noprefixroute 
-       valid_lft 43182sec preferred_lft 43182sec
+       valid_lft 43132sec preferred_lft 43132sec
     inet6 fe80::3ec0:34b1:e713:d236/64 scope link noprefixroute 
        valid_lft forever preferred_lft forever
 4: tailscale0: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 1280 qdisc mq state UNKNOWN group default qlen 500

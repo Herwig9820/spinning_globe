@@ -54,7 +54,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 //      Producer: read flag (slot free?) -> ACQUIRE_BARRIER -> write data -> RELEASE_BARRIER -> set flag
 //      Consumer: read flag (slot full?) -> ACQUIRE_BARRIER -> read data  -> RELEASE_BARRIER -> clear flag
 //      All packet bytes, header (incl. length) included, are accessed ONLY between the barriers.
-//      Packets are fully validated (length, checksum, header/length consistency) BEFORE publishing.
+//      Packets are fully validated (length, CRC, header/length consistency) BEFORE publishing.
 //      A resync breaks the alternation (see rule 4) - that is the ONLY exception.
 //
 // 2. Single-writer statistics counters (wireSlaveCommStats)
@@ -120,20 +120,22 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 
 WireSlave* WireSlave::instance = nullptr;
 
-// Slave resync reply message: all five bytes are compile-time constants.
+// Slave resync reply message: the four header bytes are compile-time constants.
+// The CRC byte is calculated once, in the WireSlave constructor, before Wire is started.
 // It has its OWN buffer on purpose: txQueue may be in use by the loop task at the moment the
 // master requests this reply, and two tasks writing one buffer would corrupt both messages.
-static constexpr uint8_t syncReply[HEADER_SIZE + 1] = {
+static uint8_t syncReply[HEADER_SIZE + 1] = {
     (uint8_t)WireTransport::S_CTRL_MSG_RESYNC,
     (uint8_t)0,                                                 // no payload
     (uint8_t)WIRE_TRANSPORT_PROTOCOL_VERSION,                   // NOT a sequence number here
     (uint8_t)MSG_PARAM_NONE,
-    (uint8_t)((uint8_t)WireTransport::S_CTRL_MSG_RESYNC ^ (uint8_t)0 ^ (uint8_t)WIRE_TRANSPORT_PROTOCOL_VERSION ^ (uint8_t)MSG_PARAM_NONE)
+    (uint8_t)0                                                  // CRC: filled in by the WireSlave constructor
 };
 
 
 WireSlave::WireSlave() {
     instance = this;
+    syncReply[HEADER_SIZE] = wireCrc8OfBuffer(syncReply, HEADER_SIZE);  // CRC over the 4 header bytes; before Wire.begin()
     lastWireActivityTime = millis();        // start the activity clock at boot, not at zero
     Wire.begin(I2C_SLAVE_ADDR);
     Wire.onReceive(wireReceiveEvent);
@@ -188,12 +190,10 @@ bool WireSlave::pushOutgoingWireMsg(uint8_t messageType, void* payload, uint8_t 
     txQueue[WireFrame::OFFSET_PAYLOAD_SIZE] = payloadSize;
     txQueue[WireFrame::OFFSET_SEQ_NUM] = msgSequenceNumber;
     txQueue[WireFrame::OFFSET_MSG_PARAM] = MSG_PARAM_NONE;
-    uint8_t sum = messageType ^ payloadSize ^ msgSequenceNumber ^ MSG_PARAM_NONE;
     for (uint8_t i = 0; i < payloadSize; ++i) {
         txQueue[HEADER_SIZE + i] = ((uint8_t*)payload)[i];
-        sum ^= ((uint8_t*)payload)[i];
     }
-    txQueue[HEADER_SIZE + payloadSize] = sum;
+    txQueue[HEADER_SIZE + payloadSize] = wireCrc8OfBuffer(txQueue, HEADER_SIZE + payloadSize);   // CRC over header and payload
     RELEASE_BARRIER();                                          // Ensure packet bytes are visible BEFORE publishing
 
     // publish ONLY if no resync happened while the packet was being written: if one did, this
@@ -292,14 +292,12 @@ void WireSlave::pushIncomingWireMsg(int byteCount) {
     // -------------------------------------------------------------------------------------
 
     static uint8_t tmp[PACKET_IN_MAX];
-    uint8_t sum = 0;
-    for (size_t i = 0; i < (size_t)byteCount - 1; i++) {
-        tmp[i] = Wire.read();
-        sum ^= tmp[i];
+    for (size_t i = 0; i < (size_t)byteCount; i++) {
+        tmp[i] = Wire.read();                   // header, payload and, as the last byte, the received CRC
     }
-    tmp[byteCount - 1] = Wire.read();           // received checksum
 
-    if (tmp[byteCount - 1] != sum) {
+    uint8_t calculatedCrc = wireCrc8OfBuffer(tmp, byteCount - 1);  // CRC over header and payload, received CRC excluded
+    if (tmp[byteCount - 1] != calculatedCrc) {
         wireSlaveCommStats.E_stats_rx_checksum++;
         return;                                 // invalid message
     }
@@ -421,7 +419,7 @@ void WireSlave::popOutgoingWireMsg() {
     }
 
     if (empty) {
-        // safety (buffer should not be empty). If a reply message was expected and not a poll reply, S_CTRL_BUSY will be followed by padding and checksum woill fail
+        // safety (buffer should not be empty). If a reply message was expected and not a poll reply, S_CTRL_BUSY will be followed by padding and the CRC check will fail
         Wire.write((uint8_t)WireTransport::S_CTRL_BUSY);  return;
     }
 

@@ -1,4 +1,4 @@
-total 209884
+total 189020
 drwxr-xr-x 10 root   root        4096 Dec  7 11:21 .
 drwxr-xr-x  3 herwig herwig      4096 May 13  2026 ..
 -rw-r--r--  1 root   root        7595 Dec  7 11:21 automations.yaml
@@ -10,15 +10,15 @@ drwxr-xr-x  3 root   root        4096 Dec  7 09:59 custom_components
 drwxr-xr-x  2 root   root        4096 May 13  2026 deps
 -rw-r--r--  1 root   root          84 Dec  7 10:02 .ha_run.lock
 -rw-r--r--  1 root   root           9 Dec  6 14:00 .HA_VERSION
--rw-r--r--  1 root   root        6037 Dec  7 11:03 home-assistant.log
+-rw-r--r--  1 root   root      167790 Dec 17 15:43 home-assistant.log
 -rw-r--r--  1 root   root        6582 Dec  7 10:01 home-assistant.log.1
 -rw-r--r--  1 root   root           0 Dec  7 10:02 home-assistant.log.fault
--rw-r--r--  1 root   root   210604032 Dec  7 11:25 home-assistant_v2.db
--rw-r--r--  1 root   root       32768 Dec  7 11:26 home-assistant_v2.db-shm
--rw-r--r--  1 root   root     4194192 Dec  7 11:26 home-assistant_v2.db-wal
+-rw-r--r--  1 root   root   188661760 Dec 17 16:24 home-assistant_v2.db
+-rw-r--r--  1 root   root      360448 Dec 17 16:26 home-assistant_v2.db-shm
+-rw-r--r--  1 root   root     4276592 Dec 17 16:26 home-assistant_v2.db-wal
 -rw-r--r--  1 root   root           0 May 13  2026 scenes.yaml
 -rw-r--r--  1 root   root           3 Oct 24 18:48 scripts.yaml
 -rw-r--r--  1 root   root         161 May 13  2026 secrets.yaml
-drwxr-xr-x  3 root   root        4096 Dec  7 11:17 .storage
+drwxr-xr-x  3 root   root        4096 Dec 17 16:17 .storage
 drwxr-xr-x  2 root   root        4096 May 13  2026 tts
 drwxr-xr-x  2 root   root        4096 Dec  6 14:00 www

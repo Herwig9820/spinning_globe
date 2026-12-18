@@ -164,7 +164,7 @@ bool WireSlaveMessages::loop() {
         /*
             I2C_m_masterSendStats* pMasterSendStats = reinterpret_cast<I2C_m_masterSendStats*>(payloadIn);
             wireStatSummary.masterValidMsgCount += pMasterSendStats->I_stats_tx_sent;
-            wireStatSummary.masterErrorMsgCount += pMasterSendStats->errorMsgCount();  // let aside retry warnings
+            wireStatSummary.masterErrorMsgCount += pMasterSendStats->E_stats_tx_full + pMasterSendStats->E_stats_tx_wireXmitError;  // let aside retry warnings
             pMasterSendStats->zeroMembers();
         */
         replyAndFlagSlaveDataAvailable(msgSequence);
@@ -178,7 +178,8 @@ bool WireSlaveMessages::loop() {
         /*
             I2C_m_masterReceiveStats* pMasterReceiveStats = reinterpret_cast<I2C_m_masterReceiveStats*>(payloadIn);
             wireStatSummary.masterValidMsgCount += pMasterReceiveStats->I_stats_rx_received;
-            wireStatSummary.masterErrorMsgCount += pMasterReceiveStats->errorMsgCount();
+            wireStatSummary.masterErrorMsgCount += pMasterReceiveStats->E_stats_rx_full + pMasterReceiveStats->E_stats_rx_checksum 
+                + pMasterReceiveStats->E_stats_rx_seqMismatch + pMasterReceiveStats->E_stats_rx_typeOrLength + pMasterReceiveStats->E_stats_rx_timeOut;
             pMasterReceiveStats->zeroMembers();
         */
         replyAndFlagSlaveDataAvailable(msgSequence);

@@ -3,8 +3,8 @@ is-enabled: enabled
 is-active:  active
 
 === Last / next run ===
-NEXT                            LEFT LAST                             PASSED UNIT                ACTIVATES
-Mon 2026-12-07 11:28:52 CET 1min 57s Mon 2026-12-07 11:23:52 CET 3min 2s ago wifi-watchdog.timer wifi-watchdog.service
+NEXT                            LEFT LAST                         PASSED UNIT                ACTIVATES
+Thu 2026-12-17 16:31:10 CET 4min 35s Thu 2026-12-17 16:26:10 CET 24s ago wifi-watchdog.timer wifi-watchdog.service
 
 1 timers listed.
 Pass --all to see loaded but inactive timers, too.

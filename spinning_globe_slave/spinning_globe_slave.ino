@@ -40,7 +40,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include <Preferences.h>                // NVS boot counter
 #include <esp_system.h>                 // esp_reset_reason()
 
-#define SPINNING_GLOBE_WIRE_MQTT_BRIDGE_VERSION 1.01    // December 16, 2026
+#define SPINNING_GLOBE_WIRE_MQTT_BRIDGE_VERSION 1.01    // December 18, 2026
 
 constexpr uint32_t WDT_TIMEOUT = 60;    // watchdog timeout 60 seconds
 
@@ -212,7 +212,7 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
     }
 
     // hardware PWM dimming (LEDC keeps running while loop() is blocked); RGB led is active LOW
-    constexpr uint8_t LED_DIM_LEVEL = 0x08;                   // ~1/16 brightness
+    constexpr uint8_t LED_DIM_LEVEL = 0x04;                   // ~1/8 brightness
     static bool lastR{ true }, lastG{ true }, lastB{ true }; // force first write
     if (red != lastR) { lastR = red;   analogWrite(LED_RED, red ? 255 - LED_DIM_LEVEL : 255); }
     if (green != lastG) { lastG = green; analogWrite(LED_GREEN, green ? 255 - LED_DIM_LEVEL : 255); }
@@ -238,8 +238,8 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
 
     // ---------- wire transmission ----------
 
-    constexpr int32_t WIRE_LED_NEW_MSG_PERIOD = 0x64;   // new message flash: change color for 100 ms if MQTT message is sent to, or received from broker
-    constexpr int32_t WIRE_LED_DIM_LEVEL = 0x20;        // led brightness control: reduce brightness to 1 / 16; fastest led state change = 1 ms; T = 16 ms(62.5 Hz: no flicker visible)
+    constexpr int32_t WIRE_LED_NEW_MSG_PERIOD = 0x64;   // new message flash: ON for 100 ms if MQTT message is sent to, or received from broker
+    constexpr int32_t WIRE_LED_DIM_LEVEL = 0x10;        // led brightness control: reduce brightness to 1 / 16; fastest led state change = 1 ms; T = 16 ms(62.5 Hz: no flicker visible)
 
     static bool ledState{ false }, lastLedState{ false };
     static uint32_t wireCommStartTime{};
@@ -267,7 +267,7 @@ void printWelcome() {
     Serial.print("Wire transport library - v "); Serial.println(WIRE_TRANSPORT_PROTOCOL_VERSION);
 
 #if MQTT_PRODUCTION                                         // Production system (Mosquitto and node-Red on Pi 5)
-    Serial.println("Production system. MQTT broker: Mosquitto on Raspberry Pi 5");
+    Serial.println("Prod.system. MQTT broker: Mosquitto on Raspberry Pi 5");
 #else
 #if MQTT_USE_TLS
     Serial.println("Test system. MQTT broker: HiveMQ Serverless Cloud Cluster");

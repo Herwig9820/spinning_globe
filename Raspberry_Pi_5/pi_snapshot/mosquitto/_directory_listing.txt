@@ -1,6 +1,6 @@
 total 48
 drwxr-xr-x   5 root root       4096 May 13  2026 .
-drwxr-xr-x 137 root root      12288 Dec  7 11:26 ..
+drwxr-xr-x 137 root root      12288 Dec 16 06:42 ..
 -rw-r--r--   1 root root        230 Mar  6  2025 aclfile.example
 drwxr-xr-x   2 root root       4096 Apr 27  2026 ca_certificates
 drwxr-xr-x   2 root root       4096 Apr 27  2026 certs

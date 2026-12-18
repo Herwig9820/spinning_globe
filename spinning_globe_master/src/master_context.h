@@ -55,7 +55,7 @@ Spinning globe declarations shared with messageHandling library
 #define HIGH_ANALOG_GAIN 1                                  // 0: analog gain is 10, 1: analog gain is 15 (defined by resistors R9 to R12)
 
 // use for debugging
-#define DEBUG_WIRE_COMM_MODE_STATUS 1                       // report status to Serial once per second in wire comm mode
+#define DEBUG_WIRE_COMM_MODE_STATUS 0                       // report status to Serial once per second in wire comm mode
 #define DEBUG_WIRE_MASTER 0
 #define PRINT_UNTOUCHED_RAM 1                               // report untouched RAM since power on to Serial
 

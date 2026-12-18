@@ -1,4 +1,4 @@
-Snapshot created: Mon  7 Dec 11:26:56 CET 2026
+Snapshot created: Thu 17 Dec 16:26:39 CET 2026
 Hostname: PI-HTA
 NUT config source: /etc/nut
 NUT package version: 2.8.1-5+deb13u1

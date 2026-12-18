@@ -49,10 +49,10 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 
 #if WITH_WIRE_COMM                                              // 0: earlier floating globe version without WiFi
 #include "src/master_messages.h"
-#include <wire_protocol.h>                                      // library folder spinning_globe_shared
+#include <wire_transport_protocol.h>                            // library folder spinning_globe_shared
 #endif
 
-#define SPINNING_GLOBE_VERSION 2.01                             // December 6, 2026
+#define SPINNING_GLOBE_VERSION 2.01                             // December 18, 2026
 #define BOARD_VERSION 101                                       // main globe board version: 100 = hardware v1, 101 = v1 rev A and B
 
 // ========== enumerations ==========
@@ -506,6 +506,10 @@ void setup()
     pinMode(A4, INPUT_PULLUP);                                  // wire SDA
     pinMode(A5, INPUT_PULLUP);                                  // wire SCL
 
+#if WITH_WIRE_COMM
+    messageHandling.begin();                                    // free the I2C bus if needed, then start Wire
+#endif
+
     PORTC = (PORTC | portC_IOdisableBit);                       // disable I/O hardware
 
     // PORT B 
@@ -626,6 +630,12 @@ void setup()
     Serial.print(strcpy_P(shortText, str_build_start));
     Serial.print(SPINNING_GLOBE_VERSION);
     Serial.print(strcpy_P(shortText, str_build_end));
+#if WITH_WIRE_COMM   
+    Serial.print(F("Wire transport library - v ")); 
+    Serial.println(WIRE_TRANSPORT_PROTOCOL_VERSION);
+#endif
+    Serial.println();
+
     Serial.print(strcpy_P(shortText, str_copyRight));
     Serial.println(strcpy_P(shortText, str_herwig));
     Serial.print(F("Build date:    "));
@@ -635,7 +645,6 @@ void setup()
     Serial.println();
 
     Serial.print(F("Reset count since last power on: ")); Serial.println(resetCount);
-    Serial.print(F("Wire master - transport library version ")); Serial.println(WIRE_MASTER_VERSION);
     Serial.println();
 
 
@@ -2217,13 +2226,13 @@ SIGNAL(TIMER1_OVF_vect) {
     To prevent that, updating the onboard LED (here) is prevented while a ledstrip refresh is taking place.
     */
 
+    // blink led briefly each time a trigger occurs
     static uint32_t wireCommStartTime{};
     uint32_t now = millis();
     if (triggerWireCommLed) { wireCommStartTime = now; triggerWireCommLed = false; }
     if (!ledstripBusy) {
-        // led ON for a fixed time each time a trigger occurs
         uint32_t elapsed = now - wireCommStartTime;
-        // NOT 'if ((elapsed < n) && !(millis16bits & 0xf)) ...' because the driving event is already synced with the same clock
+        // NOT: 'if ((elapsed < n) && !(millis16bits & 0xf)) ...' because the driving event is already synced with the same clock
         if ((elapsed < 1)) { PORTB |= portB_D13ledSelect; }
         else { PORTB &= ~portB_D13ledSelect; }
     }

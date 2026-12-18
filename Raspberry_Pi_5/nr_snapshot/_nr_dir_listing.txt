@@ -1,6 +1,6 @@
 total 500
-drwxr-xr-x   5 herwig herwig   4096 Dec  7 11:07 .
-drwx------  22 herwig herwig   4096 Dec  7 11:26 ..
+drwxr-xr-x   5 herwig herwig   4096 Dec 13 14:59 .
+drwx------  22 herwig herwig   4096 Dec 17 16:26 ..
 -rw-r--r--   1 herwig herwig  40388 Dec  7 11:01 .config.nodes.json
 -rw-r--r--   1 herwig herwig  40389 Dec  7 11:01 .config.nodes.json.backup
 -rw-r--r--   1 herwig herwig     70 Apr 27  2026 .config.runtime.json
@@ -13,7 +13,7 @@ drwxr-xr-x   3 herwig herwig   4096 Apr 27  2026 lib
 drwxr-xr-x 168 herwig herwig   4096 Dec  6 14:54 node_modules
 -rw-r--r--   1 herwig herwig    531 Dec  6 14:54 package.json
 -rw-r--r--   1 herwig herwig  93838 Dec  7 11:01 package-lock.json
--rw-r--r--   1 herwig herwig    446 Dec  6 14:59 .sessions.json
+-rw-r--r--   1 herwig herwig      2 Dec 13 14:59 .sessions.json
 -rw-rw-r--   1 herwig herwig  25526 Aug 21 13:03 settings.js
 -rw-r--r--   1 herwig herwig    151 May  8  2026 Spinning globe flows_cred.json
 -rw-r--r--   1 herwig herwig 126060 Aug 21 14:27 Spinning globe flows.json

@@ -9,7 +9,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "own lib files (separate rep
 	ProjectSection(SolutionItems) = preProject
 		..\..\libraries\spinning_globe_secrets\spinning_globe_secrets.h = ..\..\libraries\spinning_globe_secrets\spinning_globe_secrets.h
 		..\..\libraries\spinning_globe_shared\wire_hw_config.h = ..\..\libraries\spinning_globe_shared\wire_hw_config.h
-		..\..\libraries\spinning_globe_shared\wire_protocol.h = ..\..\libraries\spinning_globe_shared\wire_protocol.h
+		..\..\libraries\spinning_globe_shared\wire_message_defs.h = ..\..\libraries\spinning_globe_shared\wire_message_defs.h
+		..\..\libraries\spinning_globe_shared\wire_transport_protocol.h = ..\..\libraries\spinning_globe_shared\wire_transport_protocol.h
 	EndProjectSection
 EndProject
 Global

@@ -44,6 +44,7 @@ Wire master: message handling layer
 */
 
 #include "master_context.h"
+#include "wire_message_defs.h"
 #include "master_messages.h"
 
 extern uint16_t stackUnusedSincePowerOn;
@@ -83,6 +84,10 @@ bool MessageHandling::TxFull() {
 
 bool MessageHandling::TxEmpty() {
     return _transportMaster.TxEmpty();
+}
+
+void MessageHandling::begin() {
+    _transportMaster.begin();
 }
 
 // ========== enqueue data to send buffer ==========

@@ -42,7 +42,7 @@ Note that, if the program is compiled with this option enabled, hardware buttons
     send and receive FIFO buffers
 ===============================================================================
 
-Send and receive queues are implemented as ring buffers (FIFO), accessed from 
+Send and receive queues are implemented as ring buffers (FIFO), accessed from
 the main loop only: no synchronization (SPSC, ...) needed
 
 Note on AVR MCU's
@@ -54,6 +54,8 @@ Note on AVR MCU's
 */
 
 #include "master_context.h"        // must come first: defines WITH_WIRE_COMM
+
+#define BLINK_LED_ON_WIRE_COMM 0
 
 #if !defined(WITH_WIRE_COMM)
 #error "WITH_WIRE_COMM is not defined - check master_context.h is included"
@@ -83,13 +85,40 @@ using namespace WireTransport;
 // All TransportMaster methods run in the main loop only (no ISR access): no barriers or atomic blocks needed.
 
 TransportMaster::TransportMaster(volatile bool& triggerWireCommLed) : _triggerWireCommLed(triggerWireCommLed) {
-    Wire.begin(); // join I2C bus (address optional for master)
-    Wire.setClock(I2C_CLOCK);
-    Wire.setWireTimeout(10000, true);   // 10 ms; on timeout, abort the transaction and reset the I2C hardware
 }
 
 TransportMaster::~TransportMaster() {
 }
+
+void TransportMaster::begin() {
+    recoverBus();                       // free the bus if a slave still holds SDA low
+    Wire.begin();
+    Wire.setClock(I2C_CLOCK);
+    Wire.setWireTimeout(10000, true);   // 10 ms; on timeout, abort the transaction and reset the I2C hardware
+}
+
+// A slave interrupted in the middle of a byte (e.g. master reset during a read) can hold SDA low.
+// Clock SCL until the slave releases SDA (at most 9 pulses), then generate a STOP.
+// Open drain: a line is driven LOW or released (pull-up), never driven HIGH.
+void TransportMaster::recoverBus() {
+    pinMode(SDA, INPUT_PULLUP);
+    pinMode(SCL, INPUT_PULLUP);
+    delayMicroseconds(5);
+
+    for (uint8_t i = 0; (i < 9) && (digitalRead(SDA) == LOW); ++i) {
+        digitalWrite(SCL, LOW); pinMode(SCL, OUTPUT);       // SCL low (write LOW first: never drive high)
+        delayMicroseconds(5);
+        pinMode(SCL, INPUT_PULLUP);                         // release SCL
+        delayMicroseconds(5);
+    }
+
+    // STOP: SDA goes from low to high while SCL is high
+    digitalWrite(SDA, LOW); pinMode(SDA, OUTPUT);
+    delayMicroseconds(5);
+    pinMode(SDA, INPUT_PULLUP);
+    delayMicroseconds(5);
+}
+
 
 /*
 ===============================================================================
@@ -121,20 +150,18 @@ bool TransportMaster::enqueueTx(uint8_t msgType, uint8_t payloadSize, const void
         return false;
     }
 
-    // seq num must be added here and stored in txQueue because it's included in the checksum which is calculated here
+    // seq num must be added here and stored in txQueue because it's included in the crc which is calculated here
     txQueue[txHead][WireFrame::OFFSET_MSG_TYPE] = msgType;
     txQueue[txHead][WireFrame::OFFSET_PAYLOAD_SIZE] = payloadSize;
     txQueue[txHead][WireFrame::OFFSET_SEQ_NUM] = msgSeqNum;
     txQueue[txHead][WireFrame::OFFSET_MSG_PARAM] = MSG_PARAM_NONE;
+    ++msgSeqNum;        // not earlier
 
-    uint8_t sum = msgType ^ payloadSize ^ msgSeqNum ^ MSG_PARAM_NONE;
-    for (uint8_t i = 0; i < payloadSize; ++i) {
-        txQueue[txHead][HEADER_SIZE + i] = ((uint8_t*)payload)[i];
-        sum ^= ((uint8_t*)payload)[i];
+    for (uint8_t i = 0; i < payloadSize; ++i) {                     // payload must be in txQueue BEFORE the crc is calculated
+        txQueue[txHead][HEADER_SIZE + i] = ((const uint8_t*)payload)[i];
     }
-    ++msgSeqNum;
 
-    txQueue[txHead][HEADER_SIZE + payloadSize] = sum;
+    txQueue[txHead][HEADER_SIZE + payloadSize] = wireCrc8OfBuffer(&txQueue[txHead][0], HEADER_SIZE + payloadSize);
     // remember REPLY MESSAGE SIZE, in queue: THIS will decide if data is requested from a slave. 0xff if no reply expected
     txExpReplyMsgType[txHead] = expReplyMsgType;
     txExpReplyMsgSize[txHead] = (expReplyPayloadSize == 0xff) ? 0xff : HEADER_SIZE + expReplyPayloadSize + 1;
@@ -184,8 +211,8 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage(bool& msgHand
 
 
     /* ---------- supervisor: sign of life timeout ? Try starting with a resync cycle */
- 
- if (millis() - supervisorCheckTime > SUPERVISOR_TO) {
+
+    if (millis() - supervisorCheckTime > SUPERVISOR_TO) {
         supervisorCheckTime = millis();
         resyncFlags.requestResync = 1;
         resyncReason = ResyncReason::RR_SUPERVISOR_TIMEOUT;
@@ -198,6 +225,15 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage(bool& msgHand
     /* ---------- state machine: MS_IDLE: enqueue message if available ---------- */
 
     if (state == MasterState::MS_IDLE) {
+        // bus idle but SDA held low: a slave is stuck in the middle of a byte. Free the bus and restart Wire
+        if (digitalRead(SDA) == LOW) {
+#if DEBUG_WIRE_MASTER
+            Serial.print(millis()); Serial.println(F(" ! SDA stuck low: bus recovery"));
+#endif
+            Wire.end();
+            begin();                        // recoverBus(), then Wire.begin(), clock and timeout
+        }
+
         // unsynced (e.g. after startup) and the last attempt got no valid reply: try again (a version mismatch waits for the sign-of-life timeout)
         if (!resyncFlags.synced_wireCommEnabled && !versionMismatch) {
             resyncFlags.requestResync = 1;
@@ -324,7 +360,7 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage(bool& msgHand
 
             // nothing received
             else { reply = defaultReply; }     // reading BUSY (or WAIT FOR HELLO)/READY reply timeout error (although nothing is done with it)
-            
+
             if (reply != WireTransport::S_CTRL_READY) {
 #if DEBUG_WIRE_MASTER
                 Serial.print(millis()); Serial.print(F(" < poll reply: ")); Serial.println(reply, HEX);
@@ -385,7 +421,10 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage(bool& msgHand
             return returnCode::E_rx_timeOut;
         }
 
+        // if not commented out: blink on-board led once each time a message is read
+        #if BLINK_LED_ON_WIRE_COMM
         _triggerWireCommLed = true;                                 // 'message received' signal - handled in timer interrupt
+        #endif
 
         // note: if a resync sequence is underway, the actual copy to the Rx queue is skipped
         returnCode wireStatus = copyInToRXqueueHead(rxInBuffer, expReplyMsgType, expReplyMsgSize, expReplySeqNumber);
@@ -395,7 +434,7 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage(bool& msgHand
             resyncReason = ResyncReason::RR_SEQ_MISMATCH;
         }
 
-        state = (wireStatus == returnCode::I_xmitOK) ? MasterState::MS_IDLE : MasterState::MS_POST_RX_ERROR_HOLDOFF;    // checksum, msg sequence, msg type error
+        state = (wireStatus == returnCode::I_xmitOK) ? MasterState::MS_IDLE : MasterState::MS_POST_RX_ERROR_HOLDOFF;    // crc, msg sequence, msg type error
 
         msgHandled = true;
         appMsgReplyOK = (wireStatus == returnCode::I_xmitOK) && (rxInBuffer[WireFrame::OFFSET_MSG_TYPE] != WireTransport::S_CTRL_MSG_RESYNC);
@@ -449,7 +488,7 @@ bool TransportMaster::copyTXqueueTailToOut(uint8_t* const out, uint8_t& expReply
     Serial.print(millis()); Serial.print(F(">>  ")); Serial.println(txQueue[tail][0]);
 #endif
 
-    uint8_t msgLength = HEADER_SIZE + txQueue[tail][WireFrame::OFFSET_PAYLOAD_SIZE] + 1;         // message ID, payload length, checksum
+    uint8_t msgLength = HEADER_SIZE + txQueue[tail][WireFrame::OFFSET_PAYLOAD_SIZE] + 1;         // message ID, payload length, crc
     memcpy(out, (uint8_t*)txQueue[tail], msgLength);                // copy struct
     expReplyMsgType = txExpReplyMsgType[tail];                      // remember message type  
     expReplyMsgSize = txExpReplyMsgSize[tail];                      // remember message size (0xff: no reply expected)
@@ -462,18 +501,18 @@ void TransportMaster::copyResyncMsgToOut(uint8_t* const out, uint8_t resyncReaso
     // prepare 'hello' message (signals start of resync sequence to slave)
     out[WireFrame::OFFSET_MSG_TYPE] = WireTransport::M_CTRL_MSG_RESYNC;
     out[WireFrame::OFFSET_PAYLOAD_SIZE] = 0;                        // PAYLOAD size                                 
-    out[WireFrame::OFFSET_SEQ_NUM] = WIRE_MASTER_VERSION;           // replaces sequence number during resync
+    out[WireFrame::OFFSET_SEQ_NUM] = WIRE_TRANSPORT_PROTOCOL_VERSION;           // replaces sequence number during resync
     out[WireFrame::OFFSET_MSG_PARAM] = resyncReason & 0x0f;         // keep high nibble zero
-    out[HEADER_SIZE] = out[0] ^ out[1] ^ out[2] ^ out[3];
+    out[HEADER_SIZE] = wireCrc8OfBuffer(out, HEADER_SIZE);         // CRC over the 4 header bytes
 
     expReplyMsgType = WireTransport::S_CTRL_MSG_RESYNC;             // expected reply message type  
-    expReplyMsgSize = HEADER_SIZE + 1;                              // expected reply MESSAGE size: no payload, only header and checksum
+    expReplyMsgSize = HEADER_SIZE + 1;                              // expected reply MESSAGE size: no payload, only header and crc
     expReplySeqNum = 0;                                             // not important; slave will return slave version number instead of a version number
 }
 
 
 bool TransportMaster::i2cWriteMessage(const uint8_t* out) {
-    uint8_t msgLength = HEADER_SIZE + out[WireFrame::OFFSET_PAYLOAD_SIZE] + 1;   // message ID, payload length, checksum
+    uint8_t msgLength = HEADER_SIZE + out[WireFrame::OFFSET_PAYLOAD_SIZE] + 1;   // message ID, payload length, crc
     bool ok{ false };
     Wire.beginTransmission(I2C_SLAVE_ADDR);                         // prepare (nothing is sent yet)
     Wire.write(out, msgLength);                                     // copy message to internal tx buffer (max. 32 bytes)
@@ -489,9 +528,9 @@ bool TransportMaster::i2cWriteMessage(const uint8_t* out) {
 bool TransportMaster::i2cReadMessage(uint8_t* in, uint8_t expReplyMsgSize) {
     /*  On AVR, Wire.requestFrom() only returns when all bytes were read into its internal buffer or on timeout;
         returns 0 if the slave doesn't answer its address, or on timeout. A slave that sends too few bytes
-        can't be detected here (the master clocks in 0xFF for the missing ones): the checksum catches that.
+        can't be detected here (the master clocks in 0xFF for the missing ones): the crc check catches that.
     */
-    
+
     // send 'START' condition, 7-bit slave address + 'read' bit
     // clock in 'expReplyMsgSize' bytes (master generates clock pulses on SCL), followed by ACK (bit 9 = 0) or, after the last byte, NACK (bit 9 = 1)  
     // send 'STOP' condition
@@ -508,8 +547,6 @@ TransportMaster::returnCode TransportMaster::copyInToRXqueueHead(uint8_t* const 
     uint8_t head = rxHead;
     uint8_t next = (head + 1) % RX_QUEUE_SIZE;
 
-    uint8_t sum = 0;
-
     if (resyncFlags.synced_wireCommEnabled) {
         if (next == rxTail) {                                       // Buffer full -> drop packet
             masterReceiveStats.E_stats_rx_full++;                   // message dropped (32-bit stats_ variable increment must be atomic
@@ -522,20 +559,15 @@ TransportMaster::returnCode TransportMaster::copyInToRXqueueHead(uint8_t* const 
 #if DEBUG_WIRE_MASTER
         Serial.print(millis()); Serial.print(F("   << ")); Serial.println(in[0]);
 #endif
-        for (uint8_t i = 0; i < expReplyMsgSize - 1; ++i) {         // includes header and payload, excludes received checksum from checksum calculation
+        for (uint8_t i = 0; i < expReplyMsgSize; ++i) {             // header, payload and, as the last byte, the received CRC
             rxQueue[head][i] = in[i];
-            sum ^= in[i];
         }
-        rxQueue[head][expReplyMsgSize - 1] = in[expReplyMsgSize - 1]; // checksum 
     }
     // resync flow: do not copy slave reply (queues are disabled) 
-    else {
 
-        for (uint8_t i = 0; i < expReplyMsgSize - 1; ++i) { sum ^= in[i]; } // includes header and payload, excludes received checksum from checksum calculation
-    }
-
-    // check checksum, message type and sequence number
-    if (sum != in[expReplyMsgSize - 1]) {                           // checksum correct ?
+    // check CRC, message type and sequence number
+    uint8_t calculatedCrc = wireCrc8OfBuffer(in, expReplyMsgSize - 1);   // CRC over header and payload, received CRC excluded
+    if (calculatedCrc != in[expReplyMsgSize - 1]) {                 // CRC correct ?
         masterReceiveStats.E_stats_rx_checksum++;                   // message dropped (32-bit stats_ variable increment must be atomic
 #if DEBUG_WIRE_MASTER
         Serial.print(millis()); Serial.println(F(" --rx checksum !!!"));
@@ -556,11 +588,20 @@ TransportMaster::returnCode TransportMaster::copyInToRXqueueHead(uint8_t* const 
 
     // always test (also during resync cycle - reply msg type will then be S_CTRL_MSG_RESYNC)
     if (in[WireFrame::OFFSET_MSG_TYPE] != expReplyMsgType) {
-        masterReceiveStats.E_stats_rx_typeMismatch++;
+        masterReceiveStats.E_stats_rx_typeOrLength++;
 #if DEBUG_WIRE_MASTER
         Serial.print(millis()); Serial.println(F(" --msg type mismatch !!!"));
 #endif
         return returnCode::E_rx_typeMismatch;
+    }
+
+    // payload length byte must match the expected reply size (fixed per reply type)
+    if (in[WireFrame::OFFSET_PAYLOAD_SIZE] != expReplyMsgSize - HEADER_SIZE - 1) {
+        masterReceiveStats.E_stats_rx_typeOrLength++;               // shared counter: payload is full
+#if DEBUG_WIRE_MASTER
+        Serial.print(millis()); Serial.println(F(" --msg length mismatch !!!"));
+#endif
+        return returnCode::E_rx_msgLength;
     }
 
     // resync flow: ctrl messages do not carry a sequence number but a version number
@@ -568,9 +609,9 @@ TransportMaster::returnCode TransportMaster::copyInToRXqueueHead(uint8_t* const 
 #if DEBUG_WIRE_MASTER
         Serial.print(millis()); Serial.print(F("     <<<<<==== sync in ")); Serial.println(in[0]);
 #endif
-        // reply is S_CTRL_MSG_RESYNC message without payload and a valid checksum (tested above)
+        // reply is S_CTRL_MSG_RESYNC message without payload and a valid CRC (tested above)
         // but do wire versions correspond ?
-        versionMismatch = (in[WireFrame::OFFSET_SEQ_NUM] != WIRE_MASTER_VERSION);
+        versionMismatch = (in[WireFrame::OFFSET_SEQ_NUM] != WIRE_TRANSPORT_PROTOCOL_VERSION);
         if (!versionMismatch) {
             msgSeqNum = 0;                                          // reset original message sequence counter
             resyncFlags.synced_wireCommEnabled = 1;                 // enable wire comm.: ONLY after receiving 'versions agree' message

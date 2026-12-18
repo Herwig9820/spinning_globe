@@ -99,7 +99,7 @@ class  WireSlave {
         uint32_t E_stats_rx_full = 0;           // receive: rx queue full (copy from wire failed)
         uint32_t E_stats_rx_msgLength = 0;      // receive: msg either too long, too short or msg length byte disagrees with wire length
         uint32_t E_stats_rx_invalidCtrl = 0;    // this is not a valid ctrl message
-        uint32_t E_stats_rx_checksum = 0;       // receive: checksum error
+        uint32_t E_stats_rx_checksum = 0;       // receive: CRC error
 
         uint32_t W_stats_syncHandshake = 0;     // resync handshakes received from the wire master
         uint32_t W_stats_wireReinit = 0;        // supervise: I2C peripheral re-initialised after no activity
@@ -108,8 +108,8 @@ class  WireSlave {
 
 public:
     // Lockstep SPSC (single producer single consumer) single-slot buffer with time-phased reading & writing 
-    static constexpr uint8_t PACKET_IN_MAX = HEADER_SIZE + MASTER_PAYLOAD_MAX + 1;      // header + payload + checksum: length max. 32
-    static constexpr uint8_t PACKET_OUT_MAX = HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1;      // header + payload + checksum: length max. 32
+    static constexpr uint8_t PACKET_IN_MAX = HEADER_SIZE + MASTER_PAYLOAD_MAX + 1;      // header + payload + CRC: length max. 32
+    static constexpr uint8_t PACKET_OUT_MAX = HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1;      // header + payload + CRC: length max. 32
 
 
     /* ================= Lockstep SPSC with acquire / release fences ================= */
@@ -131,8 +131,8 @@ private:
     volatile uint32_t rxFilledTime{ 0 };                            // I2C task writes, loop task reads (rule 3)
 
     // SPSC buffers (single producer single consumer)
-    uint8_t rxQueue[HEADER_SIZE + MASTER_PAYLOAD_MAX + 1];          // header + payload + checksum
-    uint8_t txQueue[HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];           // header + payload + checksum
+    uint8_t rxQueue[HEADER_SIZE + MASTER_PAYLOAD_MAX + 1];          // header + payload + CRC
+    uint8_t txQueue[HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];           // header + payload + CRC
 
     volatile bool rxEmpty = true;
     volatile bool txEmpty = true;

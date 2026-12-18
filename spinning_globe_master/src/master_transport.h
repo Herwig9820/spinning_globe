@@ -113,7 +113,7 @@ MS_RECEIVE                  MIN_CYCLE_PERIOD not elapsed            wait        
                             valid application reply                 reply -> receive queue              MS_IDLE
                             valid resync reply                      enable application messages
                                                                     if wire versions are equal          MS_IDLE
-                            read error, checksum error,
+                            read error, CRC error,
                             wrong reply type, receive queue full    drop reply                          MS_POST_RX_ERROR_HOLDOFF
                             sequence number mismatch                drop reply, request resync          MS_POST_RX_ERROR_HOLDOFF
 
@@ -173,9 +173,7 @@ Relied on from the slave
 
 #include "arduino.h"
 #include <util/atomic.h>                                            // atomic operations
-#include <wire_protocol.h>                                          // library folder spinning_globe_shared
-
-#define WIRE_MASTER_VERSION 1
+#include <wire_transport_protocol.h>                                // library folder spinning_globe_shared
 
 class  TransportMaster {
 
@@ -216,11 +214,11 @@ private:
 
     /* ================= TX: RING BUFFER, RX: RING BUFFER ================= */
 
-    volatile uint8_t txQueue[TX_QUEUE_SIZE][HEADER_SIZE + MASTER_PAYLOAD_MAX + 1];  // message header + payload + checksum
+    volatile uint8_t txQueue[TX_QUEUE_SIZE][HEADER_SIZE + MASTER_PAYLOAD_MAX + 1];  // message header + payload + CRC
     volatile uint8_t txExpReplyMsgType[TX_QUEUE_SIZE];              // paired with txQueue slot index
     volatile uint8_t txExpReplyMsgSize[TX_QUEUE_SIZE];              // paired with txQueue slot index
 
-    volatile uint8_t rxQueue[RX_QUEUE_SIZE][HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];   // message header + payload + checksum
+    volatile uint8_t rxQueue[RX_QUEUE_SIZE][HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];   // message header + payload + CRC
 
     // producer owned
     volatile uint8_t rxHead = 0;                                    // next free slot
@@ -236,7 +234,7 @@ private:
     enum MasterState :uint8_t { MS_IDLE, MS_POST_RX_ERROR_HOLDOFF, MS_SEND, MS_WAIT_BEFORE_POLLING, MS_POLL_UNTIL_SLAVE_READY, MS_RECEIVE };
     MasterState state = MasterState::MS_IDLE;
 
-    uint8_t rxInBuffer[HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];        // message header + payload + checksum
+    uint8_t rxInBuffer[HEADER_SIZE + SLAVE_PAYLOAD_MAX + 1];        // message header + payload + CRC
     uint8_t txOutBuffer[HEADER_SIZE + MASTER_PAYLOAD_MAX + 1];
 
 public:
@@ -256,13 +254,18 @@ public:
         E_tx_wireXmitError= ErrorRange,
         E_rx_checksum,
         E_rx_typeMismatch,
+        E_rx_msgLength,
         E_rx_timeOut,                  
         E_rx_seqMismatch,
         E_rx_full
     };
 
+    void begin();
+
 private:
     volatile bool& _triggerWireCommLed;
+
+    void recoverBus();
 
     uint32_t supervisorCheckTime{};                 
 

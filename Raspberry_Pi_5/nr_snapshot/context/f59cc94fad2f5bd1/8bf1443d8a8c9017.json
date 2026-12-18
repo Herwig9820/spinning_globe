@@ -1,5 +1,7 @@
 {
     "lines": [
+        "2026-12-17 15:50:13 | #1055     | reset POWERON(1) | no recent supervisor record",
+        "2026-12-10 11:30:22 | #6287     | reset SW_RESTART(3) | from earlier boot #6286 | cause recycle(1) | unhealthy 110s | MQTT CONNECTED(0) | WiFi CONNECTED(3) | RSSI -56 dBm | 2026-12-10 00:31:59",
         "2026-12-06 11:08:21 | #1053     | reset POWERON(1) | no recent supervisor record",
         "2026-12-06 11:03:14 | #1052     | reset POWERON(1) | no recent supervisor record",
         "2026-12-06 11:02:47 | #1051     | reset POWERON(1) | no recent supervisor record",
