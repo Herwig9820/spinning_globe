@@ -216,11 +216,13 @@ cp /opt/zigbee2mqtt/data/coordinator_backup.json "$OUTDIR/zigbee2mqtt/" 2>/dev/n
 # Device database — paired devices list (empty until first pairing)
 cp /opt/zigbee2mqtt/data/database.db "$OUTDIR/zigbee2mqtt/" 2>/dev/null
 
-# configuration.yaml with MQTT password redacted
-sed 's/^\(\s*password:\).*/\1 <REDACTED>/' \
+# configuration.yaml with MQTT password, web page token and Zigbee network key redacted
+sed -e 's/^\(\s*password:\).*/\1 <REDACTED>/' \
+    -e 's/^\(\s*auth_token:\).*/\1 <REDACTED>/' \
+    -e '/^\s*network_key:/,/^\s*[a-z_]\+:/ s/^\(\s*-\).*/\1 <REDACTED>/' \
     /opt/zigbee2mqtt/data/configuration.yaml \
     > "$OUTDIR/zigbee2mqtt/configuration.yaml" 2>/dev/null
-
+	
 # Z2M version + service status (self-contained — does not require
 # modifying the SERVICES list in the section above)
 {

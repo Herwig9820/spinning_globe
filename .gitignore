@@ -353,3 +353,4 @@ ASALocalRun/
 # BeatPulse healthcheck temp database
 healthchecksdb
 Raspberry_Pi_5/ha_snapshot/storage/
+Raspberry_Pi_5/pi_snapshot/zigbee2mqtt/coordinator_backup.json

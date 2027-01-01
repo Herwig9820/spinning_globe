@@ -15,22 +15,22 @@ advanced:
   log_level: info
   channel: 15
   network_key:
-    - 18
-    - 34
-    - 84
-    - 224
-    - 236
-    - 105
-    - 74
-    - 216
-    - 51
-    - 40
-    - 210
-    - 133
-    - 59
-    - 129
-    - 235
-    - 240
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
+    - <REDACTED>
   pan_id: 39116
   ext_pan_id:
     - 83
@@ -44,7 +44,7 @@ advanced:
 frontend:
   enabled: true
   port: 8080
-  auth_token: 8J&PDJR!#99Ys*DazW$PHyx!n6^R^$NE
+  auth_token: <REDACTED>
 homeassistant:
   enabled: true
 availability:
