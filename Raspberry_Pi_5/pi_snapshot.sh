@@ -178,28 +178,6 @@ sudo cat /etc/mosquitto/mosquitto.conf > "$OUTDIR/mosquitto/mosquitto.conf" 2>/d
 sudo cp /etc/mosquitto/conf.d/*.conf "$OUTDIR/mosquitto/" 2>/dev/null
 
 # ============================================================
-# Node-RED config
-# ============================================================
-echo "Capturing Node-RED config..."
-mkdir -p "$OUTDIR/nodered"
-snapshot_listing "$HOME/.node-red" "nodered"
-
-cp "$HOME/.node-red/Spinning globe flows.json" "$OUTDIR/nodered/" 2>/dev/null
-cp "$HOME/.node-red/package.json" "$OUTDIR/nodered/" 2>/dev/null
-cp "$HOME/.node-red/package-lock.json" "$OUTDIR/nodered/" 2>/dev/null
-
-# Selected non-secret excerpts from settings.js (don't commit the whole file)
-{
-    echo "=== Relevant non-secret settings.js excerpts ==="
-    echo ""
-    grep -E "^\s*(uiHost|contextStorage|credentialSecret|adminAuth)" ~/.node-red/settings.js 2>/dev/null \
-        | sed 's/credentialSecret:.*/credentialSecret: <REDACTED>/' \
-        | sed 's/password:.*/password: <REDACTED>/'
-    echo ""
-    echo "(Note: full settings.js is NOT exported because it contains secrets.)"
-} > "$OUTDIR/nodered/settings_excerpts.txt"
-
-# ============================================================
 # Zigbee2MQTT config and state
 # ============================================================
 # NOTE: coordinator_backup.json contains the Zigbee network key
