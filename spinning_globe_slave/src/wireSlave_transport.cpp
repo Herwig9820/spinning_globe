@@ -441,6 +441,10 @@ void WireSlave::popOutgoingWireMsg() {
 
 bool WireSlave::superviseWire() {
 
+    // Read the activity time FIRST and the clock AFTER it. The I2C task can stamp
+    // 'lastWireActivityTime' at any moment: with the clock read first, the stamp can be 1 ms later
+    // than 'now', and the unsigned subtraction then gives a huge number instead of -1.
+    uint32_t lastActivity = lastWireActivityTime;
     uint32_t now = millis();
 
     // Nothing received AT ALL for a long time. Two causes the slave cannot tell apart: the wire
@@ -452,7 +456,7 @@ bool WireSlave::superviseWire() {
     // A re-init cannot fix noise, wiring, or a late callback, and it would interrupt a line that
     // is still passing bytes. Those faults belong in E_stats_rx_checksum (electrical) and
     // E_stats_rx_msgLength (our own callback latency / FIFO overrun) instead.
-    if ((now - lastWireActivityTime) < WIRE_ACTIVITY_TIMEOUT) { return false; }
+    if ((now - lastActivity) < WIRE_ACTIVITY_TIMEOUT) { return false; }
     if ((now - lastWireReinitTime) < WIRE_ACTIVITY_TIMEOUT) { return false; }   // one attempt per period
 
     // 'lastWireActivityTime' is deliberately NOT stamped here: that would give it a second writer
@@ -472,8 +476,15 @@ bool WireSlave::superviseWire() {
     portEXIT_CRITICAL(&wireMux);
 
     Wire.end();
-    delay(10);                                  // let the driver settle; runs at most once per period
-    Wire.begin(I2C_SLAVE_ADDR);
+
+    // Wire.begin() fails if the bus happens to be busy at that moment: try a few times.
+    // If all attempts fail, the next supervision period tries again.
+    constexpr uint8_t MAX_BEGIN_ATTEMPTS = 5;
+    bool wireStarted = false;
+    for (uint8_t attempt = 0; (attempt < MAX_BEGIN_ATTEMPTS) && !wireStarted; ++attempt) {
+        delay(10);                              // let the driver settle, or the bus become free
+        wireStarted = Wire.begin(I2C_SLAVE_ADDR);
+    }
     Wire.onReceive(wireReceiveEvent);           // re-attach after begin() re-registers the driver
     Wire.onRequest(wireRequestEvent);
 

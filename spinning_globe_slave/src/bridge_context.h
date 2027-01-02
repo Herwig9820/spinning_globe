@@ -47,6 +47,8 @@ enum rotStatus :uint8_t {
 
 // ========== MQTT topics ==========
 
+static constexpr size_t RSSI_PUBLISH_INTERVAL = 1000UL;      // ms
+
 static constexpr size_t MQTT_TOPIC_BUF_SIZE = 128;
 static constexpr size_t MQTT_PAYLOAD_BUF_SIZE = 320;
 
@@ -62,6 +64,7 @@ inline constexpr char TOPIC_VERT_POS_SETPOINT[] = "globe/vertPosSetpoint";
 inline constexpr char TOPIC_COIL_PHASE_ADJUST[] = "globe/coilPhaseAdjust";
 
 inline constexpr char TOPIC_IP_ADDRESS[] = "globe/ipAddress";
+inline constexpr char TOPIC_WIFI_RSSI[] = "globe/wifiRssi";
 inline constexpr char TOPIC_WIRE_COMM_QUALITY[] = "globe/wireCommQuality";
 inline constexpr char TOPIC_WIRE_BOOT_REPORT[] = "globe/bootReport";
 inline constexpr char TOPIC_WIRE_RECYCLE_REPORT[] = "globe/recycleReport";

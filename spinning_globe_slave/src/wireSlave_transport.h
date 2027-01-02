@@ -119,8 +119,10 @@ private:
     volatile uint32_t syncEpoch{ 0 };                               // bumped on every resync; single writer (I2C task)
     volatile uint32_t lastWireActivityTime{};                       // I2C task writes, loop task reads (rule 3)
 
-    // wire peripheral supervision. The timeout must be well clear of the master's 30s sign-of-life
-    // retry, so that a merely absent master does not make the slave churn its own peripheral
+    // wire peripheral supervision. The timeout is much longer than any normal silence on the wire (the
+    // master sends a message at least every 128 ms) and shorter than the master's 30 s supervisor timeout.
+    // While the master is silent for longer (powered off, for instance), the slave re-initializes its
+    // peripheral once per timeout period: this is harmless (see superviseWire())
     static constexpr uint32_t WIRE_ACTIVITY_TIMEOUT = 10000;        // milliseconds
     uint32_t lastWireReinitTime{ 0 };                               // loop task only
 

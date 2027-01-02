@@ -135,6 +135,8 @@ Class: GlobeEvents
 ============================================================================
 */
 
+static_assert(sizeof(uint8_t*) == 2, "event chunk header assumes 2-byte pointers (AVR)");
+
 // ========== reserve space in the event message buffer for a new event message ==========
 
 bool GlobeEvents::addChunk(uint8_t eventType, uint8_t newChunkSize, uint8_t** messagePtrPtr) {      // prevent interference with another call to addChunk() - which may be called from ISR;
@@ -153,8 +155,8 @@ bool GlobeEvents::addChunk(uint8_t eventType, uint8_t newChunkSize, uint8_t** me
         OK = (freeChunkSize >= newChunkSize);
         bool wrap{ false };
         if ((!OK) && (!wrappedAround) && (!isEmpty)) {                                              // append at end not possible: check if wraparound possible
-            uint8_t freeChunkSize = oldestMessageStartPtr - eventBuffer;
-            OK = (freeChunkSize >= newChunkSize);
+            uint8_t freeSizeAtBufferStart = oldestMessageStartPtr - eventBuffer;                    // free bytes in front of the oldest event
+            OK = (freeSizeAtBufferStart >= newChunkSize);
             wrap = OK;
         }
 
@@ -172,7 +174,7 @@ bool GlobeEvents::addChunk(uint8_t eventType, uint8_t newChunkSize, uint8_t** me
             holdLastStartPtrPtr = (uint8_t**)(newestMessageStartPtr + 2);
             *holdLastStartPtrPtr = nullptr;                                                         // pointer to next event: set to nullptr (there is no next event)
 
-            *messagePtrPtr = newestMessageStartPtr + 4;                                             // oldest event (next event to process): pointer to optional event message (NOT to the 4-byte header)
+            *messagePtrPtr = newestMessageStartPtr + 4;                                             // newly created event: pointer to its data area (NOT to the 4-byte header); the ISR fills it in
 
             eventData.activeMsgPtr = oldestMessageStartPtr + 4;
             eventData.activeEventType = *oldestMessageStartPtr;                                     // oldest event: event type

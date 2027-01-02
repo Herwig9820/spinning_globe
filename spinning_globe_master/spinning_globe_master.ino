@@ -52,7 +52,7 @@ Note that, if the program is compiled with this option enabled, hardware buttons
 #include <wire_transport_protocol.h>                            // library folder spinning_globe_shared
 #endif
 
-#define SPINNING_GLOBE_VERSION 2.01                             // December 18, 2026
+#define SPINNING_GLOBE_VERSION 2.01                             
 #define BOARD_VERSION 101                                       // main globe board version: 100 = hardware v1, 101 = v1 rev A and B
 
 // ========== enumerations ==========
@@ -710,11 +710,16 @@ void loop()
 
     Action slaveRequestNextAction{ Action::M_ACTION_NONE };
 
+    // Take ONE globe event (if available) and process it in EVERY loop pass, whatever the wire comm state.
+    // The ISR adds events to the event queue every millisecond. If a loop pass skips this step (for instance
+    // while the initial messages wait for a slave that is still connecting to WiFi/MQTT), the queue fills up
+    // and events are missed.
+    getEventOrUserCommand();                                            // get ONE event; exit anyway if none available
+    MsgType eventMsgTypeOut = processEvent();                           // message type that belongs to this event (M_MSG_NONE if none)
+
     if (!messageHandling.commEnabled()) {                               // even if slave app layer not yet active
         slaveRequestNextMsgTypeOut = M_MSG_NONE;   // keep initialized (once wire comm. is enabled, restart with initial messages) 
-        getEventOrUserCommand();                                        // get ONE event or (local mode only) assembled user command; exit anyway if none available
-        processEvent();                                                 // process event, if available
-        nextMsgTypeOut = M_MSG_NONE;
+        nextMsgTypeOut = M_MSG_NONE;                                    // wire comm not enabled: the event message is not sent
 
         // control sending initial master messages after enabling wire comm. 
         initialMsgIndex = 0;
@@ -724,6 +729,7 @@ void loop()
     }
     else {
         // priority 1: answer slave request (requested in last (slave reply) MSG_ACK message) by sending a message
+        // the event message of this loop pass is not sent (status is sent again every second, telemetry every 4 seconds)
         if (slaveRequestNextMsgTypeOut != M_MSG_NONE) {
 #if DEBUG_WIRE_MASTER
             Serial.println(F("** 1"));
@@ -732,6 +738,7 @@ void loop()
         }
 
         // priority 2: messages after startup
+        // the event message of this loop pass is not sent (only ONE initial message may be in flight)
         else if (initialMsgIndex < initialMessagesCount) {
             if (msgHandled && (initialMsgIndex < initialMessagesCount)) {
 #if DEBUG_WIRE_MASTER
@@ -741,17 +748,16 @@ void loop()
             }
         }
 
-        // priority 3: messages in response to an ISR event (or user command, but none are available in 'wire comm' mode)
+        // priority 3: send the message that belongs to the event processed above (if any)
         else {
-            getEventOrUserCommand();                // get ONE event or (local mode only) assembled user command; exit anyway if none available
-            nextMsgTypeOut = processEvent();        // process event, if available
+            nextMsgTypeOut = eventMsgTypeOut;
             if (nextMsgTypeOut != M_MSG_NONE) {
 #if DEBUG_WIRE_MASTER
                 Serial.println(F("** 3"));
 #endif
             }
         }
-    }
+    }    
 
     // during initial message phase, only ONE message is in flight at any one time -> sendAndReceiveMessage() arguments report status of LAST msg enqueued
     messageHandling.enqueueI2CmessageToSlave(nextMsgTypeOut);

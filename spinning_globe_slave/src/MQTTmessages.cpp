@@ -192,23 +192,66 @@ MQTTmessages::ConnectionState MQTTmessages::loop(bool WiFiConnected) {
                     (unsigned)ip[0], (unsigned)ip[1], (unsigned)ip[2], (unsigned)ip[3]);
                 msg.retain = true;
                 bool ok = _sharedContext.queueToMQTT.push(msg);
-                if (DEBUG) {
+
+                // state bookkeeping: must run with or without DEBUG
+                bool printQueueFullWarning = false;
+                if (ok) {
+                    lastPublishedIP = currentIP;            // stop re-queuing the same IP
+                    ipPushWarned = false;
+                }
+                else if (!ipPushWarned) {
+                    printQueueFullWarning = true;           // warn once per queue-full episode
+                    ipPushWarned = true;
+                }
+
+                if (DEBUG && (ok || printQueueFullWarning)) {
                     char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
                         snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", millis() / 1000.);
                     }
                     if (ok) {
-                        lastPublishedIP = currentIP;
                         DEBUG_PRINTLNF("-- %s : IP address %s: queued for MQTT", timeBuf, msg.payload);
-                        ipPushWarned = false;
                     }
-                    else if (!ipPushWarned) {
+                    else {
                         DEBUG_PRINTLNF("-- %s : IP address: MQTT QUEUE FULL, retrying", timeBuf);
-                        ipPushWarned = true;
                     }
                 }
             }
         }
 
+        // ------------------------------------------------------------------------
+        // publish WiFi signal strength (RSSI, dBm) every RSSI_PUBLISH_INTERVAL ms
+        // slave timing: independent of the master-driven telemetry
+        // ------------------------------------------------------------------------
+        {
+            static uint32_t lastRssiPublishAt{ 0 };
+            static bool rssiTimingStarted{ false };     // explicit flag: no 'time 0 = not set'
+            static bool rssiPushWarned{ false };
+            uint32_t now = millis();
+
+            if (!rssiTimingStarted || (now - lastRssiPublishAt >= RSSI_PUBLISH_INTERVAL)) {
+                MQTTmsgFromWire msg{};
+                snprintf(msg.topic, sizeof(msg.topic), "%s", TOPIC_WIFI_RSSI);
+                snprintf(msg.payload, sizeof(msg.payload), "%d", (int)WiFi.RSSI());     // value only (no key)
+                msg.retain = false;                     // a stale RSSI must not be replayed to Node-RED
+                bool ok = _sharedContext.queueToMQTT.push(msg);
+
+                // advance the timer even if the queue was full: this sample is skipped, the next one follows
+                lastRssiPublishAt = now;
+                rssiTimingStarted = true;
+
+                if (ok) { rssiPushWarned = false; }
+                else if (!rssiPushWarned) {
+                    rssiPushWarned = true;
+                    if (DEBUG) {
+                        char timeBuf[32]; if (!timeHelpers::getLocalTimeString(timeBuf, sizeof(timeBuf))) {
+                            snprintf(timeBuf, sizeof(timeBuf), "at %13.3fs", now / 1000.);
+                        }
+                        DEBUG_PRINTLNF("-- %s : RSSI: MQTT QUEUE FULL, sample skipped", timeBuf);
+                    }
+                }
+            }
+        }
+        
         // ---------------------------
         // data available to publish ?
         // ---------------------------

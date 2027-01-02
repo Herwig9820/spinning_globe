@@ -40,7 +40,7 @@ https://www.instructables.com/Floating-and-Spinning-Earth-Globe/
 #include <Preferences.h>                // NVS boot counter
 #include <esp_system.h>                 // esp_reset_reason()
 
-#define SPINNING_GLOBE_WIRE_MQTT_BRIDGE_VERSION 1.01    // December 18, 2026
+#define SPINNING_GLOBE_WIRE_MQTT_BRIDGE_VERSION 1.01    
 
 constexpr uint32_t WDT_TIMEOUT = 60;    // watchdog timeout 60 seconds
 
@@ -197,8 +197,8 @@ void setCommLeds(WiFiConnection::ConnectionState wifiState, MQTTmessages::Connec
         break;
 
     case LED_MQTTnoBroker:
-        red = true;
-        green = blue = false;                                   // RGB led: red
+        red = (bool)(now & LED_CONN_BLINK_PERIOD); 
+        green = blue = false;                                   // RGB led: red, blinking
         break;
 
     case LED_MQTTconnectedIdle:                                 // RGB led: green, steady                               

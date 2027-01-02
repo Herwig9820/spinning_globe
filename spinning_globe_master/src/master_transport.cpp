@@ -130,11 +130,11 @@ RING BUFFER IMPLEMENTATION
 
 bool TransportMaster::TxFull() {
     uint8_t next = (txHead + 1) % TX_QUEUE_SIZE;
-    return (next == txTail);                                        // queue full ?
+    return (next == txTail);                                        // tx queue full ?
 }
 
 bool TransportMaster::TxEmpty() {
-    return (txHead == txTail);                                      // queue full ?
+    return (txHead == txTail);                                      // tx queue empty ?
 }
 
 
@@ -145,7 +145,7 @@ bool TransportMaster::enqueueTx(uint8_t msgType, uint8_t payloadSize, const void
     if (!resyncFlags.synced_wireCommEnabled) { return false; }
 
     uint8_t next = (txHead + 1) % TX_QUEUE_SIZE;
-    if (next == txTail) {                                           // queue full ?
+    if (next == txTail) {                                           // tx queue full ?
         masterSendStats.E_stats_tx_full++;
         return false;
     }
@@ -241,7 +241,7 @@ TransportMaster::returnCode TransportMaster::sendAndReceiveMessage(bool& msgHand
         }
 
         if (resyncFlags.requestResync) {
-            versionMismatch = false;
+            versionMismatch = false;                                // init
             resyncFlags.requestResync = 0;                          // trigger noted; resync reason stored 
             resyncFlags.synced_wireCommEnabled = 0;                 // app messages disabled; transport level sync message flow instead
             txHead = txTail = rxHead = rxTail = 0;                  // empty Rx and Tx queues
