@@ -1,5 +1,0 @@
-Snapshot created: Thu 17 Dec 16:26:39 CET 2026
-Hostname: PI-HTA
-HA config source: /opt/homeassistant/config
-HA container status: running
-HA image: ghcr.io/home-assistant/home-assistant:stable

@@ -1,8 +1,0 @@
-=== NUT systemd units (active / enabled) ===
-nut-driver@eaton3s                 active=active     enabled=enabled
-nut-server                         active=active     enabled=enabled
-nut-monitor                        active=active     enabled=enabled
-nut-driver-enumerator.path         active=active     enabled=enabled
-
-=== Killpower shutdown hook ===
--rwxr-xr-x 1 root root 3796 Sep 16 15:25 /usr/lib/systemd/system-shutdown/nutshutdown
